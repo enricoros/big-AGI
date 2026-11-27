@@ -372,7 +372,8 @@ function RenderChipListModelOps(props: {
   );
 }
 
-function ModelOperationChip(props: {
+/** Memoized: unchanged entries of the log keep their identity, so a growing list renders its new chip only */
+const ModelOperationChip = React.memo(function ModelOperationChip(props: {
   op: DVoidPlaceholderMOp,
   contentScaling: ContentScaling,
   messagePendingIncomplete: boolean,
@@ -468,7 +469,7 @@ function ModelOperationChip(props: {
       {chipElement}
     </Tooltip>
   );
-}
+});
 
 function OperationsHarakiriChip(props: {
   label: string,
@@ -523,8 +524,9 @@ interface BlockPartPlaceholderProps {
 
 /**
  * Transient placeholder: follow-ups, retries, model-op progress (with PFC nesting), dismissible notices, or italic text.
+ * Memoized: a long list of steps does not re-render on every streaming update of the message around it (#1255).
  */
-export function BlockPartPlaceholder({ placeholderPart, contentScaling, messagePendingIncomplete, showAsDataStreamViz, zenMode, showNotices, fragmentId, onFragmentDelete }: BlockPartPlaceholderProps){
+export const BlockPartPlaceholder = React.memo(function BlockPartPlaceholder({ placeholderPart, contentScaling, messagePendingIncomplete, showAsDataStreamViz, zenMode, showNotices, fragmentId, onFragmentDelete }: BlockPartPlaceholderProps) {
 
   // state
   const [showVisualization, setShowVisualization] = React.useState(false);
@@ -584,4 +586,4 @@ export function BlockPartPlaceholder({ placeholderPart, contentScaling, messageP
       showAsItalic={true}
     />
   );
-}
+});

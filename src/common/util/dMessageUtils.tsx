@@ -220,6 +220,9 @@ export function useMessageAvatarLabel(
   // metrics ref changes only when token counts update (not every streaming tick), so depending on it
   // recomputes the memo when preliminary metrics arrive - without losing the per-update lag optimization
   const generatorMetrics = generator?.metrics;
+  // `updated` changes on every streaming update and is shown only once the message is complete: while pending, the label
+  // and tooltip keep their identity, so the memoized components taking them (the Beam ray controls) do not re-render
+  const updatedWhenSettled = pendingIncomplete ? undefined : updated;
 
   return React.useMemo(() => {
     if (created === undefined) {
@@ -285,13 +288,13 @@ export function useMessageAvatarLabel(
           {metrics && <div>{metrics}</div>}
           {stopReason && <div>{stopReason}</div>}
           {!!created && <Box sx={tooltipCreationTimeSx}>
-            {(updated && updated !== created) ? 'Updated' : 'Created'}{' '}
-            {_isToday(updated || created) ? <TimeAgo date={updated || created} /> : new Date(updated || created).toLocaleString()}
+            {(updatedWhenSettled && updatedWhenSettled !== created) ? 'Updated' : 'Created'}{' '}
+            {_isToday(updatedWhenSettled || created) ? <TimeAgo date={updatedWhenSettled || created} /> : new Date(updatedWhenSettled || created).toLocaleString()}
           </Box>}
         </Box>
       ),
     };
-  }, [complexity, created, generatorMetrics, generatorName, pendingIncomplete, updated]);
+  }, [complexity, created, generatorMetrics, generatorName, pendingIncomplete, updatedWhenSettled]);
 }
 
 /** Renders chat generation metrics as a grid. Exported for reuse in message info popup. */

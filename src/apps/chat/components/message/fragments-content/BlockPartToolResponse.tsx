@@ -15,7 +15,8 @@ import { functionNameAppearance, humanReadableFunctionName } from './BlockPartTo
 import { KeyValueData, KeyValueGrid } from './BlockPartToolInvocation';
 
 
-export function BlockPartToolResponse(props: {
+/** Memoized, as BlockPartToolInvocation */
+export const BlockPartToolResponse = React.memo(function BlockPartToolResponse(props: {
   toolResponsePart: DMessageToolResponsePart,
   contentScaling: ContentScaling,
   onDoubleClick?: (event: React.MouseEvent) => void;
@@ -165,4 +166,4 @@ export function BlockPartToolResponse(props: {
 
     </Box></BlocksContainer>
   );
-}
+});
