@@ -1,0 +1,109 @@
+# Firefox perf
+
+Heavy Beam sessions replayed in a separate Firefox with the Gecko profiler on, against a production build and a mock
+OpenAI service, so a fix can be measured before and after (#1255, #1211).
+
+Two measures:
+- **longest main-thread task per phase** (`longtasks.sh`, from the profile): Firefox shows "This page is slowing down
+  Firefox" when one task keeps running script for 10 s (`dom.max_script_run_time`)
+- **page response time** while replies stream (the cycle line of the log): how long the page takes to answer a query,
+  which is how long its main thread was busy. A saturated page answers in 80+ ms, an idle one in a few
+
+Each phase also logs the stalls a 50 ms timer saw, frame rate, storage writes, DOM size and the content process memory.
+`--renders` adds the React components rendered per commit, and for the app's own why: the props that changed.
+
+## Setup
+
+Once:
+
+```bash
+# a dedicated Firefox with updates off: launching the everyday install can start its staged update
+mkdir -p ~/Applications && cp -cR /Applications/Firefox.app ~/Applications/FirefoxTest.app
+mkdir -p ~/Applications/FirefoxTest.app/Contents/Resources/distribution
+echo '{"policies":{"DisableAppUpdate":true,"DisableTelemetry":true}}' > ~/Applications/FirefoxTest.app/Contents/Resources/distribution/policies.json
+
+npm i -g @firefox-devtools/profiler-cli   # profile queries (longtasks.sh); jq too
+```
+
+Elsewhere, set `FF_BIN` to the Firefox binary. `--slowcpu` uses macOS `taskpolicy` (efficiency cores on Apple Silicon).
+
+## Run
+
+From the repository root, three terminals:
+
+```bash
+node tools/develop/firefox-perf/service.mjs                    # mock OpenAI on 8797, control on 8798
+zsh tools/develop/firefox-perf/serve.sh 3417                   # the working tree, production build
+zsh tools/develop/firefox-perf/serve.sh 3418 <git-ref>         # optional: a baseline, in a worktree under $TMPDIR
+```
+
+Then a scenario, on one build or on both:
+
+```bash
+node tools/develop/firefox-perf/run.mjs --out /tmp/ff-m1 --profile --rays 24 --textKB 160 --cycles 0 --historyMB 30 --navigate 2 --slowcpu
+zsh tools/develop/firefox-perf/longtasks.sh /tmp/ff-m1/profile.json
+
+zsh tools/develop/firefox-perf/ab.sh m1 http://127.0.0.1:3418 http://127.0.0.1:3417 --rays 24 --textKB 160 --cycles 0 --historyMB 30 --navigate 2 --slowcpu
+```
+
+The test Firefox opens a window: leave it alone during a run, input changes the measurement. A profile opens at
+profiler.firefox.com (Load a profile from file) or with `profiler-cli load`.
+
+## Scenarios
+
+| Name | Arguments | Reproduces |
+|---|---|---|
+| M1 remount | `--rays 24 --textKB 160 --cycles 0 --historyMB 30 --navigate 2 --slowcpu` | returning to a chat with a finished 24-ray Beam, opening a heavy chat |
+| M2 burst | `--rays 24 --textKB 300 --cycles 0 --profileWindow 120` | 24 large replies finishing together |
+| M3 restarts | `--rays 24 --textKB 150 --restart 6 --cycles 1 --pace 4 --watch 500 --slowcpu` (no `--profile`) | 6 rays restarted while 18 large ones stay on screen |
+| M4 regenerate, tool-heavy | `--rays 24 --restart 6 --cycles 1 --adaptive on --slowcpu --searches 80 --reasoning 60 --watch 330 --renders --ublock <xpi>` | #1255 as reported: 6 rays of a finished Beam regenerated, each with dozens of search steps before its text |
+| M5 regenerate, full markdown | `--rays 24 --restart 6 --cycles 1 --adaptive off --watch 200` (or `--restart 2`) | large replies streaming in parallel with full rendering: each update costs more than the decimator's interval |
+
+More load: `--openReasoning` (opens the streaming reasoning), `--scroll`, `--merges 10`, `--resize`, `--cycles 3`,
+`--ublock <uBlock Origin .xpi>`, `--adaptive on`, `--pace 0` (each answer in one burst, like a Pro replay), `--batch 20`
+(20 stream events per network chunk at the same rate, as a real network or a relay delivers them: the client processes a
+chunk in one task), `--files 3` (container files cited early in each regenerated report: hosted-file chips on screen while
+it streams). `--renders` also writes the full counts to `renders-cycle-<n>.json`.
+
+## Results
+
+2026-11-27, Apple Silicon, Firefox 160, one run per cell. Page response is median / p90 / max.
+
+Before: `main` at 066e4cccd7a. After: the step chips, tool parts and hosted files memoized.
+
+| Scenario | Before | After |
+|---|---|---|
+| M4 page response | 82 / 111 / 166 ms | 4 / 11 / 92 ms |
+| M4 components rendered per commit, at 44 steps | about 1,000 | about 58 |
+| `--restart 2 --files 3 --textKB 40 --renders`: components rendered per commit | 134, with the steps already memoized | 54 |
+| M3 with `--adaptive on --ublock <xpi>`: page response; timer stalls | 11 / 38 / 433 ms; 14, 4.6 s in all | 4 / 13 / 307 ms; 7, 2.9 s in all |
+| M5 with 2 rays: first reply on screen at 200 s; page response | 59 KB, stuck from 50 KB on | 64 KB; 22 / 79 / 98 ms: not addressed |
+| M5 with 6 rays: the same | not measured | 24 KB; 72 / 87 / 98 ms: not addressed |
+| M1 return to the Beam: longest task | 11.4 - 13.8 s | not addressed |
+| M2 worst timer stall; fill time | 8.0 s; 13.9 s | not addressed |
+
+The stalls left on M3 are the 6 replies completing: each renders its 150 KB as full markdown once, about 0.45 s on the
+efficiency cores.
+
+M5 is the open loop of the decimator (`withDecimator.ts`): where an update costs more than its interval, alone or summed
+over the streams, every chunk renders and the display falls behind for the rest of the generation. Measured and not
+landed, as it changes the pacing of every stream: a decimator whose streams update in turns and rest as long as each
+update took showed all that arrived on M5 with 6 rays (121 KB; 1 / 32 / 80 ms). Per-stream pacing alone kept the display
+current but stalled in bursts (41 / 321 / 415 ms).
+
+M1 and M2 are the cost of parsing every large block again when it mounts. A parse cache with one full rendering per
+task measured 2.7 - 3.3 s on M1; it is not landed: it holds about 24 bytes of heap per cached source character, and
+large blocks show unformatted for a frame.
+
+## Limits
+
+- The mock serves HTTP/1.1, where Firefox opens 6 connections per host; the test profile raises that limit, as vendor APIs
+  serve HTTP/2.
+- Efficiency cores stand in for a slower machine. On them the profiler samples sparsely and timers coalesce: trust the
+  LongTask markers over the probe stalls.
+- A covered or minimized test window is hidden: its timers run once a second, so the stall probe reads 950 ms gaps, the
+  frame rate drops, and deferred updates slow down. The cycle line counts the hidden samples; page response time and
+  the LongTask markers stay valid, but a hidden run does less work than a visible one.
+- Answers are synthetic markdown; real reports can parse slower (math, long tables).
+- The hosted build (`dev`) needs its database to start, so it does not run here.
+- `serve.sh <port> <ref>` leaves a worktree: `git worktree list` shows it, `git worktree remove` drops it.
