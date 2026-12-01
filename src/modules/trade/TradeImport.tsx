@@ -64,6 +64,7 @@ interface Preview {
 interface Applied {
   counts: Partial<Record<TradeResolution, number>>;
   failed: TradeRejected[];
+  imported: ReadonlySet<string>; // the rows this dialog imported, by _rowKey
   onReload: { adapter: TradeAdapter, ops: TradeOp[] }[]; // decided, and written by the reload button
 }
 
@@ -184,7 +185,8 @@ export function TradeImport(props: {
     if (!preview) return;
     setBusy(true);
     setError(null);
-    const result: Applied = { counts: {}, failed: [], onReload: [...(applied?.onReload ?? [])] };
+    const imported = new Set(applied?.imported);
+    const result: Applied = { counts: {}, failed: [], imported, onReload: [...(applied?.onReload ?? [])] };
     const nowSettled = new Set(settled);
     try {
       for (const group of preview.groups) {
@@ -203,6 +205,7 @@ export function TradeImport(props: {
         const done = ops.filter(op => !failedIds.has(op.item.id));
         for (const op of done) {
           result.counts[op.resolution] = (result.counts[op.resolution] ?? 0) + 1;
+          imported.add(_rowKey(adapter, op.item.id));
           // this device's version stays as it is: the row would relate the same way on every import
           if (op.resolution === 'accept-local' || op.resolution === 'keep-both')
             nowSettled.add(_rowKey(adapter, op.item.id));
@@ -273,7 +276,12 @@ export function TradeImport(props: {
 
   // loaded: what the import would do
 
-  const groups = preview.groups.map(group => ({ ...group, rows: group.rows.filter(row => !settled.has(_rowKey(group.adapter, row.id))) }));
+  const groups = preview.groups.map(group => ({
+    ...group,
+    rows: group.rows.filter(row => !settled.has(_rowKey(group.adapter, row.id))),
+    // an item imported here can read as already here afterwards (an AI service added): done, not 'not imported'
+    rejected: group.rejected.filter(rejection => !rejection.id || !applied?.imported.has(_rowKey(group.adapter, rejection.id))),
+  }));
   const selectedGroups = groups.filter(group => selected.has(group.adapter.type));
   const conflicts = selectedGroups.flatMap(group => group.rows.filter(row => row.relation === 'conflict').map(row => _rowKey(group.adapter, row.id)));
   const conflictCount = conflicts.filter(key => !chosen.has(key)).length; // the ones the policy below decides
