@@ -15,7 +15,7 @@ const GEMINI_DEFAULT_TEMPERATURE = 1.0; // NOTE: Google deprecated the temperatu
 
 
 // supported interfaces
-const geminiChatInterfaces: GeminiWire_API_Models_List.Model['supportedGenerationMethods'] = ['generateContent'];
+const geminiChatInterfaces: NonNullable<GeminiWire_API_Models_List.Model['supportedGenerationMethods']> = ['generateContent'];
 
 // unsupported interfaces
 const filterUnallowedNames = [
@@ -1270,7 +1270,7 @@ export function geminiValidateParserOutput_DEV(wireModels: unknown, parsedModels
 export function geminiFilterModels(geminiModel: GeminiWire_API_Models_List.Model): boolean {
   const isAllowed = !filterUnallowedNames.some(name => geminiModel.displayName.includes(name));
   // const isSupported = !filterUnallowedInterfaces.some(iface => geminiModel.supportedGenerationMethods.includes(iface));
-  const isChatSupported = geminiModel.supportedGenerationMethods.some(iface => geminiChatInterfaces.includes(iface));
+  const isChatSupported = (geminiModel.supportedGenerationMethods ?? []).some(iface => geminiChatInterfaces.includes(iface));
   const isWhatItSaysItIs = !filterLyingModelNames.includes(geminiModel.name);
   const isReachable = !filterNotFoundModelNames.includes(geminiModel.name); // drop API-listed but 404-on-use models
   return isAllowed && isChatSupported && isWhatItSaysItIs && isReachable;
@@ -1415,7 +1415,7 @@ export function geminiSortModels(a: ModelDescriptionSchema, b: ModelDescriptionS
  * NOTE: Keep optional fields in sync with fromManualMapping (models.mappings.ts)
  */
 export function geminiModelToModelDescription(geminiModel: GeminiWire_API_Models_List.Model): ModelDescriptionSchema | null {
-  const { description, displayName, name: modelId, supportedGenerationMethods } = geminiModel;
+  const { description, displayName, name: modelId, supportedGenerationMethods = [] } = geminiModel;
 
   // if (DEV_DEBUG_GEMINI_MODELS)
   //   console.log('geminiModelToModelDescription', geminiModel);

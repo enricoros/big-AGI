@@ -1014,7 +1014,7 @@ export namespace GeminiWire_API_Models_List {
   ]);
 
   export type Model = z.infer<typeof Model_schema>;
-  const Model_schema = z.object({
+  export const Model_schema = z.object({
     name: z.string(),           // The resource name of the Model. Format: models/{model} with a {model} naming convention of: "{baseModelId}-{version}"
     // baseModelId: z.string(),    // [Gemini]: documented as required, but not present! The name of the base model, pass this to the generation request.
     version: z.string(),
@@ -1022,7 +1022,8 @@ export namespace GeminiWire_API_Models_List {
     description: z.string().optional(),
     inputTokenLimit: z.number(),
     outputTokenLimit: z.number(),
-    supportedGenerationMethods: z.array(z.union([Methods_enum, z.string()])), // relaxed with z.union to not break on expansion
+    supportedGenerationMethods: z.array(z.union([Methods_enum, z.string()]))
+      .optional(), // relaxed with z.union to not break on expansion; absent on some non-chat models (2026-12: models/genie-4)
     temperature: z.number().optional(),
     topP: z.number().optional(),
     topK: z.number().int().optional(),
@@ -1032,7 +1033,7 @@ export namespace GeminiWire_API_Models_List {
 
   export type Response = z.infer<typeof Response_schema>;
   export const Response_schema = z.object({
-    models: z.array(Model_schema),
+    models: z.array(z.unknown()), // parsed one by one with Model_schema: a model of a new shape must not fail the whole list
     nextPageToken: z.string().optional(),
   });
 

@@ -237,7 +237,9 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
           _wire?.logRequest('GET', url, headers);
           const wireModels = await fetchJsonOrTRPCThrow({ url, headers, name: 'Gemini', signal });
           _wire?.logResponse(wireModels);
-          const detailedModels = GeminiWire_API_Models_List.Response_schema.parse(wireModels).models;
+          // a model of a new shape is dropped, not the whole list; the DEV check below reports the drop
+          const detailedModels = GeminiWire_API_Models_List.Response_schema.parse(wireModels).models
+            .flatMap(wireModel => GeminiWire_API_Models_List.Model_schema.safeParse(wireModel).data ?? []);
 
           // [DEV] check for stale/unknown model definitions
           geminiValidateParserOutput_DEV(wireModels, detailedModels);
