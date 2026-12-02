@@ -1,19 +1,6 @@
-import { Box, styled, Textarea } from '@mui/joy';
+import { Box, styled } from '@mui/joy';
 
 import { lineHeightChatTextMd } from '~/common/app.theme';
-
-
-const blocksTextStyleSx = {
-  // note: this will be used for non-blocks mainly (errors and other strings ourside of RenderXYX)
-  lineHeight: lineHeightChatTextMd,
-
-  // customize the text selection color (also in edit mode)
-  '&::selection': {
-    // backgroundColor: '#fc70c3',
-    backgroundColor: 'var(--joy-palette-primary-solidBg)',
-    color: 'var(--joy-palette-primary-solidColor)',
-  },
-};
 
 
 /**
@@ -62,27 +49,13 @@ export const BlocksContainer = styled(Box, { name: 'BlocksContainer' })({
   overflowX: 'auto',
 
   // text style
-  ...blocksTextStyleSx,
-});
+  // note: this will be used for non-blocks mainly (errors and other strings ourside of RenderXYX)
+  lineHeight: lineHeightChatTextMd,
 
-/**
- * Use this TextArea for block-like looks while editing.
- */
-export const BlocksTextarea = styled(Textarea, { name: 'BlocksTextarea' })({
-  // very important: back to a 100% width - the parent is a Grid - see why we need this in BlocksContainer
-  // edge to edge: pulls back over the host's gutter, as the 'agi-blocks-bleed' surfaces do
-  marginInline: 'calc(-1 * var(--Blocks-gutter, 0px))',
-  width: 'calc(100% + 2 * var(--Blocks-gutter, 0px))',
-
-  // just shrink padding tiny bit
-  paddingBlock: '0.25rem',
-  // marginBlock: '-0.25rem',
-
-  // make the editing stand out a bit more
-  boxShadow: 'inset 1px 0px 3px -2px var(--joy-palette-warning-softColor)',
-  outline: '1px solid',
-  outlineColor: 'var(--joy-palette-warning-solidBg)',
-
-  // text style
-  ...blocksTextStyleSx,
+  // customize the text selection color
+  '&::selection': {
+    // backgroundColor: '#fc70c3',
+    backgroundColor: 'var(--joy-palette-primary-solidBg)',
+    color: 'var(--joy-palette-primary-solidColor)',
+  },
 });

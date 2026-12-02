@@ -710,6 +710,7 @@ export function CMRenderTreeNodes(props: {
             inputLabel={editLabel}
             fragmentId={fragment.fId}
             contentScaling={props.contentScaling}
+            editorLanguage={props.disableMarkdownText ? 'plain' : 'markdown'}
             enableRestart={enableRestartFromEdit}
             placeholder={props.editedFragmentIds?.has(fragment.fId) && !editText ? 'New text' : undefined}
             focusSeq={props.editFocus?.fragmentId === fragment.fId ? props.editFocus.seq : undefined}

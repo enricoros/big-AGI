@@ -375,6 +375,7 @@ export const DocAttachmentFragmentPane = React.memo(function DocAttachmentFragme
           initialText={fragmentDocPart.data.text}
           fragmentId={fragmentId}
           contentScaling={props.contentScaling}
+          editorLanguage={viewAsCode || props.disableMarkdownText || props.messageRole === 'system' ? 'plain' : 'markdown'}
           controlled={props.controlledEditor}
           editedText={editedText}
           setEditedText={props.setEditedText}

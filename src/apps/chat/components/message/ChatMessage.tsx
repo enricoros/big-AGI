@@ -23,6 +23,7 @@ import { TooltipOutlined } from '~/common/components/TooltipOutlined';
 import { adjustContentScaling, themeScalingMap } from '~/common/app.theme';
 import { avatarIconSx, makeMessageAvatarIcon, messageBackground, useMessageAvatarLabel } from '~/common/util/dMessageUtils';
 import { clipboardCopyDOMSelectionOrFallback, copyToClipboard } from '~/common/util/clipboardUtils';
+import { closestTextField } from '~/common/components/dontBlurTextarea';
 import { createTextContentFragment, DMessageFragment, DMessageFragmentId, isContentFragment, isTextContentFragment, reorderFragmentsInSlots, updateFragmentWithEditedText } from '~/common/stores/chat/chat.fragments';
 import { findFirstUserPromptFragment } from '~/common/stores/chat/chat.fragment-order';
 import { resolveMessagePresentation } from '~/common/stores/chat/chat.message.presentation';
@@ -589,6 +590,9 @@ export function ChatMessage(props: {
     const selectionRange = selection.getRangeAt(0);
     const blocksElement = blocksRendererRef.current;
     if (!blocksElement || !blocksElement.contains(selectionRange.commonAncestorContainer)) return;
+
+    // not in text being edited, in any mode of the editor (a text area's selection is not a document selection)
+    if (closestTextField(selectionRange.commonAncestorContainer)) return;
 
     const rangeRects = selectionRange.getClientRects();
     if (rangeRects.length <= 0) return;

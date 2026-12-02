@@ -1,6 +1,6 @@
 # Editor - The Text Editor
 
-One editor for long text, `src/modules/editor/`, built on CodeMirror 6.
+One editor for long text, `src/modules/editor/`, built on CodeMirror 6. It edits message text and attachment text.
 The host contract is `editor.types.ts`, and is not repeated here. This doc owns why, what a prop cannot say, the
 measured facts and the gaps.
 
@@ -33,6 +33,9 @@ props, stated once in `editor.types.ts`. Beyond them:
   gutter, `--Blocks-gutter`, to zero), and the text wraps at the editor's width: a drawn block wider than it scrolls
   inside itself, as in the chat.
 - Focus goes through the handle, never through a query for a text area: the view is a contenteditable.
+- Copy: the view writes the copied text itself, from its text and not from what it draws (only the lines near the
+  viewport are in the page), and prevents the default. A host that rewrites copies from the page's selection leaves a
+  copy that is already written, as the chat's copy cleanup does.
 
 **Live against Reading.** Live keeps one source line as one drawn line, so its spacing is its own, where Reading has
 the stylesheet's margins. The rest of the Live look is the chat's Markdown stylesheet restated by hand, each copy
@@ -46,6 +49,12 @@ line breaks: a CRLF text stays CRLF.
 **Spelling marks.** An editor focused by script (opening an edit) shows the marks after the first click from outside,
 as a text area does. Marks do not survive a redraw of styled text, and Chrome then re-checks only around the caret:
 Source keeps them, Live loses some.
+
+**Hosts.** `BlockEdit_TextFragment`, for the text parts of a message and the text of an attachment: the edit box,
+the Enter and Escape rules, the mode switch at the end of the text (sticky at the bottom of the view on a long
+text). An edit opens in Source. The language is plain where the chat shows the part as plain text (a user message
+while Markdown in User Messages is off, View as text, a code attachment, an attachment of a system message), else
+Markdown.
 
 ## Measured
 

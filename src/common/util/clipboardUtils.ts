@@ -119,6 +119,9 @@ export function clipboardCopyDOMSelectionOrFallback(containerElement: HTMLElemen
 export function clipboardInterceptCtrlCForCleanup(event: ReactClipboardEvent): boolean {
   if (!isBrowser) return false;
 
+  // not over a clipboard that is already written: the text editor copies its text, also the lines it does not draw
+  if (event.defaultPrevented) return false;
+
   // require a valid selection
   const selection = window.getSelection();
   if (!selection || selection.isCollapsed || !event.clipboardData) return false;
