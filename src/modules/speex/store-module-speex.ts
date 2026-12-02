@@ -5,7 +5,6 @@ import { useShallow } from 'zustand/react/shallow';
 import { findModelVendor } from '~/modules/llms/vendors/vendors.registry';
 import { vendorHasServerConf } from '~/modules/llms/vendors/vendor.helpers';
 
-import type { DModelsService } from '~/common/stores/llms/llms.service.types';
 import { agiUuidV4 } from '~/common/util/idUtils';
 import { useModelsStore } from '~/common/stores/llms/store-llms';
 
@@ -208,8 +207,7 @@ export const useSpeexStore = create<SpeexStore>()(persist(
           continue;
         }
 
-        // non-existing: create - unless the vendor shut down for this service (an existing engine stays, flagged)
-        if (_speexShutdownFor(vendor.vendorType, { type: 'llms-service', serviceId: source.id }, source)?.isPast) continue;
+        // non-existing: create
         hasChanges = true;
         const engineId = createEngine(vendor.vendorType, {
           label: source?.label || vendor.name,
@@ -306,7 +304,7 @@ export function speexFindValidEngineByType(vendorType: DSpeexVendorType): DSpeex
   const { engines } = useSpeexStore.getState();
   for (const engineId in engines) {
     const engine = engines[engineId];
-    if (engine.vendorType === vendorType && !engine.isDeleted && speexAreCredentialsValid(engine.credentials) && !speexEngineShutdown(engine)?.isPast)
+    if (engine.vendorType === vendorType && !engine.isDeleted && speexAreCredentialsValid(engine.credentials))
       return engine;
   }
   return null;
@@ -323,40 +321,14 @@ export function speexFindGlobalEngine({ engines, activeEngineId }: SpeexStore = 
     if (active && !active.isDeleted) return active;
   }
 
-  // B. rank available engines by vendor priority & availability of credentials - a shut-down vendor never ranks
+  // B. rank available engines by vendor priority & availability of credentials
   const availableEngines: DSpeexEngineAny[] = [];
   for (const engineId in engines) {
     const e = engines[engineId];
-    if (!e.isDeleted && speexAreCredentialsValid(e.credentials) && !speexEngineShutdown(e)?.isPast)
+    if (!e.isDeleted && speexAreCredentialsValid(e.credentials))
       availableEngines.push(e);
   }
   return speexFindByVendorPriorityAsc(availableEngines);
-}
-
-
-// Vendor end of service
-
-export type SpeexShutdown = { date: string; isPast: boolean };
-
-/** The vendor's end of service when it covers this engine (e.g. OpenAI's own host, not a compatible one), and whether it has passed. */
-export function speexEngineShutdown(engine: DSpeexEngineAny): SpeexShutdown | null {
-  const { credentials } = engine;
-  const linkedSource = credentials.type !== 'llms-service' ? undefined
-    : useModelsStore.getState().sources.find(s => s.id === credentials.serviceId);
-  return _speexShutdownFor(engine.vendorType, credentials, linkedSource);
-}
-
-/** The end of service a new engine of this vendor would fall under: default credentials, so the vendor's own host. */
-export function speexVendorShutdown(vendorType: DSpeexVendorType): SpeexShutdown | null {
-  const vendor = speexFindVendor(vendorType);
-  return !vendor ? null : _speexShutdownFor(vendorType, vendor.getDefaultCredentials(), undefined);
-}
-
-function _speexShutdownFor(vendorType: DSpeexVendorType, credentials: DSpeexCredentialsAny, linkedSource: DModelsService | undefined): SpeexShutdown | null {
-  const shutdown = speexFindVendor(vendorType)?.shutdown;
-  if (!shutdown || !shutdown.appliesTo(credentials, linkedSource))
-    return null;
-  return { date: shutdown.date, isPast: Date.now() >= Date.parse(shutdown.date) };
 }
 
 

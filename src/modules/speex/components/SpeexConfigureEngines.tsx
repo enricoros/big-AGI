@@ -30,8 +30,7 @@ import { themeZIndexOverMobileDrawer } from '~/common/app.theme';
 import type { DSpeexEngineAny, DSpeexVendorType } from '../speex.types';
 import { SpeexConfigureEngineFull } from './SpeexConfigureEngineFull';
 import { SpeexSystemTest } from './SpeexSystemTest';
-import { speexAreCredentialsValid, speexEngineShutdown, speexVendorShutdown, useSpeexEngines, useSpeexGlobalEngine, useSpeexStore } from '../store-module-speex';
-import { speexShutdownNotice } from './SpeexEngineSelect';
+import { speexAreCredentialsValid, useSpeexEngines, useSpeexGlobalEngine, useSpeexStore } from '../store-module-speex';
 import { PhRamble } from '~/common/components/icons/phosphor/PhRamble';
 import { PhVoice } from '~/common/components/icons/phosphor/PhVoice';
 
@@ -130,7 +129,6 @@ export function SpeexConfigureEngines(props: { isMobile: boolean }) {
   // derived state
   const hasEngines = engines.length > 0;
   const warnInvalidConfig = !!activeEngine && !speexAreCredentialsValid(activeEngine.credentials);
-  const activeShutdown = activeEngine ? speexEngineShutdown(activeEngine) : null;
   // const isPinned = !!explicitEngineId && engines.some(e => e.engineId === explicitEngineId);
 
 
@@ -182,14 +180,12 @@ export function SpeexConfigureEngines(props: { isMobile: boolean }) {
           description={
             !activeEngine ? 'Please add engine'
               : warnInvalidConfig ? 'Incomplete'
-                : activeShutdown?.isPast ? 'Unavailable'
-                  : 'Active Engine'
+                : 'Active Engine'
           }
           tooltip={
             !activeEngine ? 'Voice service required. Start by adding one with the "+" button.'
               : warnInvalidConfig ? 'Credentials are invalid or incomplete'
-                : activeShutdown ? speexShutdownNotice(activeEngine.vendorType, activeShutdown).full
-                  : undefined
+                : undefined
           }
           tooltipWarning={true}
         />
@@ -207,7 +203,7 @@ export function SpeexConfigureEngines(props: { isMobile: boolean }) {
           disabled={!hasEngines}
           value={activeEngineId}
           onChange={handleSelectEngine}
-          color={warnInvalidConfig || activeShutdown?.isPast ? 'danger' : activeShutdown ? 'warning' : 'neutral'}
+          color={warnInvalidConfig ? 'danger' : 'neutral'}
           // endDecorator={!hasEngines ? undefined :
           //   <TooltipOutlined title={isPinned ? 'Switch to Auto' : 'Currently in Auto'}>
           //     <IconButton color={isPinned ? 'primary' : undefined} variant={isPinned ? 'solid' : undefined} onClick={handleSetAuto}>
@@ -274,17 +270,14 @@ export function SpeexConfigureEngines(props: { isMobile: boolean }) {
         .filter(([, info]) => info.addable)
         .map(([vendorType, info]) => {
           const { icon: VendorIcon } = info;
-          const shutdown = speexVendorShutdown(vendorType); // shown with the reason, and not addable once past
           return (
-            <MenuItem key={vendorType} disabled={shutdown?.isPast} onClick={() => handleAddEngine(vendorType)} sx={_styles.addMenuItem}>
+            <MenuItem key={vendorType} onClick={() => handleAddEngine(vendorType)} sx={_styles.addMenuItem}>
               <ListItemDecorator>
                 <VendorIcon />
               </ListItemDecorator>
               <Box sx={_styles.addMenuItemContent}>
                 <Typography level='title-md' sx={_styles.addMenuItemName}>{info.label}</Typography>
-                <Typography level='body-sm' color={!shutdown ? undefined : shutdown.isPast ? 'danger' : 'warning'} sx={_styles.addMenuItemDescription}>
-                  {!shutdown ? info.description : speexShutdownNotice(vendorType, shutdown).short}
-                </Typography>
+                <Typography level='body-sm' sx={_styles.addMenuItemDescription}>{info.description}</Typography>
               </Box>
             </MenuItem>
           );

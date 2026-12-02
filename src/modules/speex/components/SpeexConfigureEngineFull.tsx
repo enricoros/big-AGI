@@ -22,9 +22,9 @@ import { SPEEX_AUTO_MODELS, SPEEX_MODELS, SPEEX_PREVIEW_STREAM, SPEEX_PREVIEW_TE
 import { SpeexVoiceAutocomplete } from './SpeexVoiceAutocomplete';
 import { SpeexVoiceSelect } from './SpeexVoiceSelect';
 import { speakText } from '../speex.client';
-import { speexAreCredentialsValid, speexEngineShutdown } from '../store-module-speex';
+import { speexAreCredentialsValid } from '../store-module-speex';
 import { speexFindVendor } from '../speex.vendors-registry';
-import { speexShutdownNotice, speexVendorTypeLabel } from './SpeexEngineSelect';
+import { speexVendorTypeLabel } from './SpeexEngineSelect';
 
 
 function CredentialsApiKeyInputs({ credentials, onUpdate, vendorType, showHost, hostRequired, hostPlaceholder, keyPlaceholder }: {
@@ -67,7 +67,7 @@ function CredentialsApiKeyInputs({ credentials, onUpdate, vendorType, showHost, 
 }
 
 
-function PreviewButton({ engineId, disabled }: { engineId: DSpeexEngineAny['engineId']; disabled: boolean }) {
+function PreviewButton({ engineId }: { engineId: DSpeexEngineAny['engineId'] }) {
 
   // async + cache
   const queryClient = useQueryClient();
@@ -93,7 +93,7 @@ function PreviewButton({ engineId, disabled }: { engineId: DSpeexEngineAny['engi
         color={isError ? 'danger' : isFetching ? 'primary' : 'neutral'}
         size='sm'
         onClick={() => !isFetching ? previewVoice() : queryClient.cancelQueries({ queryKey: ['speex-preview', engineId] })}
-        disabled={disabled}
+        // disabled={isFetching}
         startDecorator={isFetching ? <StopRoundedIcon /> : <PlayArrowRoundedIcon />}
         sx={{ ml: 'auto', minWidth: 130 }}
       >
@@ -141,7 +141,6 @@ export function SpeexConfigureEngineFull(props: {
   const isSystem = engine.isAutoDetected && !engine.isAutoLinked;
   const isManual = !isLinked && !isSystem;
   const isInvalid = !speexAreCredentialsValid(engine.credentials);
-  const shutdown = speexEngineShutdown(engine);
 
   // manual credentials (api-key) - null for linked/system engines
   const manualCredentials = isManual && engine.credentials.type === 'api-key' ? engine.credentials : null;
@@ -205,12 +204,6 @@ export function SpeexConfigureEngineFull(props: {
       >
         <Box sx={_styles.sectionBody}>
 
-          {shutdown && (
-            <Typography level='body-sm' color={shutdown.isPast ? 'danger' : 'warning'}>
-              {speexShutdownNotice(engine.vendorType, shutdown).full}
-            </Typography>
-          )}
-
           {engine.vendorType === 'elevenlabs' ? (
             <ElevenLabsConfig engine={engine} onUpdate={onUpdate} isMobile={isMobile} />
           ) : engine.vendorType === 'gemini' ? (
@@ -234,7 +227,7 @@ export function SpeexConfigureEngineFull(props: {
                 Reset to defaults ...
               </Link>
             )}
-            <PreviewButton engineId={engine.engineId} disabled={!!shutdown?.isPast} />
+            <PreviewButton engineId={engine.engineId} />
           </Box>
 
         </Box>
