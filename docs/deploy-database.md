@@ -6,7 +6,7 @@ This guide outlines the database options and setup steps for enabling features l
 
 **1. Serverless Postgres (default):**
 
-- Available on Vercel, Neon, and other platforms.
+- Available on Vercel, Neon, Prisma Postgres, and other platforms.
 - Less feature-rich but a suitable option depending on your needs.
 - **Connection String:** Replace placeholders with your Postgres credentials.
   - `postgres://USER:PASS@SOMEHOST.postgres.vercel-storage.com/SOMEDB?pgbouncer=true&connect_timeout=15`
@@ -22,10 +22,19 @@ This guide outlines the database options and setup steps for enabling features l
 
 #### Postgres:
 
-| Variable                              |                                                                                                      |
-|---------------------------------------|------------------------------------------------------------------------------------------------------|
-| `POSTGRES_PRISMA_URL`                 | `postgres://USER:PASS@SOMEHOST.postgres.vercel-storage.com/SOMEDB?pgbouncer=true&connect_timeout=15` |
-| `POSTGRES_URL_NON_POOLING` (optional) | URL for the Postgres database without pooling (specific use cases)                                   |
+| Variable                   |                                                                                                      |
+|----------------------------|------------------------------------------------------------------------------------------------------|
+| `POSTGRES_PRISMA_URL`      | `postgres://USER:PASS@SOMEHOST.postgres.vercel-storage.com/SOMEDB?pgbouncer=true&connect_timeout=15` |
+| `POSTGRES_URL_NON_POOLING` | URL for the same Postgres database without pooling (direct connection), used by `prisma db push`     |
+
+Both variables are required: Chat Link Sharing stays disabled when only one is set, and without `POSTGRES_URL_NON_POOLING` the schema push below fails with `Environment variable not found`.
+
+On [Prisma Postgres](https://www.prisma.io/postgres) the two URLs differ only by host, and `pgbouncer=true` is not needed:
+
+| Variable                   |                                                                          |
+|----------------------------|--------------------------------------------------------------------------|
+| `POSTGRES_PRISMA_URL`      | `postgres://USER:PASS@pooled.db.prisma.io:5432/postgres?sslmode=require` |
+| `POSTGRES_URL_NON_POOLING` | `postgres://USER:PASS@db.prisma.io:5432/postgres?sslmode=require`        |
 
 #### MongoDB:
 
@@ -56,6 +65,7 @@ model LinkStorage {
 ### Initial Setup Steps:
 
 1. **Run `npx prisma db push`:** Create or update the database schema (run once after connecting).
+   The Prisma CLI reads the variables from the shell or from `.env`, not from `.env.local`.
 
 ### Additional Resources:
 
