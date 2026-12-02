@@ -13,7 +13,7 @@ export const LLMS_DEFS_VERSIONS = {
   alibaba: '12e8f1bf1d9b',
   anthropic: '6a5859bdfd43',
   azure: '9fdb93f9e69c',
-  bedrock: '92d6015c60f0',
+  bedrock: '335b3849f10b',
   cerebras: 'b6e4a6cec759',
   cohere: '8f8f3171a3ef',
   deepseek: 'e4a84c1c2a6f',
