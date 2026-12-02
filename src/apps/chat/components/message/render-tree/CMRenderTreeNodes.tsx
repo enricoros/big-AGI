@@ -12,6 +12,7 @@ import { HostedLinksProvider } from '~/modules/blocks/markdown/HostedLinksContex
 import { ScaledTextBlockRenderer } from '~/modules/blocks/ScaledTextBlockRenderer';
 import type { ModelVendorId } from '~/modules/llms/vendors/vendors.registry';
 import { aixIssueFails } from '~/modules/aix/shared/aix.issues';
+import { blocksGutterSx } from '~/modules/blocks/BlocksContainers';
 
 import type { ContentScaling, UIComplexityMode } from '~/common/app.theme';
 import type { DMessageFragment, DMessageFragmentId } from '~/common/stores/chat/chat.fragments';
@@ -124,7 +125,7 @@ const _assistantReorderNoticeSx: SxProps = {
   mb: 1,
 } as const;
 
-const _blockGutterSx: SxProps = {
+const _blockHandlerSx: SxProps = {
   display: 'flex',
   flexDirection: 'column',
   pl: 1.5, // undo the handle's inline margin
@@ -288,9 +289,9 @@ function CMSortableBlock(props: { id: string, isMobile: boolean, deleteConfirm: 
   );
 
   return (
-    <Box ref={dragContainerSetRef} style={dragContainerStyle} sx={isMobile ? _blockMobileSx : _blockSx}>
-      <Box sx={_blockGutterSx}>{dragHandle}{isMobile && deleteButton}</Box>
-      <Box>{props.children}</Box>
+    <Box ref={dragContainerSetRef} className='agi-blocks-bleed' style={dragContainerStyle} sx={isMobile ? _blockMobileSx : _blockSx}>
+      <Box sx={_blockHandlerSx}>{dragHandle}{isMobile && deleteButton}</Box>
+      <Box sx={blocksGutterSx}>{props.children}</Box>
       {!isMobile && <Box>{deleteButton}</Box>}
     </Box>
   );
@@ -795,7 +796,7 @@ export function CMRenderTreeNodes(props: {
     {body.some(node => node.kind === 'hosted-resource') ? <HostedLinksProvider>{sortableBody}</HostedLinksProvider> : sortableBody}
 
     {/* the add bar, aligned with the blocks' content column */}
-    {editBar && (!canReorderBlocks ? <Box sx={_editBarSx}>{editBar}</Box> : props.isMobile ? <Box sx={_editBarGutteredMobileSx}><Box />{editBar}</Box> : <Box sx={_editBarGutteredSx}><Box />{editBar}<Box /></Box>)}
+    {editBar && (!canReorderBlocks ? <Box sx={_editBarSx}>{editBar}</Box> : props.isMobile ? <Box className='agi-blocks-bleed' sx={_editBarGutteredMobileSx}><Box />{editBar}</Box> : <Box className='agi-blocks-bleed' sx={_editBarGutteredSx}><Box />{editBar}<Box /></Box>)}
 
   </>;
 }

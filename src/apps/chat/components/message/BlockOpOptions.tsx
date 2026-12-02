@@ -23,8 +23,6 @@ const containerSx: SxProps = {
 };
 */
 const optionGroupSx: SxProps = {
-  marginInlineStart: 1.5,
-
   // flex: 1,
   display: 'flex',
   flexDirection: 'column',

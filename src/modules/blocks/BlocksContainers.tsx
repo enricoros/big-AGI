@@ -17,6 +17,30 @@ const blocksTextStyleSx = {
 
 
 /**
+ * The inline gutter of blocks.
+ *
+ * A host of blocks (the chat message, the reasoning box, a document pane) pads itself by the gutter: its blocks line
+ * up by default and draw no inline margin of their own. A surface that runs edge to edge (a code frame, a tool block,
+ * an edit box) carries the `agi-blocks-bleed` class (app.styles.css) and pulls back over the gutter.
+ * Outside a host there is no gutter: blocks sit flush, and nothing pulls back.
+ */
+export const blocksGutterSx = {
+  '--Blocks-gutter': '0.75rem',
+  paddingInline: 'var(--Blocks-gutter)',
+} as const;
+
+/**
+ * For a box that scrolls or clips between a host and its surfaces: it reaches the host's edges and pads again, so that
+ * a surface pulls back inside it, and is not cut by it.
+ */
+export const blocksReachSx = {
+  marginInline: 'calc(-1 * var(--Blocks-gutter, 0px))',
+  paddingInline: 'var(--Blocks-gutter, 0px)',
+  maxWidth: 'calc(100% + 2 * var(--Blocks-gutter, 0px))',
+} as const;
+
+
+/**
  * This style is reused by all the Fragments (BlocksRenderer being the Text one),
  * contained within a singe Grid (1fr) in the Message component.
  */
@@ -30,7 +54,8 @@ export const BlocksContainer = styled(Box, { name: 'BlocksContainer' })({
   // to using width: 100% to make sure the fragments are all the same width (we lose the alignment unfortunately)
   // NOTE 3: the body is one grid now and blocks hug one by one (`justify-items`), so back to maxWidth: a block
   // stretches when the grid stretches, and hugs its own content otherwise
-  maxWidth: '100%',
+  // NOTE 4: the width is the host's, gutters included: this scrolls, so it reaches the host's edges and pads again
+  ...blocksReachSx,
 
   // enables children's x-scrollbars (clips to the Fragment, so sub-parts will stay within this)
   overflowX: 'auto',
@@ -44,7 +69,9 @@ export const BlocksContainer = styled(Box, { name: 'BlocksContainer' })({
  */
 export const BlocksTextarea = styled(Textarea, { name: 'BlocksTextarea' })({
   // very important: back to a 100% width - the parent is a Grid - see why we need this in BlocksContainer
-  width: '100%',
+  // edge to edge: pulls back over the host's gutter, as the 'agi-blocks-bleed' surfaces do
+  marginInline: 'calc(-1 * var(--Blocks-gutter, 0px))',
+  width: 'calc(100% + 2 * var(--Blocks-gutter, 0px))',
 
   // just shrink padding tiny bit
   paddingBlock: '0.25rem',

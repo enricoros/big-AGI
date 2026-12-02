@@ -59,7 +59,6 @@ const _styles = {
   },
 
   noticeChip: {
-    // mx: 1.5,
     my: '1px',
     pl: 1.5,
     pr: 1.75,
@@ -114,8 +113,6 @@ const _styles = {
   },
 
   opList: {
-    // backgroundColor: 'red',
-    px: 1.5,
     display: 'flex',
     flexDirection: 'column',
   },
@@ -134,8 +131,6 @@ const _styles = {
     minWidth: 100, // safety floor, constant across active/done states
     // fontWeight: 500,
     minHeight: '1.75rem',
-    // replaced by Box with px: 2
-    // mx: 1.5, // example: RenderPlainText has _styles.typography.mx = 1.5
     pl: 1.5,
     pr: 1.75,
     boxShadow: 'inset 1px 1px 4px -2px rgba(0, 0, 0, 0.2)',
@@ -281,7 +276,6 @@ function RenderChipAixControl({ aixControl, text }: {
       variant='soft'
       startDecorator={startText ? <div style={{ opacity: 0.75, textWrap: 'nowrap' }}>{startText}</div> : Icon ? <Icon style={{ opacity: 0.75 }} /> : undefined}
       sx={{
-        mx: 1.5, // usual, esp for the looks into Beam
         gap: 1.5,
         px: 1.5,
         py: 0.375,
@@ -552,7 +546,7 @@ export function BlockPartPlaceholder({ placeholderPart, contentScaling, messageP
 
   // Alternative placeholder visualization
   if (shouldShowViz && showVisualization)
-    return <DataStreamViz height={1 + 8 * 4} />;
+    return <Box className='agi-blocks-bleed'><DataStreamViz height={1 + 8 * 4} /></Box>;
 
   // 1. autoChatFollowUps's 'Follow Up' notices
   if (pType === 'chat-gen-follow-up')

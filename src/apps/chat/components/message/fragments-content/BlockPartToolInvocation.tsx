@@ -138,7 +138,7 @@ export function BlockPartToolInvocation(props: {
 
 
   return (
-    <BlocksContainer onDoubleClick={props.onDoubleClick}><Box /*sx={{ px: 1.5 }}*/>
+    <BlocksContainer onDoubleClick={props.onDoubleClick}><Box className='agi-blocks-bleed'>
 
       <Sheet
         variant='soft'

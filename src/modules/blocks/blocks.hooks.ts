@@ -8,6 +8,7 @@ import { countLines } from '~/common/util/textUtils';
 import { shallowEquals } from '~/common/util/hooks/useShallowObject';
 
 import type { RenderBlockInputs } from './blocks.types';
+import { blocksReachSx } from './BlocksContainers';
 import type { WordsDiff } from './wordsdiff/RenderWordsDiff';
 import { parseBlocksFromText } from './blocks.textparser';
 
@@ -50,6 +51,7 @@ export function useHeightCollapser(enabled: boolean, contentScaling: ContentScal
 
   // font size and line height as the text blocks, so 'em' is one line
   const clipSx = React.useMemo((): SxProps => ({
+    ...blocksReachSx, // the clip keeps the host's edges, for the frames that pull back inside it
     fontSize,
     lineHeight,
     ...(isCollapsed && {

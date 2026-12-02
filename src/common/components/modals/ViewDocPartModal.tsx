@@ -45,9 +45,9 @@ const textPageSx: SxProps = {
   boxShadow: 'xs',
   borderRadius: 'sm',
 
-  // pad better the ScaledTextBlockRenderer (add 1.5 vertical as 1.5 hor is built in)
+  // pad the ScaledTextBlockRenderer
   '& > div': {
-    py: 1.5,
+    p: 1.5,
   },
 };
 

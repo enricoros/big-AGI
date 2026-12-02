@@ -29,8 +29,6 @@ const imageViewerContainerSx: SxProps = {
   maxHeight: '80vh',
   overflow: 'auto',
 
-  // pre-compensate the RenderImageRefDBlob > Sheet's 1.5 (BlocksContainer-alike) margin
-  mx: -1.5,
   // add some margin to unclip the Sheet's shadow
   '& > div': {
     mb: 0.5,

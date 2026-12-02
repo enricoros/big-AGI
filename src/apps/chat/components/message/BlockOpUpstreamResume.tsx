@@ -107,7 +107,6 @@ export function BlockOpUpstreamResume(props: {
     <Box
       sx={{
         mt: 1,
-        mx: 1.5,
         display: 'flex',
         flexDirection: 'column',
         gap: 1,

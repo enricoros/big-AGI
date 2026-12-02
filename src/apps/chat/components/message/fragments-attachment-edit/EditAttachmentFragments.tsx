@@ -100,7 +100,7 @@ export function EditAttachmentFragments(props: {
 
 
   return (
-    <Sheet color='warning' variant='soft' aria-label={`${props.fragments.length} attachments`} sx={_styles.frame}>
+    <Sheet className='agi-blocks-bleed' color='warning' variant='soft' aria-label={`${props.fragments.length} attachments`} sx={_styles.frame}>
 
       <Box sx={_styles.list}>
         <DndContext sensors={sensors} modifiers={dndModifiers} onDragEnd={handleDragEnd}>

@@ -35,11 +35,10 @@ export function RenderDangerousHtml(props: { html: string, sx?: SxProps }) {
   };
 
   return (
-    <Box sx={{ position: 'relative' /* for overlay buttons to stick properly */ }}>
+    <Box className='agi-blocks-bleed' sx={{ position: 'relative' /* for overlay buttons to stick properly */ }}>
       <Box
         sx={{
           minWidth: { sm: '480px', md: '750px', lg: '950px', xl: '1200px' },
-          mx: 0,
           p: 1.5, // this block gets a thicker border
           display: 'block',
           overflowX: 'auto',

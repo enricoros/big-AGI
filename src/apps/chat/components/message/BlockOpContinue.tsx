@@ -15,7 +15,9 @@ const ACTIVE_COLOR: ColorPaletteProp = 'warning';
 
 
 const containerSx: SxProps = {
-  marginInlineStart: 1.5,
+  // inset at the start only: the text keeps its gutter inside the pill, and the pill runs to the end edge
+  paddingInlineStart: 'var(--Blocks-gutter, 0px)',
+  marginInlineEnd: 'calc(-1 * var(--Blocks-gutter, 0px))',
   backgroundColor: `${ACTIVE_COLOR}.softBg`,
   borderRadius: 'lg',
   // boxShadow: 'xs',

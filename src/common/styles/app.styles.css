@@ -24,6 +24,18 @@
     text-overflow: ellipsis;
 }
 
+/* Blocks: a surface that runs edge to edge (a code frame, a tool block, an edit box) pulls back over the gutter of
+   its host, see BlocksContainers.tsx. Nothing inside it has a gutter, unless it pads itself again: this rule has no
+   specificity, so that a host's own value wins. */
+/*noinspection CssUnresolvedCustomProperty*/
+.agi-blocks-bleed {
+    margin-inline: calc(-1 * var(--Blocks-gutter, 0px));
+}
+
+:where(.agi-blocks-bleed) > * {
+    --Blocks-gutter: 0px;
+}
+
 /*noinspection CssUnresolvedCustomProperty*/
 .agi-vendor-icon-sprite {
     display: inline-block;

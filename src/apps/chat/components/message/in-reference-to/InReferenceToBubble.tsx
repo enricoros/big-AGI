@@ -49,7 +49,6 @@ export const inlineMessageBubbleSx: SxProps = {
   // mr: { xs: 7.75, md: 10.5 }, // personaSx.minWidth + gap (md: 1) + 1.5 (text margin)
 
   // now: the parent is a 'grid' to v-layout fragment types
-  // mx: '0.75rem', // 1.5, like margin of text blocks
   ml: 'auto', // right-align the bubble in the parent
 
 };

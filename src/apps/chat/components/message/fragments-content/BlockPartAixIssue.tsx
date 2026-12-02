@@ -61,7 +61,6 @@ const _styles = {
 
   // the compact form of the block: the same bar, one line; a small radius, as the text wraps on narrow cards
   noticeChip: {
-    mx: 1.5, // aligns with the text blocks (RenderPlainText)
     my: '1px',
     pl: 1.5,
     pr: 1.75,

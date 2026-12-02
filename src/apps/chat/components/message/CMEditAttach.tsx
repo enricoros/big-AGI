@@ -154,7 +154,7 @@ export function CMEditAttach(props: {
     </>;
 
   return <>
-    <Sheet color='warning' variant='soft' sx={_styles.bar}>
+    <Sheet className='agi-blocks-bleed' color='warning' variant='soft' sx={_styles.bar}>
       {!!props.onAddText && (
         <Button size='sm' variant='soft' color='warning' startDecorator={<AddRoundedIcon />} onClick={props.onAddText} sx={_styles.textButton}>
           Text

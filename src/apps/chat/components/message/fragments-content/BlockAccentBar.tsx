@@ -6,7 +6,6 @@ import { Box, type ColorPaletteProp } from '@mui/joy';
 
 const _styles = {
   block: {
-    mx: 1.5, // aligns with the text blocks (RenderPlainText)
     display: 'flex',
   },
   line: {

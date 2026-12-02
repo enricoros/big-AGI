@@ -96,7 +96,7 @@ function RenderCode(props: RenderCodeBaseProps) {
  */
 function RenderCodeLite(props: { code: string | null, sx?: SxProps }) {
   return (
-    <Box sx={_styles.renderCodecontainer}>
+    <Box className='agi-blocks-bleed' sx={_styles.renderCodecontainer}>
       <Box component='code' className='language-unknown' sx={{ p: 1.5, display: 'block', overflowX: 'auto', whiteSpace: 'pre', ...props.sx }}>
         <Box component='span' sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <Box component='span' className='code-container' aria-label='Code block'>
@@ -658,6 +658,7 @@ function RenderCodeImpl(props: RenderCodeBaseProps & {
   return (
     <Box
       ref={overlayBoundaryRef}
+      className='agi-blocks-bleed'
       // onMouseEnter={handleMouseOverEnter}
       // onMouseLeave={handleMouseOverLeave}
       sx={_styles.renderCodecontainer}

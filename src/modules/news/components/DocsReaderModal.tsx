@@ -298,7 +298,6 @@ const _styles = {
     mx: 'auto',
   },
   pageHead: {
-    px: '0.75rem', // RenderMarkdown's own inline margin
     pt: 2,
     display: 'flex',
     flexDirection: 'column',
@@ -324,12 +323,10 @@ const _styles = {
     verticalAlign: 'middle',
   },
   pageDivider: {
-    mx: '0.75rem',
     my: 3,
     opacity: 0.4, // a hint, not a rule
   },
   pageFoot: {
-    px: '0.75rem',
     mt: 4,
     color: 'text.tertiary',
   },
