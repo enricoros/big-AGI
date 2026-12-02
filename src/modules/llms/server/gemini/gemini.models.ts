@@ -81,7 +81,6 @@ const geminiExpFree: ModelDescriptionSchema['chatPrice'] = {
 
 // Pricing based on https://aistudio.google.com/docs/pricing (November 17, 2026)
 
-// NOTE(2026-12-01): Gemini 4 Carbon and Argon introductory pricing expires November 30, 2026 - flip gemini4ArgonPricing to the list prices in its comments
 // NOTE(2027-01-01): 3.8/3.6 Flash, 3.8 Flash(-Lite) TTS and Robotics-ER 2 introductory pricing expires December 31, 2026 -
 // flip those consts to the list prices in their comments
 
@@ -89,9 +88,9 @@ const geminiExpFree: ModelDescriptionSchema['chatPrice'] = {
 const GEM_PRICE_TOOLS: NonNullable<ModelDescriptionSchema['chatPrice']>['tools'] = { webSearch: 14 };
 
 const gemini4ArgonPricing: ModelDescriptionSchema['chatPrice'] = {
-  input: 2.00, // introductory through 2026-11-30, then $4.00; no >200k tier or per-modality split
-  output: 10.00, // including thinking tokens; $20.00 from 2026-12-01
-  cache: { read: 0.10 }, // implicit caching only (explicit not supported); $0.20 from 2026-12-01
+  input: 4.00, // no >200k tier or per-modality split
+  output: 20.00, // including thinking tokens
+  cache: { read: 0.20 }, // implicit caching only (explicit not supported)
   tools: GEM_PRICE_TOOLS,
 };
 
@@ -316,7 +315,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     id: 'models/gemini-4-carbon',
     labelOverride: 'Gemini 4 Carbon',
     pubDate: '20261110',
-    chatPrice: gemini4ArgonPricing, // same card as Argon, introductory through 2026-11-30
+    chatPrice: gemini4ArgonPricing, // same card as Argon
     contextWindow: 1_048_576, // Gemini 4 shares one window across input, thinking and output
     interfaces: IF_40,
     parameterSpecs: [
@@ -329,15 +328,18 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     benchmark: { cbaElo: 1526 }, // gemini-4-carbon-high (LMArena 2026-11-09, preliminary, CI +/-10)
   },
 
-  // Gemini 4 Argon (Stable) - Announced September 30, 2026 (Fairwind-gated); API GA October 13, 2026
+  // Gemini 4 Argon (Stable) - Announced September 30, 2026 (Fairwind-gated); API GA October 13, 2026; DEPRECATED December 1, 2026:
+  // from December 15, 2026 requests route to gemini-4-carbon (same price card; Carbon may spend more tokens per turn, Neon is the faster pick)
   // Verified live 2026-10-21: thinkingLevel ['low','medium','high'] ('minimal' 400s; default 'medium' per docs); thinkingBudget
   // accepted on-wire but not exposed (docs prescribe thinkingLevel); fn/search/url-context/code-exec/media-res/JSON schema/SSE OK;
   // text output only; implicit caching works, explicit caching 400s. Docs: sampling params ignored; sync output 64K (the list API
   // says 32K, 131K accepted on-wire); long decode to 1M only via Interactions background.
   {
+    hidden: true, // superseded by gemini-4-carbon (auto-routed from 2026-12-15)
     id: 'models/gemini-4-argon',
     labelOverride: 'Gemini 4 Argon',
     pubDate: '20260930', // Fairwind access; API GA 2026-10-13
+    deprecated: '2026-12-15',
     chatPrice: gemini4ArgonPricing,
     contextWindow: 1_048_576,
     interfaces: IF_40,
@@ -743,12 +745,12 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     labelOverride: 'Gemini 2.5 Pro',
     pubDate: '20250617',
     deprecated: '2026-12-01',
-    chatPrice: gemini25ProPricing,
+    chatPrice: gemini38FlashPricing, // served as 3.8 Flash (the response modelVersion); thinkingBudget values are mapped on the redirect
     interfaces: IF_25,
     parameterSpecs: [
       {
         paramId: 'llmVndGeminiThinkingBudget',
-        rangeOverride: [128, 32768], // does not support 0 which would turn thinking off - NOTE: 2026-03-04: verified 128, while the sweep min is 1024, this model accepts 128 too
+        rangeOverride: [128, 32768], // 2.5 Pro's own range (no 0 = thinking off); the 3.8 Flash redirect maps any budget
       },
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
@@ -921,13 +923,11 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     labelOverride: 'Gemini 2.5 Flash',
     pubDate: '20250617',
     deprecated: '2026-12-01',
-    chatPrice: gemini25FlashPricing,
+    chatPrice: gemini25FlashPricing, // same card as 3.5 Flash-Lite, which serves this id
     interfaces: IF_25,
     parameterSpecs: [
-      // TODO 2026-12-01: this id is then served by gemini-3.5-flash-lite, which answers thinkingBudget 0 with a 400.
-      // From then, a stored budget of 0 must go out as no thinkingConfig (Flash-Lite then thinks at its 'minimal' default).
-      // OpenRouter google/gemini-2.5-flash (AI Studio only) inherits this spec and is routed too. OR already sends Auto there as thinking off,
-      // and its google/gemini-3.5-flash-lite slug 400s our Off (reasoning max_tokens 0) as 'Reasoning is mandatory': re-probe both through OR then.
+      // served as gemini-3.5-flash-lite (the response modelVersion), which still accepts thinkingBudget on this id, 0 included (no
+      // thoughts); OpenRouter dropped google/gemini-2.5-flash instead of routing it
       { paramId: 'llmVndGeminiThinkingBudget' },
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
