@@ -7,11 +7,18 @@ export const SPEEX_DEBUG = false;
 export const SPEEX_PREVIEW_TEXT = 'Hello, this is my voice.';
 export const SPEEX_PREVIEW_STREAM = true; // default: true, whether to use streaming - this is for debugging
 
+// OpenAI speech models, the first is Auto: the /v1/audio/speech ones shut down on 2027-01-06, leaving the Realtime model (a
+// stored pick of a gone one resolves to Auto). gpt-4o-mini-tts: cheap, fast (streamed MP3), takes instructions; Realtime: whole WAV.
+export const SPEEX_OPENAI_REALTIME_MODEL = 'gpt-realtime-2.1-mini';
+const SPEEX_OPENAI_SPEECH_MODELS = Date.now() < Date.parse('2027-01-06')
+  ? ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd', SPEEX_OPENAI_REALTIME_MODEL] as const
+  : [SPEEX_OPENAI_REALTIME_MODEL] as const;
+
 // default voice parameters for each vendor
 export const SPEEX_DEFAULTS = {
 
-  // OpenAI TTS - gpt-4o-mini-tts is recommended: cheap, fast, expressive with instruction support
-  OPENAI_MODEL: 'gpt-4o-mini-tts',
+  // OpenAI TTS - see SPEEX_OPENAI_SPEECH_MODELS
+  OPENAI_MODEL: SPEEX_OPENAI_SPEECH_MODELS[0],
   OPENAI_VOICE: 'alloy',
 
   // ElevenLabs - eleven_multilingual_v2 is best for mixed/non-English content
@@ -47,7 +54,7 @@ export const SPEEX_MODELS = {
   elevenlabs: ['eleven_multilingual_v2', 'eleven_turbo_v2_5', 'eleven_flash_v2_5', 'eleven_v3'],
   gemini: ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts'] as const satisfies readonly _GeminiModelName[], // Gemini model defs: dropping one there fails here
   inworld: ['inworld-tts-1.5-max', 'inworld-tts-1.5-mini'],
-  openai: ['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'],
+  openai: SPEEX_OPENAI_SPEECH_MODELS,
 } as const;
 
 // the model Auto plays for normal reading, per vendor - the pickers show it, and a saved model equal to it counts as the default

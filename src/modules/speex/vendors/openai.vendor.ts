@@ -24,16 +24,6 @@ export const SpeexVendorOpenAI: ISpeexVendor<'openai'> = {
     return llmsIsNativeOpenAIHost((source?.setup as Partial<DOpenAIServiceSettings> | undefined)?.oaiHost?.trim());
   },
 
-  // OpenAI shuts down tts-1, tts-1-hd and gpt-4o-mini-tts; the successor (gpt-realtime-2.1-mini) is Realtime API only, which we do
-  // not speak. Compatible hosts keep /v1/audio/speech.
-  shutdown: {
-    date: '2027-01-06',
-    appliesTo: (credentials, linkedSource) => llmsIsNativeOpenAIHost(
-      credentials.type === 'api-key' ? credentials.apiHost?.trim()
-        : (linkedSource?.setup as Partial<DOpenAIServiceSettings> | undefined)?.oaiHost?.trim(),
-    ),
-  },
-
   capabilities: {
     streaming: true,
     voiceListing: false, // hardcoded voice list

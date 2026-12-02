@@ -502,9 +502,10 @@ function LocalAIConfig({ engine, onUpdate, isMobile }: {
 
 
 const _OPENAI_TTS_LABELS: FormChipModelLabels<typeof SPEEX_MODELS.openai[number]> = {
-  'gpt-4o-mini-tts': { label: 'GPT-4o Mini', description: 'Expressive' },
-  'tts-1': { label: 'TTS-1', description: 'Fast' },
-  'tts-1-hd': { label: 'TTS-1-HD', description: 'Quality' },
+  'gpt-4o-mini-tts': { label: 'GPT-4o Mini', description: 'Until Jan 6' },
+  'tts-1': { label: 'TTS-1', description: 'Until Jan 6' },
+  'tts-1-hd': { label: 'TTS-1-HD', description: 'Until Jan 6' },
+  'gpt-realtime-2.1-mini': { label: 'Realtime Mini', description: 'Slower start' },
 };
 
 function OpenAIConfig({ engine, onUpdate, isMobile }: {
@@ -564,11 +565,11 @@ function OpenAIConfig({ engine, onUpdate, isMobile }: {
       sliderSx={{ maxWidth: 220, my: -0.5 }}
     />
 
-    {effectiveModel === 'gpt-4o-mini-tts' && (
+    {(effectiveModel === 'gpt-4o-mini-tts' || effectiveModel === 'gpt-realtime-2.1-mini') && (
       <FormTextField
         autoCompleteId='speex-openai-instruction'
         title='Instruction'
-        description={isMobile ? undefined : '4o Mini only'}
+        description={isMobile ? undefined : 'Voice style'}
         placeholder='e.g., Speak with joy'
         value={voice.ttsInstruction ?? ''}
         onChange={(text) => onUpdate({ voice: { ...voice, ttsInstruction: text } })}

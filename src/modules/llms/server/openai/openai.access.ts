@@ -63,6 +63,7 @@ export const OPENAI_API_PATHS = {
   imageEdits: '/v1/images/edits',
 
   audioSpeech: '/v1/audio/speech',
+  realtime: '/v1/realtime', // WebSocket (wss://), model in the query
 
   // xAI-specific (different models endpoint)
   xaiLanguageModels: '/v1/language-models',
