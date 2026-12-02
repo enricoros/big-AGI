@@ -7,7 +7,7 @@ import * as React from 'react';
 import { Option, Select, Typography } from '@mui/joy';
 
 import type { DSpeexVendorType, SpeexEngineId } from '../speex.types';
-import { speexAreCredentialsValid, useSpeexEngines } from '../store-module-speex';
+import { speexAreCredentialsValid, type SpeexShutdown, useSpeexEngines } from '../store-module-speex';
 
 
 export function speexVendorTypeLabel(vendorType: DSpeexVendorType): string {
@@ -25,6 +25,19 @@ export function speexVendorTypeLabel(vendorType: DSpeexVendorType): string {
     case 'webspeech':
       return 'System';
   }
+}
+
+/** A vendor's end of service in words: a heads-up before the date, the reason after it. */
+export function speexShutdownNotice(vendorType: DSpeexVendorType, { date, isPast }: SpeexShutdown): { short: string; full: string } {
+  const name = speexVendorTypeLabel(vendorType);
+  const dateLabel = new Date(date).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' });
+  return isPast ? {
+    short: `${name} no longer supports text-to-speech`,
+    full: `${name} no longer supports text-to-speech, since ${dateLabel}: this engine is not used.`,
+  } : {
+    short: `Text-to-speech ends ${dateLabel}`,
+    full: `${name} ends text-to-speech on ${dateLabel}: this engine stops working then.`,
+  };
 }
 
 

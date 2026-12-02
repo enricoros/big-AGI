@@ -24,6 +24,13 @@ export interface ISpeexVendor<TVt extends DSpeexVendorType> {
   // optional secondary qualifier
   readonly shouldAutoLinkFromLLMSource?: (source?: DModelsService) => boolean;
 
+  // end of service: from `date` (YYYY-MM-DD, UTC) the vendor no longer serves the engines `appliesTo` selects (e.g. its own host,
+  // not compatible ones). Those engines stay listed and flagged, but are not offered, auto-linked or picked to speak.
+  readonly shutdown?: {
+    readonly date: string;
+    readonly appliesTo: (credentials: DSpeexCredentials<TVt>, linkedSource: DModelsService | undefined) => boolean;
+  };
+
   // capabilities
   readonly capabilities: {
     streaming: boolean;

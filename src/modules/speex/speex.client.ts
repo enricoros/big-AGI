@@ -13,7 +13,7 @@ import { ellipsizeEnd } from '~/common/util/textUtils';
 import { useUIPreferencesStore } from '~/common/stores/store-ui';
 
 import type { DSpeexEngineAny, SpeexSpeakTextOptions, SpeexSpeakTextResult, SpeexSynthesizeOptions, SpeexSynthesizeResult, SpeexVoiceSelector } from './speex.types';
-import { speexFindEngineById, speexFindGlobalEngine, speexFindValidEngineByType } from './store-module-speex';
+import { speexEngineShutdown, speexFindEngineById, speexFindGlobalEngine, speexFindValidEngineByType, useSpeexStore } from './store-module-speex';
 import { speex_splitTextIntoChunks, speex_textApplyCharLimit, speex_textCleanupUnspoken, speex_textStripMarkdown } from './speex.processing';
 
 import { SPEEX_DEBUG } from './speex.config';
@@ -319,7 +319,7 @@ function _engineFromSelector(selector: SpeexVoiceSelector): DSpeexEngineAny | nu
     // A. most specific selector: engineId
     if ('engineId' in selector && selector.engineId) {
       const engine = speexFindEngineById(selector.engineId, false /* force through */);
-      if (engine) return engine;
+      if (engine && !speexEngineShutdown(engine)?.isPast) return engine;
     }
 
     // B. voice.dialect - find first matching engine that's probably valid
@@ -329,8 +329,10 @@ function _engineFromSelector(selector: SpeexVoiceSelector): DSpeexEngineAny | nu
     }
   }
 
-  // C. fall back to global engine (active or priority-ranked)
-  return speexFindGlobalEngine();
+  // C. fall back to global engine (active or priority-ranked) - a pinned engine whose vendor shut down yields to the ranking
+  const globalEngine = speexFindGlobalEngine();
+  if (!globalEngine || !speexEngineShutdown(globalEngine)?.isPast) return globalEngine;
+  return speexFindGlobalEngine({ ...useSpeexStore.getState(), activeEngineId: null });
 }
 
 function _engineApplyVoiceOverride(engine: DSpeexEngineAny, selector: SpeexVoiceSelector): DSpeexEngineAny {
