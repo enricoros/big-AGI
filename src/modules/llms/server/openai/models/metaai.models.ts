@@ -102,10 +102,6 @@ const _sparkInterfaces: ModelDescriptionSchema['interfaces'] = [LLM_IF_OAI_Respo
 const _SPARK_CONTEXT_WINDOW = 1048576;
 const _SPARK_MAX_OUTPUT_TOKENS = 131072;
 
-// Muse Spark is "tuned to run at the defaults (temperature=1.0, top_p=1.0)" - dev.meta.ai/docs/protocols/responses
-// (the docs say this of Spark only; applied to Wonder too, as it is the server default)
-const _SPARK_INITIAL_TEMPERATURE = 1.0;
-
 // Muse Image 1.0 - image generation over the Responses API ($0.01 per generated image, flat; not modeled in chatPrice).
 // Accepts text + reference images, returns one 'image_generation_call' item with base64 WebP and an empty message. The
 // server streams no item events for it (response.created -> response.completed only, probed 2026-09-02), so it runs
@@ -133,7 +129,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _wonderStandardPrice,
     benchmark: { cbaElo: 1507 }, // Muse Wonder (Max)
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20261012',
   },
   {
@@ -146,7 +141,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _sparkStandardPrice,
     benchmark: { cbaElo: 1495 }, // Muse Spark 1.3 (Max)
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20260902',
   },
   {
@@ -159,7 +153,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     parameterSpecs: _sparkParamSpecs,
     chatPrice: _sparkStandardPrice,
     benchmark: { cbaElo: 1492 }, // Muse Spark 1.2 (xHigh)
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20260805',
   },
   {
@@ -172,7 +165,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     parameterSpecs: _sparkParamSpecs,
     chatPrice: _sparkStandardPrice,
     benchmark: { cbaElo: 1490 }, // Muse Spark 1.1
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20260709',
   },
   {
@@ -184,7 +176,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _emberStandardPrice,
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20261109',
   },
   {
@@ -204,7 +195,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _sparkContributorPrice,
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20260902',
     hidden: true,
   },
@@ -217,7 +207,6 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _sparkParamSpecs,
     chatPrice: _sparkContributorPrice,
-    initialTemperature: _SPARK_INITIAL_TEMPERATURE,
     pubDate: '20260805',
     hidden: true,
   },
@@ -238,7 +227,7 @@ const _ORT_META_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
 
 // Open-weight Muse models: not on api.meta.ai, reached through OpenRouter's 'meta/' namespace. Kept out of _knownMetaAIModels
 // so the API mapper and the uncurated-id guesser never treat them as API siblings.
-const _ortOpenWeightMetaModels: ReadonlyArray<Pick<KnownModel, 'idPrefix' | 'pubDate' | 'interfaces' | 'parameterSpecs' | 'initialTemperature'>> = [
+const _ortOpenWeightMetaModels: ReadonlyArray<Pick<KnownModel, 'idPrefix' | 'pubDate' | 'interfaces' | 'parameterSpecs'>> = [
   {
     // Muse Spark Open: the open-weight Spark (816B MoE, 42B active), 1,048,576 context, text/image/audio/video in. Always
     // reasons: reasoning_effort low|medium|high|xhigh, default xhigh; 'none', 'minimal' and 'max' are rejected
@@ -247,7 +236,6 @@ const _ortOpenWeightMetaModels: ReadonlyArray<Pick<KnownModel, 'idPrefix' | 'pub
     pubDate: '20261015', // OpenRouter canonical slug meta/muse-spark-open-20261015
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }],
-    initialTemperature: 1.0,
   },
   {
     // Muse Glimmer: the open-weight 30B dense model distilled from Spark, text/image in, 128K default context. Always reasons:
@@ -258,7 +246,6 @@ const _ortOpenWeightMetaModels: ReadonlyArray<Pick<KnownModel, 'idPrefix' | 'pub
     pubDate: '20260810', // OpenRouter canonical slug meta/muse-glimmer-30b-20260810
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }],
-    initialTemperature: 1.0,
   },
 ];
 
@@ -281,7 +268,7 @@ export function llmOrtMetaLookup(orModelName: string): OrtVendorLookupResult | u
     ?.filter(spec => _ORT_META_PARAM_ALLOWLIST.has(spec.paramId))
     .map(spec => ({ ...spec }));
 
-  return { pubDate: entry.pubDate, interfaces, parameterSpecs, initialTemperature: entry.initialTemperature ?? undefined };
+  return { pubDate: entry.pubDate, interfaces, parameterSpecs };
 }
 
 
@@ -333,7 +320,6 @@ function _metaAIGuessModel(modelId: string): KnownModel {
     maxCompletionTokens: sibling.maxCompletionTokens,
     interfaces: sibling.interfaces,
     parameterSpecs: sibling.parameterSpecs,
-    initialTemperature: sibling.initialTemperature,
     hidden: isContributor,
   };
 }

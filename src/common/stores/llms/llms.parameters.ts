@@ -682,22 +682,22 @@ export function duplicateDModelParameterValues(values: Immutable<DModelParameter
   return { ...values };
 }
 
-export function applyModelParameterSpecsInitialValues(destValues: DModelParameterValues, modelParameterSpecs: DModelParameterSpecAny[], overwriteExisting: boolean): void {
+export function applyModelParameterSpecsInitialValues(destValues: DModelParameterValues, modelParameterSpecs: DModelParameterSpecAny[], overwriteExisting: boolean = false): void {
   for (const parameterSpec of modelParameterSpecs) {
     const paramId = parameterSpec.paramId;
 
-    // skip if already present
-    // NOTE: for the currently only caller, the destValues already has llmRef, llmResponseTokens, and llmTemperature when the model takes none or its definition names one
+    // skip if already present (default)
+    // NOTE: for the currently only caller, the destValues already has llmRef, llmResponseTokens, and a null llmTemperature when the model takes none
     if (!overwriteExisting && paramId in destValues)
       continue;
 
-    // 1. (if present) apply Spec.initialValue
+    // 1. (if present) apply the Spec instance's initialValue
     if (parameterSpec.initialValue !== undefined) {
       destValues[paramId] = parameterSpec.initialValue as DModelParameterValue<typeof paramId>;
       continue;
     }
 
-    // 2. (if present) apply Registry[paramId].writeFactoryValue
+    // 2. (if present) apply global Registry[paramId].writeFactoryValue
     const registryDef = DModelParameterRegistry[paramId];
     if (registryDef) {
       if ('writeFactoryValue' in registryDef && registryDef.writeFactoryValue !== undefined)

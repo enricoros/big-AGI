@@ -148,7 +148,6 @@ export function lmStudioModelsToModelDescriptions(wireModels: LMStudioWire_API_M
         // benchmark
         chatPrice: { input: 'free', output: 'free' },
         // hidden
-        // initialTemperature
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label));

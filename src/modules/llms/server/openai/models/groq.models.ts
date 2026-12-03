@@ -37,7 +37,6 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }, // per docs/reasoning: always reasons ('none' unsupported), default xhigh
     ],
-    initialTemperature: 1.0, // Meta-recommended (dev.meta.ai/docs/muse-spark-open/settings)
     // Limited preview on Groq (contact sales): standard API keys do not list it and 400 'model_terms_required' until the org admin accepts its terms
   },
   {

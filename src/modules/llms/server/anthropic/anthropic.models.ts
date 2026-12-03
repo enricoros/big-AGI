@@ -1016,6 +1016,5 @@ export function llmOrtAntLookup_ThinkingVariants(orModelName: string): OrtVendor
     ?.filter((spec) => _ORT_ANT_PARAM_ALLOWLIST.has(spec.paramId))
     .map((spec) => ({ ...spec }));
 
-  // initialTemperature: not set - no temperature is sent, unless the user sets one
   return { pubDate: model.pubDate, interfaces, parameterSpecs };
 }

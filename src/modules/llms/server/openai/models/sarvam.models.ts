@@ -36,7 +36,7 @@ const _wireSarvamModelSchema = z.object({
     efforts: z.array(z.string()).nullish(),   // the reasoning_effort levels taken; glm5.3 and glm5.3-flash 400 on any other
   }).nullish(),
   default_parameters: z.object({
-    temperature: z.number().nullish(),
+    temperature: z.number().nullish(),        // not mapped: it is what the API applies when a request names none
     max_tokens: z.number().nullish(),         // the default output budget, reasoning included; more is refused on some models (sarvam-105b at 32768)
   }).nullish(),
 });
@@ -99,7 +99,6 @@ export function sarvamModelsToModelDescriptions(wireModels: unknown): ModelDescr
         interfaces,
         ...(parameterSpecs ? { parameterSpecs } : {}),
         ...(model.default_parameters?.max_tokens ? { maxCompletionTokens: model.default_parameters.max_tokens } : {}),
-        ...(typeof model.default_parameters?.temperature === 'number' ? { initialTemperature: model.default_parameters.temperature } : {}),
         ...(isProvisioned ? { hidden: true } : {}),
       };
     });

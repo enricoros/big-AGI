@@ -292,7 +292,6 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
   // every suffix would hand the lookup the base id and silently un-deny the variant.
   // OR lists 18 non-':batch' colon ids today, all ':free' (2026-08-27; the one ':thinking' id is gone).
   const llmRef = modelIdUnaliased.replace(/^[^/]+\//, '').replace(/:free$/, '');
-  let initialTemperature: number | undefined;
   let pubDate: string | undefined;
 
   const _mergeLookup = (lookup: OrtVendorLookupResult | undefined) => {
@@ -306,8 +305,6 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
       for (const param of lookup.parameterSpecs)
         if (!parameterSpecs.some(p => p.paramId === param.paramId))
           parameterSpecs.push(param);
-    if (lookup?.initialTemperature !== undefined)
-      initialTemperature = lookup.initialTemperature;
   };
 
   switch (true) {
@@ -555,7 +552,6 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
     ...(chatPrice !== undefined && { chatPrice }),
     hidden,
     parameterSpecs,
-    ...(initialTemperature !== undefined && { initialTemperature }),
   });
 }
 

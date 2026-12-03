@@ -11,7 +11,6 @@ import { llmsDefineModels, formatPubDate, llmDevCheckModels_DEV } from '../model
 
 // dev options
 const DEV_DEBUG_GEMINI_MODELS = (Release.TenantSlug as any) === 'staging' /* ALSO IN STAGING! */ || Release.IsNodeDevBuild;
-const GEMINI_DEFAULT_TEMPERATURE = 1.0; // NOTE: Google deprecated the temperature/top_p/top_k sampling params on 2026-07-21 (API changelog); still accepted on-wire (verified 2026-07-22)
 
 
 // supported interfaces
@@ -267,7 +266,7 @@ const geminiRoboticsER2Pricing: ModelDescriptionSchema['chatPrice'] = {
 
 
 const IF_25 = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_GEM_CodeExecution, LLM_IF_OAI_PromptCaching, LLM_IF_Inputs_Video];
-const IF_30 = [...IF_25]; // Note: Gemini 3 Developer Guide recommends temperature=1.0, which is now set as the default via initialTemperature
+const IF_30 = [...IF_25]; // Note: Gemini 3 Developer Guide recommends temperature=1.0, the default the API applies when none is sent
 const IF_40 = [...IF_30, LLM_IF_HOTFIX_NoTemperature]; // Gemini 4 ignores sampling controls
 
 // Image models: the ratios every Gemini image model takes - Nano Banana Pro and Nano Banana (2.5) 400 on the 1:4/4:1/1:8/8:1
@@ -1458,7 +1457,8 @@ export function geminiModelToModelDescription(geminiModel: GeminiWire_API_Models
   const { inputTokenLimit, outputTokenLimit } = geminiModel;
   const contextWindow = knownModel?.contextWindow ?? inputTokenLimit + outputTokenLimit;
 
-  // description
+  // description - the listing's sampling defaults are shown, not sent: they are what the API applies when a request names none
+  // (Google deprecated the temperature/top_p/top_k sampling params on 2026-07-21, API changelog; they are still accepted)
   const { version, topK, topP, temperature } = geminiModel;
   const descriptionLong = (description || 'No description.') + ` (Version: ${version}, Defaults: temperature=${temperature}, topP=${topP}, topK=${topK}, interfaces=[${supportedGenerationMethods.join(',')}])`;
 
@@ -1467,14 +1467,6 @@ export function geminiModelToModelDescription(geminiModel: GeminiWire_API_Models
   if (!interfaces.length && hasChatInterfaces) {
     // newer models get good capabilities by default
     interfaces.push(LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn);
-  }
-
-  // validate the recommended temperature, we expect the default temperature
-  let initialTemperature: number = temperature === undefined ? GEMINI_DEFAULT_TEMPERATURE : temperature;
-  if (initialTemperature < 0 || initialTemperature > 2) {
-    if (DEV_DEBUG_GEMINI_MODELS)
-      console.log(`[DEV] geminiModelToModelDescription: unexpected temperature=${initialTemperature} for model ${modelId} (${displayName}) - resetting to default ${GEMINI_DEFAULT_TEMPERATURE}.`);
-    initialTemperature = GEMINI_DEFAULT_TEMPERATURE;
   }
 
   return {
@@ -1493,7 +1485,6 @@ export function geminiModelToModelDescription(geminiModel: GeminiWire_API_Models
     chatPrice: knownModel?.chatPrice,
     hidden,
     // deprecated: knownModel?.deprecated,
-    initialTemperature,
   };
 }
 
@@ -1572,5 +1563,5 @@ export function llmOrtGemLookup(orModelName: string): OrtVendorLookupResult | un
       ? { ...spec, enumValues: GEM_IMAGE_AR_NO_EXTREMES } // OpenRouter 400s 1:4, 4:1, 1:8, 8:1 on Nano Banana 2 Lite (native accepts them)
       : { ...spec });
 
-  return { pubDate: knownModel.pubDate, interfaces, parameterSpecs, initialTemperature: GEMINI_DEFAULT_TEMPERATURE };
+  return { pubDate: knownModel.pubDate, interfaces, parameterSpecs };
 }

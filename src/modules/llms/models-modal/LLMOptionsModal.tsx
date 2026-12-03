@@ -122,7 +122,7 @@ export function LLMOptionsModal(props: { id: DLLMId, context?: ModelOptionsConte
     switch (iface) {
       case LLM_IF_HOTFIX_NoTemperature:
         // null on a model that takes none; else the key is left out: not sent, and the vendor's default applies
-        const { llmTemperature: _initialTemperature, ...otherInitialParameters } = llm.initialParameters;
+        const { llmTemperature: _dropped, ...otherInitialParameters } = llm.initialParameters;
         updates.initialParameters = enable ? { ...otherInitialParameters, llmTemperature: null } : otherInitialParameters;
         const { llmTemperature: _, ...otherUserParameters } = { ...llm.userParameters };
         updates.userParameters = otherUserParameters;

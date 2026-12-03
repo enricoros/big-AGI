@@ -167,9 +167,10 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
     initialParameters: {
       llmRef: d.id, // CONST - this is the vendor model id
       llmResponseTokens: llmResponseTokens, // number | null
-      // llmTemperature: null on the models that take none, else the definition's own value. With neither the key is left out: not sent, and the vendor's default applies
-      ...(d.interfaces.includes(LLM_IF_HOTFIX_NoTemperature) ? { llmTemperature: null }
-        : d.initialTemperature !== undefined ? { llmTemperature: d.initialTemperature } : {}),
+      ...(d.interfaces.includes(LLM_IF_HOTFIX_NoTemperature) && {
+        // `llmTemperature: null` used only as a flag on the models that take none - synonym of having the NoTemperature interface
+        llmTemperature: null,
+      }),
     },
 
     // references
