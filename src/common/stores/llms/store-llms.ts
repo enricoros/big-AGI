@@ -17,7 +17,7 @@ import type { DModelDomainId } from './model.domains.types';
 import type { DModelsService, DModelsServiceAccessStatus, DModelsServiceId } from './llms.service.types';
 import type { DModelsChangelogEntry, DModelsChangelogVia } from './llms.changelog';
 import { DLLM, DLLMId, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision } from './llms.types';
-import { DModelParameterId, DModelParameterRegistry, DModelParameterValues, LLMImplicitParametersRuntimeFallback } from './llms.parameters';
+import { DModelParameterId, DModelParameterRegistry, DModelParameterValues, LLMImplicitParameterIds } from './llms.parameters';
 import { createLlmsAssignmentsSlice, LlmsAssignmentsActions, LlmsAssignmentsSlice, LlmsAssignmentsState, llmsAssignmentsPruneStale } from './store-llms-domains_slice';
 import { llmsDiffServiceModels, llmsChangelogPruneEntries } from './llms.changelog';
 import { getDomainModelConfiguration } from './hooks/useModelDomain';
@@ -132,7 +132,7 @@ export const useModelsStore = create<LlmsStore>()(persist(
               const paramId = key as DModelParameterId;
 
               // keep implicit common parameters (always supported, not in parameterSpecs)
-              if (paramId in LLMImplicitParametersRuntimeFallback)
+              if (LLMImplicitParameterIds.includes(paramId))
                 continue;
 
               // remove parameters no longer in spec

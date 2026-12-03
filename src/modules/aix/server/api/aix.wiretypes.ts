@@ -506,8 +506,12 @@ export namespace AixWire_API {
   export const Model_schema = z.object({
     id: z.string(),
     acceptsOutputs: z.array(z.enum(['text', 'image', 'audio'])),
-    temperature: z.number().min(0).max(2).optional()
-      .nullable(), // [Deepseek, 2025-01-20] temperature unsupported, so we use 'null' to omit it from the request
+    /**
+     * A number is the temperature to send; an adapter may still drop it (thinking on, a top_p in its place).
+     * Absent (none is set) and `null` (the client found the model to take none) both mean none is given: adapters
+     * treat the two alike and both stay accepted here, as clients send either.
+     */
+    temperature: z.number().min(0).max(2).optional().nullable(), // null: the model takes none; absent: none is set
     maxTokens: z.number().min(1).optional(),
     topP: z.number().min(0).max(1).optional(),
     forceNoStream: z.boolean().optional(),

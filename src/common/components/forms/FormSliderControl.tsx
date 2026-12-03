@@ -7,7 +7,8 @@ import { FormLabelStart } from './FormLabelStart';
 
 
 const _styleNoTrack = {
-  '--Slider-trackBackground': 'transparent'
+  // on the track itself: the slider sets '--Slider-trackBackground' again on hover and on press
+  '& .MuiSlider-track': { backgroundColor: 'transparent' },
 } as const satisfies SxProps;
 
 /**

@@ -523,7 +523,7 @@ export function llmOrtZaiLookup(orModelName: string): OrtVendorLookupResult | un
     ?.filter(spec => _ORT_ZAI_PARAM_ALLOWLIST.has(spec.paramId))
     .map(spec => ({ ...spec }));
 
-  // initialTemperature: Z.ai's per-model default beats the global 0.5 fallback
+  // initialTemperature: Z.ai's per-model default; without one no temperature is sent, unless the user sets one
   return { pubDate: entry.pubDate, interfaces, parameterSpecs, initialTemperature: entry.initialTemperature ?? undefined };
 }
 

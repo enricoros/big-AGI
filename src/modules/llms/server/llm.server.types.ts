@@ -168,7 +168,7 @@ export type OrtVendorLookupResult = {
   pubDate?: ModelDescriptionSchema['pubDate'];
   interfaces?: ModelDescriptionSchema['interfaces'];
   parameterSpecs?: ModelDescriptionSchema['parameterSpecs'];
-  initialTemperature?: number; // vendor-specific default (e.g. Gemini 1.0); undefined = use global fallback (0.5)
+  initialTemperature?: number; // vendor-specific default (e.g. Gemini 1.0); undefined = not sent, unless the user sets one
 };
 
 

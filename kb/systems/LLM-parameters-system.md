@@ -47,7 +47,7 @@ Shows only parameters that are:
 - Not marked as `hidden`
 
 **Value Resolution**: Both UIs use `getAllModelParameterValues()` to merge:
-1. **Fallback values** - Implicit parameters get their `LLMImplicitParametersRuntimeFallback` values
+1. **Fallback values** - Implicit parameters get their `LLMImplicitParametersRuntimeFallback` values (`llmResponseTokens`; temperature has none)
 2. **Initial values** - Model's `initialParameters` (populated during model creation)
 3. **User values** - User's `userParameters` (highest priority)
 
@@ -85,6 +85,8 @@ When a model is loaded:
 **Hidden Parameters**: Parameters like `llmRef` are marked `hidden: true` in the registry and never appear in the UI, but remain functional for system use.
 
 **Nullable Parameters**: Parameters with `nullable` configuration can be explicitly set to `null` to prevent transmission to the API, distinct from being undefined.
+
+**Temperature**: `llmTemperature` has three states. A number is sent, unless a rule drops it (Anthropic thinking on, a top-p in its place). Unset, nothing is sent and the vendor's default applies: this is what a listed model starts with, unless its definition names a starting value (`initialTemperature`, e.g. from the Gemini listing). `null` is also not sent, and is what the listing writes for the models that take no temperature: those carry `LLM_IF_HOTFIX_NoTemperature`, which locks the control and drops any value when the request is built, the user's or a per-call write (OpenAI effort 'none' lifts both, see Parameter Interactions). Stored models can still hold a 0.5 that earlier versions wrote: a listing replaces it, and a user's duplicate of a model, which is never listed again, keeps it. On the AIX wire the model's `temperature` is a number, `null` (written by that gate) or absent (not set): adapters treat the last two alike, clients send either, and the schema accepts both.
 
 **Range Overrides**: Models can override parameter ranges (e.g., different Gemini models support different thinking budget ranges).
 

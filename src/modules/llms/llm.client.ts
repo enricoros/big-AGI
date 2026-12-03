@@ -4,7 +4,7 @@ import type { DModelsService, DModelsServiceId } from '~/common/stores/llms/llms
 import { DLLM, DLLMId, DModelInterfaceV1, LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn } from '~/common/stores/llms/llms.types';
 import { DModelsChangelogVia, llmsChangelogErrorText } from '~/common/stores/llms/llms.changelog';
 import { abortSignalReason } from '~/common/util/abortUtils';
-import { applyModelParameterSpecsInitialValues, DModelParameterSpecAny, LLMImplicitParametersRuntimeFallback } from '~/common/stores/llms/llms.parameters';
+import { applyModelParameterSpecsInitialValues, DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 import { isLLMChatPricingFree } from '~/common/stores/llms/llms.pricing';
 import { llmsStoreActions } from '~/common/stores/llms/store-llms';
 
@@ -167,10 +167,9 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
     initialParameters: {
       llmRef: d.id, // CONST - this is the vendor model id
       llmResponseTokens: llmResponseTokens, // number | null
-      llmTemperature: // number | null
-        d.interfaces.includes(LLM_IF_HOTFIX_NoTemperature) ? null
-          : d.initialTemperature !== undefined ? d.initialTemperature
-            : LLMImplicitParametersRuntimeFallback.llmTemperature,
+      // llmTemperature: null on the models that take none, else the definition's own value. With neither the key is left out: not sent, and the vendor's default applies
+      ...(d.interfaces.includes(LLM_IF_HOTFIX_NoTemperature) ? { llmTemperature: null }
+        : d.initialTemperature !== undefined ? { llmTemperature: d.initialTemperature } : {}),
     },
 
     // references

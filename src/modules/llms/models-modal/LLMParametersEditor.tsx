@@ -18,6 +18,7 @@ import { webGeolocationRequest } from '~/common/util/webGeolocationUtils';
 
 import { AnthropicSkillsConfig } from './AnthropicSkillsConfig';
 import { OpenRouterWebToolsConfig } from './OpenRouterWebToolsConfig';
+import { TooltipOutlined } from '~/common/components/TooltipOutlined';
 
 
 const _UNSPECIFIED = '_UNSPECIFIED' as const;
@@ -306,7 +307,7 @@ export function LLMParametersEditor(props: {
   const allParameters = getAllModelParameterValues(props.baselineParameters, props.parameters);
   const {
     llmResponseTokens = LLMImplicitParametersRuntimeFallback.llmResponseTokens, // fallback for undefined, result is number | null
-    llmTemperature, // null: no temperature, number: temperature value, undefined: shall not happen, we treat is similarly to null
+    llmTemperature, // number: sent, unless the control is locked; null: the model takes none; undefined: not set - neither is sent, and the vendor's default applies
     llmForceNoStream,
     llmVndAntCodeSandbox,
     llmVndAntEffort,
@@ -407,6 +408,9 @@ export function LLMParametersEditor(props: {
   // [2026-07-09, OpenAI] reasoning models unlock temperature at effort 'none' (mirrors the hotfixOmitTemperature bypass in aix.client)
   const oaiTempUnlockedByNoReasoning = !!props.parameterOmitTemperature && llmVndOaiEffort === 'none';
 
+  // locked on the models that take no temperature (LLM_IF_HOTFIX_NoTemperature, unless effort 'none' unlocks it), and while Anthropic thinking is on
+  const tempLocked = (!!props.parameterOmitTemperature && !oaiTempUnlockedByNoReasoning) || antThinkingEnabled;
+
   return <>
 
     {!(props.simplified && props.parameterOmitTemperature) && <FormSliderControl
@@ -419,27 +423,40 @@ export function LLMParametersEditor(props: {
                 : llmTemperature > 1 ? 'Extra hot ♨️'
                   : llmTemperature > 0.67 ? 'Larger freedom' : 'Creativity'
       }
-      disabled={(props.parameterOmitTemperature && !oaiTempUnlockedByNoReasoning) /* set when LLM_IF_HOTFIX_NoTemperature, unless effort 'none' unlocks it */ || antThinkingEnabled}
+      disabled={tempLocked}
       min={0}
       max={overheat ? 2 : 1}
       step={0.1}
       defaultValue={0.5 /* FIXME: this wasn't FALLBACK_LLM_PARAM_TEMPERATURE, but we shall not need this */}
-      valueLabelDisplay={props.parameters?.llmTemperature === undefined || antThinkingEnabled ? 'auto' : 'on'} // detect user-overridden or not
-      value={llmTemperature ?? ( // nullish: single thumb when interactive (unlocked), collapsed two-thumb 'empty' look only when disabled - an array on a live slider becomes a range control
-        oaiTempUnlockedByNoReasoning ? 0.5 // default when unlocked by OpenAI + effort 'none'
+      valueLabelDisplay={typeof llmTemperature !== 'number' ? 'off' // no value is sent: none to show
+        : props.parameters?.llmTemperature === undefined || antThinkingEnabled ? 'auto' : 'on'} // detect user-overridden or not
+      value={llmTemperature ?? ( // nullish: single thumb when interactive (not set, or unlocked), collapsed two-thumb 'empty' look only when disabled - an array on a live slider becomes a range control
+        !tempLocked ? 0.5 // where the thumb rests while no temperature is sent
           : overheat ? [1, 1] : [0.5, 0.5]
       )}
       onChange={value => onChangeParameter({ llmTemperature: Array.isArray(value) ? value[0] : value })}
+      styleNoTrack={typeof llmTemperature !== 'number'} // no value is sent: no filled track
+      startAdornment={
+        // the only way back to no temperature: any touch of the slider sets a value
+        <TooltipOutlined title='Model default'>
+          <IconButton
+            disabled={props.parameters?.llmTemperature === undefined}
+            onClick={() => onRemoveParameter('llmTemperature')} sx={{ ml: -1, mr: 1.5 }}
+          >
+            <ClearIcon />
+          </IconButton>
+        </TooltipOutlined>
+      }
       endAdornment={
-        <Tooltip arrow disableInteractive title={overheat ? 'Disable LLM Overheating' : 'Increase Max LLM Temperature to 2'} sx={{ p: 1 }}>
+        <TooltipOutlined title={overheat ? 'Disable LLM Overheating' : 'Increase Max LLM Temperature to 2'}>
           <IconButton
             disabled={!showOverheatButton}
             variant={overheat ? 'soft' : 'plain'} color={overheat ? 'danger' : 'neutral'}
-            onClick={handleOverheatToggle} sx={{ ml: 2 }}
+            onClick={handleOverheatToggle} sx={{ ml: 1.5, mr: -1 }}
           >
             <LocalFireDepartmentIcon />
           </IconButton>
-        </Tooltip>
+        </TooltipOutlined>
       }
     />}
 

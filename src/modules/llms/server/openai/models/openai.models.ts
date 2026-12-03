@@ -1911,7 +1911,7 @@ export function llmOrtOaiLookup(orModelName: string): OrtVendorLookupResult | un
         : { ...spec },
     );
 
-  // initialTemperature: not set - OpenAI models use the global fallback (0.5);
+  // initialTemperature: not set - no temperature is sent, unless the user sets one;
   // NoTemperature models are handled client-side via LLM_IF_HOTFIX_NoTemperature (not propagated to OR)
   return { interfaces, parameterSpecs, pubDate: entry.pubDate };
 }

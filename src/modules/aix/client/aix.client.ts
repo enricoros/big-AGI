@@ -95,11 +95,7 @@ export function aixCreateModelFromLLMParameters(
 
   // llmRef is absolutely required
   if (!llmRef)
-    throw new Error(`AIX: Error in configuration for model ${debugLlmId} (missing ref, temperature): ${JSON.stringify(llmParameters)}`);
-
-  // llmTemperature is highly recommended, so we display a note if it's missing
-  if (llmTemperature === undefined)
-    console.warn(`[DEV] AIX: Missing temperature for model ${debugLlmId}, using default.`);
+    throw new Error(`AIX: Error in configuration for model ${debugLlmId} (missing ref): ${JSON.stringify(llmParameters)}`);
 
   // Output modalities
   const acceptsOutputs: AixAPI_Model['acceptsOutputs'] = [];
