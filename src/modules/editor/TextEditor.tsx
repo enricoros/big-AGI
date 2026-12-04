@@ -255,17 +255,46 @@ function Reading(props: {
   const propsRef = React.useRef(props);
   propsRef.current = props;
 
-  // [effect] open at the place the editor left; leave this one's on closing, while the drawing is still in the page
+  // [effect] open at the place the editor left, and stay there while the drawing changes height (the renderer and what
+  // it draws load after the first frame) until the user scrolls; leave this one's place on closing, while the drawing
+  // is still in the page
   const { surfaceRef, fill, place } = props;
   React.useLayoutEffect(() => {
     const surface = surfaceRef.current;
     if (!surface || !fill) return;
     const anchors = () => readingAnchors(propsRef.current.text, propsRef.current.language === 'markdown', drawnBlocks(surface), surface.scrollHeight);
-    if (place.current !== null) {
+
+    let held = place.current; // the place to show; null once the user scrolls
+    const topOf = (at: number) => { // where a place is, within what the surface can scroll to
       const { lines, tops } = anchors();
-      surface.scrollTop = interpolate(lines, tops, place.current);
-    }
+      return Math.max(0, Math.min(interpolate(lines, tops, at), surface.scrollHeight - surface.clientHeight));
+    };
+    const show = () => {
+      if (held !== null) surface.scrollTop = topOf(held);
+    };
+    const release = () => {
+      held = null;
+      surface.style.removeProperty('overflow-anchor');
+    };
+    // a scroll to anywhere but the held place is the user's: the wheel, the scrollbar, a key, the browser's find
+    const handleScroll = () => {
+      if (held !== null && Math.abs(surface.scrollTop - topOf(held)) > 1) release();
+    };
+
+    // the browser's scroll anchoring would move the surface before the drawing's new height is seen here
+    if (held !== null) surface.style.setProperty('overflow-anchor', 'none');
+    show();
+    const drawing = new ResizeObserver(show);
+    if (surface.firstElementChild) drawing.observe(surface.firstElementChild);
+    surface.addEventListener('scroll', handleScroll, { passive: true });
+
     return () => {
+      drawing.disconnect();
+      surface.removeEventListener('scroll', handleScroll);
+      if (held !== null) {
+        release(); // never scrolled: the place it opened at stands
+        return;
+      }
       const { lines, tops } = anchors();
       place.current = interpolate(tops, lines, surface.scrollTop);
     };
