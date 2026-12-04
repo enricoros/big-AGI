@@ -244,8 +244,8 @@ export function t2iFindEngineById(engineId: DT2IEngineId | null): DT2IEngineAny 
 
 /**
  * Credential validity:
- * - 'llms-service' passes when the linked LLM service still exists; generation goes
- *   through the server with the service's transport access, so no CSF check is needed.
+ * - 'llms-service' passes when the linked LLM service still exists; generation uses the service's
+ *   transport access, which also decides direct (Direct Connection) or server.
  */
 export function t2iAreCredentialsValid(credentials: DT2ICredentialsAny): boolean {
   switch (credentials.type) {

@@ -26,7 +26,7 @@ export const T2IVendorLocalAI: IT2IVendor<'localai'> = {
 
   // TODO: LocalAI deserves its own profile + dedicated panel (dynamic model listing
   // via the gallery endpoints) instead of piggybacking on the DALL·E profile with the
-  // temporary model-name mapping in openaiGenerateImages.ts
+  // temporary model-name mapping in t2i.client.imageGenerate.ts
   getDefaultProfile: t2iDefaultDalleProfile,
 
   generatorName: () => 'LocalAI',

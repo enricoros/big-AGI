@@ -10,7 +10,7 @@ import { useToggleableBoolean } from '~/common/util/hooks/useToggleableBoolean';
 
 import type { DalleModelSelection, DalleSizeGI, DProfileDalle } from '../t2i.types';
 import { DALLE_DEFAULT_IMAGE_SIZE, DALLE_MODEL_IDS, clampGPTImageQuality, isGPTImage25ModelId, isGPTImage26ModelId, resolveDalleModelId, t2iDefaultDalleProfile } from '../t2i.config';
-import { openAIImageModelsPricing } from './openaiGenerateImages';
+import { openAIImageModelsPricing } from './openaiImageModels';
 
 
 const CONF = {

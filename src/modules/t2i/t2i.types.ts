@@ -14,6 +14,18 @@ export const T2I_CONTEXT_NAMES = [
 export type T2iContextName = typeof T2I_CONTEXT_NAMES[number];
 
 
+// Image generation options
+
+export interface T2iGenerateOptions {
+  /** Which surface is requesting the generation (for logging/analytics) */
+  t2iContextName: T2iContextName;
+  /** When true, optimize for profile picture generation (lower cost, quality, smaller size) */
+  agiProfilePic?: true;
+  /** Abort signal for cancellation */
+  abortSignal?: AbortSignal;
+}
+
+
 // --- Data Types for persisted Engine setups ---
 
 // T2I Vendor Types (supported image generation providers)

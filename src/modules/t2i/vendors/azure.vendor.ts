@@ -1,5 +1,5 @@
 import type { IT2IVendor } from '../IT2IVendor';
-import { openAIImageModelsGeneratorName } from '../dalle/openaiGenerateImages';
+import { openAIImageModelsGeneratorName } from '../dalle/openaiImageModels';
 import { t2iDefaultDalleProfile } from '../t2i.config';
 
 

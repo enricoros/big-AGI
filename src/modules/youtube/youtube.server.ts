@@ -1,8 +1,6 @@
 import * as z from 'zod/v4';
 
-import { getImageInformationFromBytes } from '~/modules/t2i/t2i.server';
-
-import { convert_UInt8Array_To_Base64 } from '~/common/util/blobUtils';
+import { convert_UInt8Array_To_Base64, getImageInformationFromBytes } from '~/common/util/blobUtils';
 
 import type { YouTubeVideoData } from './youtube.types';
 

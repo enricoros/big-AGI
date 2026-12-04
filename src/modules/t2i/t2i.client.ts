@@ -7,18 +7,15 @@ import { addDBImageAsset, DBlobDBScopeId } from '~/common/stores/blob/dblobs-por
 import { nanoidToUuidV4 } from '~/common/util/idUtils';
 
 import type { CapabilityTextToImage, TextToImageProvider } from '~/common/components/useCapabilities';
-import type { DModelsServiceId } from '~/common/stores/llms/llms.service.types';
 import { convert_Base64WithMimeType_To_Blob } from '~/common/util/blobUtils';
 import { createDMessageDataRefDBlob, createZyncAssetReferenceContentFragment, DMessageContentFragment } from '~/common/stores/chat/chat.fragments';
 import { llmsStoreState, useModelsStore } from '~/common/stores/llms/store-llms';
 
 // IMPORTANT: Import TYPE (!)
-import type { T2iCreateImageOutput, T2iGenerateOptions } from './t2i.server';
-import type { DT2IEngineAny, DT2IEngineId } from './t2i.types';
-import { geminiGenerateImagesOrThrow } from './gemini/geminiGenerateImages';
-import { openAIGenerateImagesOrThrow } from './dalle/openaiGenerateImages';
-import { openRouterGenerateImagesOrThrow } from './openrouter/openrouterGenerateImages';
+import type { T2iCreateImageOutput } from './protocol/imageGenerate.wiretypes';
+import type { DT2IEngineAny, DT2IEngineId, T2iGenerateOptions } from './t2i.types';
 import { t2iAreCredentialsValid, t2iFindEngineById, useT2IStore } from './store-module-t2i';
+import { t2iImageGenerateForEngine } from './t2i.client.imageGenerate';
 import { t2iEngineGeneratorName, t2iFindVendor } from './t2i.vendors-registry';
 
 
@@ -97,34 +94,7 @@ export async function t2iGenerateImagesOrThrow(
   if (!engine)
     throw new Error('The selected image engine is no longer available');
 
-  // NOTE: service resolution is per-vendor-case on purpose - future engines
-  // (system-provided, api-key) generate without a linked LLM service
-  switch (engine.vendorType) {
-
-    case 'azure':
-    case 'localai':
-    case 'openai':
-      return await openAIGenerateImagesOrThrow(_engineServiceIdOrThrow(engine), engine.vendorType, engine.profile, prompt, aixInlineImageParts, count, options);
-
-    case 'openrouter':
-      if (aixInlineImageParts?.length)
-        throw new Error('Image transformation is not yet available with OpenRouter. Please use an OpenAI or Gemini service instead.');
-      return await openRouterGenerateImagesOrThrow(_engineServiceIdOrThrow(engine), engine.profile, prompt, count, options);
-
-    case 'googleai':
-      return await geminiGenerateImagesOrThrow(_engineServiceIdOrThrow(engine), engine.profile, prompt, aixInlineImageParts, count, options);
-
-    default:
-      const _exhaustiveCheck: never = engine;
-      throw new Error('Unknown T2I engine');
-  }
-}
-
-/** Service-backed engines: resolve the linked LLM service id for transport access. */
-function _engineServiceIdOrThrow(engine: DT2IEngineAny): DModelsServiceId {
-  if (engine.credentials.type !== 'llms-service' || !engine.credentials.serviceId)
-    throw new Error(`No Model service configured for ${engine.label}`);
-  return engine.credentials.serviceId;
+  return await t2iImageGenerateForEngine(engine, prompt, aixInlineImageParts, count, options);
 }
 
 /**
