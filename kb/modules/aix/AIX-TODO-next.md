@@ -27,6 +27,7 @@ Subagents do not edit the `AIX-TODO-*.md` pages: they end their report with a "T
 
 ## Responses
 
+- Streaming updates: one per particle today, decimated per stream; the steps to one per drained backlog and one pacer for all streams (#1255): [AIX-TODO-streaming-updates.md](AIX-TODO-streaming-updates.md)
 - Counts: Gemini searches are counted in queries, Google's own messages count calls (one call can carry several queries); the billing unit is unverified
 - Counts: an OpenAI run that ends without its terminal event reports no searches or fetches (#1288 keeps its error text, not its counts)
 - Open departures from the lossless rule are listed in [AIX-ingestion.md](../AIX-ingestion.md): a 0-byte Gemini file is skipped, a failed OpenAI image is stored as composed text, thinking is not replayed with thinking off on Haiku 5.x and Sonnet 5.x
