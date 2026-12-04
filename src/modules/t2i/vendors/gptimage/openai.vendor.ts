@@ -2,20 +2,15 @@ import type { DOpenAIServiceSettings } from '~/modules/llms/vendors/openai/opena
 import { llmsIsNativeOpenAIHost } from '~/modules/llms/shared/llm.isomorphic';
 
 import type { IT2IVendor } from '../IT2IVendor';
-import { openAIImageModelsGeneratorName } from '../dalle/openaiImageModels';
-import { t2iDefaultDalleProfile } from '../t2i.config';
+import { gptImageModelLabel } from './gptimage.models';
 
 
-export const T2IVendorOpenAI: IT2IVendor<'openai'> = {
-  vendorType: 'openai',
+export const T2IVendorOpenAI: IT2IVendor<'t2i-openai'> = {
+  vendorType: 't2i-openai',
+  llmVendorId: 'openai',
   name: 'OpenAI',
   description: 'OpenAI Image generation models',
   priority: 30,
-
-  // Auto-link: configured OpenAI LLM service -> T2I engine sharing the key
-  autoFromLlmVendorIds: [
-    'openai',
-  ],
 
   // Skip auto-link when oaiHost is set to a non-OpenAI endpoint. OpenAI-compatible
   // proxies (ChutesAI, MiniMax, self-hosted, ...) advertise the chat/completions
@@ -26,7 +21,7 @@ export const T2IVendorOpenAI: IT2IVendor<'openai'> = {
 
   capabilities: {
     imageEditing: true, // GPT Image family
-    multiImage: true,   // up to 10, except DALL·E 3
+    multiImage: true,   // up to 10
   },
 
   // placeholder - engines are only created auto-linked today (sync passes credentials)
@@ -35,7 +30,5 @@ export const T2IVendorOpenAI: IT2IVendor<'openai'> = {
     serviceId: '',
   }),
 
-  getDefaultProfile: t2iDefaultDalleProfile,
-
-  generatorName: (profile) => openAIImageModelsGeneratorName(profile.dalleModelId),
+  generatorName: (profile) => gptImageModelLabel(profile.model),
 };

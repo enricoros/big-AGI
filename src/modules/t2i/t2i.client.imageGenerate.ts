@@ -20,8 +20,10 @@ import { apiStream } from '~/common/util/trpc.client';
 // IMPORTANT: Import TYPE (!)
 import type { T2iCreateImageOutput, T2IWire_ImageGenerate_Input } from './protocol/imageGenerate.wiretypes';
 import type { DT2IEngineAny, T2iGenerateOptions } from './t2i.types';
-import { clampGPTImageQuality, resolveDalleModelId, resolveOpenRouterImageModelId } from './t2i.config';
-import { geminiImageResolveForGeneration } from './gemini/geminiImageModels';
+import { geminiImageResolve } from './vendors/gemini/gemini.models';
+import { GPT_IMAGE_AUTO, gptImageClampQuality, gptImageResolveModel } from './vendors/gptimage/gptimage.models';
+import { LOCALAI_IMAGE_AUTO } from './vendors/localai/localai.models';
+import { openRouterImageResolveModel } from './vendors/openrouter/openrouter.models';
 
 
 export async function t2iImageGenerateForEngine(
@@ -39,78 +41,68 @@ export async function t2iImageGenerateForEngine(
 
   switch (engine.vendorType) {
 
-    case 'azure':
-    case 'openai': {
+    case 't2i-azure':
+    case 't2i-openai': {
       const access = findServiceAccessOrThrow<{}, OpenAIAccessSchema>(serviceId).transportAccess;
-      const modelVendor = engine.vendorType;
 
-      let { dalleSizeGI, dalleQualityGI, dalleOutputFormatGI } = engine.profile;
-      const { dalleBackgroundGI, dalleOutputCompressionGI, dalleModerationGI } = engine.profile;
-      let dalleModelId = resolveDalleModelId(engine.profile.dalleModelId);
+      // the picks over the Auto values
+      let { size, quality, outputFormat } = { ...GPT_IMAGE_AUTO, ...engine.profile };
+      const { background, outputCompression, moderation } = { ...GPT_IMAGE_AUTO, ...engine.profile };
+      let model = gptImageResolveModel(engine.profile.model);
 
       // [special] Profile pic generation mode: force a cheap model, square, low resolution, low quality
       if (agiProfilePic) {
-        const onOpenAI = modelVendor === 'openai'; // gpt-image-1-mini leaves OpenAI on 2026-12-01; Azure keeps it into 2027
-        dalleModelId = onOpenAI ? 'gpt-image-2.5-flare' : 'gpt-image-1-mini';
-        dalleSizeGI = '1024x1024'; // square
-        dalleQualityGI = onOpenAI ? 'low' : 'medium'; // we're rescaling to 256x256 anyway - 2.5-flare low is $0.006, 1-mini medium is $0.011
+        const onOpenAI = engine.vendorType === 't2i-openai'; // gpt-image-1-mini leaves OpenAI on 2026-12-01; Azure keeps it into 2027
+        model = onOpenAI ? 'gpt-image-2.5-flare' : 'gpt-image-1-mini';
+        size = '1024x1024'; // square
+        quality = onOpenAI ? 'low' : 'medium'; // we're rescaling to 256x256 anyway - 2.5-flare low is $0.006, 1-mini medium is $0.011
       }
 
       // [Azure, 2025-11-18] WebP is not supported
-      if (modelVendor === 'azure' && dalleOutputFormatGI === 'webp')
-        dalleOutputFormatGI = 'png';
+      if (engine.vendorType === 't2i-azure' && outputFormat === 'webp')
+        outputFormat = 'png';
 
       // the GPT Image family accepts n up to 10
       return await _runRequestsOrThrow('OpenAI', _batches(count, 10, imageCount => ({
         api: 'openai',
         access,
         generationConfig: {
-          model: dalleModelId,
+          model,
           prompt: prompt.slice(0, 32000 - 1), // GPT Image family accepts much longer prompts
           count: imageCount,
-          size: dalleSizeGI,
-          quality: clampGPTImageQuality(dalleModelId, dalleQualityGI), // per-model tiers: the API 400s on unsupported ones
-          background: dalleBackgroundGI,
-          output_format: dalleOutputFormatGI,
-          output_compression: dalleOutputCompressionGI,
-          moderation: dalleModerationGI,
+          size,
+          quality: gptImageClampQuality(model, quality), // per-model tiers: the API 400s on unsupported ones
+          background,
+          output_format: outputFormat,
+          output_compression: outputCompression,
+          moderation,
         },
         ...(aixInlineImageParts?.length && { editConfig: { inputImages: aixInlineImageParts } }),
         t2iContextName,
       })), abortSignal);
     }
 
-    case 'localai': {
+    case 't2i-localai': {
       if (aixInlineImageParts?.length)
         throw new Error('Image editing is only supported for GPT Image models');
 
-      // [LocalAI, 2025-11-18] the default model 'stablediffusion', 'dreamshaper' for 'gpt-image-1-mini'; no dynamic model selection yet
       const access = findServiceAccessOrThrow<{}, OpenAIAccessSchema>(serviceId).transportAccess;
-      const dalleModelId = agiProfilePic ? 'gpt-image-1-mini' : resolveDalleModelId(engine.profile.dalleModelId);
-      const dalleSizeGI = agiProfilePic ? '1024x1024' : engine.profile.dalleSizeGI;
-      return await _runRequestsOrThrow('OpenAI', _batches(count, 10, imageCount => ({
+      const { model, size } = { ...LOCALAI_IMAGE_AUTO, ...engine.profile };
+      return await _runRequestsOrThrow('LocalAI', _batches(count, 10, imageCount => ({
         api: 'localai',
         access,
-        generationConfig: {
-          model: dalleModelId === 'gpt-image-1-mini' ? 'dreamshaper' : 'stablediffusion',
-          prompt,
-          count: imageCount,
-          // [LocalAI] size mapping - FIXME! - TEMP CODE
-          size: dalleSizeGI === '1024x1024' ? '512x512'
-            : dalleSizeGI === '1024x1536' ? '256x256'
-              : '1024x1024',
-        },
+        generationConfig: { model: model.trim() || LOCALAI_IMAGE_AUTO.model, prompt, count: imageCount, size },
         t2iContextName,
       })), abortSignal);
     }
 
-    case 'openrouter': {
+    case 't2i-openrouter': {
       if (aixInlineImageParts?.length)
         throw new Error('Image transformation is not yet available with OpenRouter. Please use an OpenAI or Gemini service instead.');
 
       // most OpenRouter image models cap n at 1 (all Gemini/FLUX/MAI/Riverflow models): one image per request
       const access = findServiceAccessOrThrow<{}, OpenAIAccessSchema>(serviceId).transportAccess;
-      const model = resolveOpenRouterImageModelId(engine.profile.imageModelId);
+      const model = openRouterImageResolveModel(engine.profile.model);
       return await _runRequestsOrThrow('OpenRouter', _batches(count, 1, () => ({
         api: 'openrouter',
         access,
@@ -119,11 +111,11 @@ export async function t2iImageGenerateForEngine(
       })), abortSignal);
     }
 
-    case 'googleai': {
+    case 't2i-googleai': {
       const access = findServiceAccessOrThrow<DGeminiServiceSettings, GeminiAccessSchema>(serviceId).transportAccess;
 
       // resolve the model and the profile options it accepts
-      const { model, aspectRatio, imageSize } = geminiImageResolveForGeneration(serviceId, engine.profile);
+      const { model, aspectRatio, imageSize } = geminiImageResolve(serviceId, engine.profile);
 
       // [special] Profile pic generation mode: square, smallest size the model offers (we're rescaling to 256x256 anyway)
       const generationConfig = {

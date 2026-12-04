@@ -1,18 +1,13 @@
 import type { IT2IVendor } from '../IT2IVendor';
-import { openAIImageModelsGeneratorName } from '../dalle/openaiImageModels';
-import { t2iDefaultDalleProfile } from '../t2i.config';
+import { gptImageModelLabel } from './gptimage.models';
 
 
-export const T2IVendorAzure: IT2IVendor<'azure'> = {
-  vendorType: 'azure',
+export const T2IVendorAzure: IT2IVendor<'t2i-azure'> = {
+  vendorType: 't2i-azure',
+  llmVendorId: 'azure',
   name: 'Azure OpenAI',
   description: 'Azure OpenAI Image generation models',
   priority: 30 - 2, // assuming custom Azure OpenAI configs are preferred over OpenAI
-
-  // Auto-link: configured Azure LLM service -> T2I engine sharing the key
-  autoFromLlmVendorIds: [
-    'azure',
-  ],
 
   capabilities: {
     imageEditing: true, // GPT Image family
@@ -25,7 +20,5 @@ export const T2IVendorAzure: IT2IVendor<'azure'> = {
     serviceId: '',
   }),
 
-  getDefaultProfile: t2iDefaultDalleProfile,
-
-  generatorName: (profile) => openAIImageModelsGeneratorName(profile.dalleModelId),
+  generatorName: (profile) => gptImageModelLabel(profile.model),
 };

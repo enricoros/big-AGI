@@ -1,17 +1,13 @@
 import type { IT2IVendor } from '../IT2IVendor';
-import { geminiImageModelLabel } from '../gemini/geminiImageModels';
+import { geminiImageModelLabel } from './gemini.models';
 
 
-export const T2IVendorGemini: IT2IVendor<'googleai'> = {
-  vendorType: 'googleai',
+export const T2IVendorGemini: IT2IVendor<'t2i-googleai'> = {
+  vendorType: 't2i-googleai',
+  llmVendorId: 'googleai',
   name: 'Gemini',
   description: 'Gemini Nano Banana image models',
   priority: 35, // below direct OpenAI configs, above OpenRouter
-
-  // Auto-link: configured Gemini LLM service -> T2I engine sharing the key (also a server-side env key: generation is server-routed)
-  autoFromLlmVendorIds: [
-    'googleai',
-  ],
 
   capabilities: {
     imageEditing: true, // reference images are sent with the prompt (up to 14 on Nano Banana 2.1)
@@ -24,10 +20,5 @@ export const T2IVendorGemini: IT2IVendor<'googleai'> = {
     serviceId: '',
   }),
 
-  getDefaultProfile: () => ({
-    dialect: 'gemini',
-    imageModelRef: null, // auto = the service's first image model
-  }),
-
-  generatorName: (profile) => geminiImageModelLabel(profile.imageModelRef),
+  generatorName: (profile) => geminiImageModelLabel(profile.model),
 };

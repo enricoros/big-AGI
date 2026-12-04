@@ -1,17 +1,13 @@
 import type { IT2IVendor } from '../IT2IVendor';
-import { openRouterImageModelLabel } from '../t2i.config';
+import { openRouterImageModelLabel } from './openrouter.models';
 
 
-export const T2IVendorOpenRouter: IT2IVendor<'openrouter'> = {
-  vendorType: 'openrouter',
+export const T2IVendorOpenRouter: IT2IVendor<'t2i-openrouter'> = {
+  vendorType: 't2i-openrouter',
+  llmVendorId: 'openrouter',
   name: 'OpenRouter',
   description: 'OpenRouter Image generation models',
   priority: 40, // below direct OpenAI configs
-
-  // Auto-link: configured OpenRouter LLM service -> T2I engine sharing the key
-  autoFromLlmVendorIds: [
-    'openrouter',
-  ],
 
   capabilities: {
     imageEditing: false, // not through the dedicated image API yet
@@ -24,10 +20,5 @@ export const T2IVendorOpenRouter: IT2IVendor<'openrouter'> = {
     serviceId: '',
   }),
 
-  getDefaultProfile: () => ({
-    dialect: 'openrouter',
-    imageModelId: null, // auto = first model in the curated list
-  }),
-
-  generatorName: (profile) => openRouterImageModelLabel(profile.imageModelId),
+  generatorName: (profile) => openRouterImageModelLabel(profile.model),
 };

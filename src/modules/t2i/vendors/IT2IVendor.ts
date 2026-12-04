@@ -1,8 +1,7 @@
-import type { ModelVendorId } from '~/modules/llms/vendors/vendors.registry';
-
 import type { DModelsService } from '~/common/stores/llms/llms.service.types';
+import type { TextToImageProvider } from '~/common/components/useCapabilities';
 
-import type { DT2ICredentials, DT2IProfile, DT2IVendorType } from './t2i.types';
+import type { DT2ICredentials, DT2IProfile, DT2IVendorType } from '../t2i.types';
 
 
 /**
@@ -14,15 +13,12 @@ import type { DT2ICredentials, DT2IProfile, DT2IVendorType } from './t2i.types';
  */
 export interface IT2IVendor<TVt extends DT2IVendorType> {
   readonly vendorType: TVt;
+  readonly llmVendorId: TextToImageProvider['vendor']; // the AI service vendor: its configured services auto-link an engine, and it names the vendor to the app (icons)
   readonly name: string;
   readonly description: string; // provider description for the UI
   readonly priority: number;  // display/auto-selection priority (lower = higher): localai=20, azure=28, openai=30, googleai=35, openrouter=40
 
-  // auto-detection info: if a configured LLM service matches one of these vendor ids,
-  // an auto-linked T2I engine is created using that service's credentials
-  readonly autoFromLlmVendorIds?: ModelVendorId[];
-
-  // optional secondary qualifier: after vendor-id match, return false to skip
+  // optional secondary qualifier: after the vendor match, return false to skip
   // auto-linking for this specific service. Used e.g. by OpenAI to avoid
   // auto-linking proxies (custom oaiHost) that may not implement /v1/images/generations.
   readonly shouldAutoLinkFromLLMSource?: (source: DModelsService) => boolean;
@@ -33,11 +29,9 @@ export interface IT2IVendor<TVt extends DT2IVendorType> {
     multiImage: boolean;    // supports n > 1 per request
   };
 
-  // defaults for creating new engines
+  // defaults for creating new engines - a new engine's profile is always empty: all Auto
 
   getDefaultCredentials(): DT2ICredentials<TVt>;
-
-  getDefaultProfile(): DT2IProfile<TVt>;
 
   // UI: generator (painter) display name for a given profile
   generatorName(profile: DT2IProfile<TVt>): string;

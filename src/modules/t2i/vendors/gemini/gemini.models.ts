@@ -6,7 +6,7 @@ import { DLLM, isLLMVisible, LLM_IF_Outputs_Image } from '~/common/stores/llms/l
 import { DModelParameterRegistry, DModelParameterSpec } from '~/common/stores/llms/llms.parameters';
 import { llmsStoreState, useModelsStore } from '~/common/stores/llms/store-llms';
 
-import type { DProfileGeminiImages, GeminiImageAspectRatio, GeminiImageSize } from '../t2i.types';
+import type { DT2IProfileGemini, GeminiImageAspectRatio, GeminiImageSize } from '../../t2i.types';
 
 
 // fallback when the linked service has no image-output models loaded
@@ -30,7 +30,7 @@ export interface GeminiImageModel {
  * The service's image-output models (Nano Banana family), in the service's model order.
  * Hidden models are kept only when selected, so a superseded selection still shows.
  */
-function _geminiImageModels(llms: readonly DLLM[], serviceId: DModelsServiceId, selectedRef: string | null): GeminiImageModel[] {
+function _geminiImageModels(llms: readonly DLLM[], serviceId: DModelsServiceId, selectedRef: string | undefined): GeminiImageModel[] {
   const models: GeminiImageModel[] = [];
   for (const llm of llms) {
     if (llm.sId !== serviceId || !llm.interfaces.includes(LLM_IF_Outputs_Image)) continue;
@@ -50,14 +50,14 @@ function _geminiImageModels(llms: readonly DLLM[], serviceId: DModelsServiceId, 
   return models;
 }
 
-function _resolve(models: GeminiImageModel[], selectedRef: string | null): GeminiImageModel {
+function _resolve(models: GeminiImageModel[], selectedRef: string | undefined): GeminiImageModel {
   return (selectedRef ? models.find(m => m.modelRef === selectedRef) : models[0]) ?? models[0] ?? GEMINI_IMAGE_FALLBACK;
 }
 
 
 /** Generation-time resolution: the model to call and the profile options it accepts (unsupported ones dropped). */
-export function geminiImageResolveForGeneration(serviceId: DModelsServiceId, profile: DProfileGeminiImages) {
-  const model = _resolve(_geminiImageModels(llmsStoreState().llms, serviceId, profile.imageModelRef), profile.imageModelRef);
+export function geminiImageResolve(serviceId: DModelsServiceId, profile: DT2IProfileGemini) {
+  const model = _resolve(_geminiImageModels(llmsStoreState().llms, serviceId, profile.model), profile.model);
   return {
     model,
     aspectRatio: profile.aspectRatio && model.aspectRatios.includes(profile.aspectRatio) ? profile.aspectRatio : undefined,
@@ -66,14 +66,14 @@ export function geminiImageResolveForGeneration(serviceId: DModelsServiceId, pro
 }
 
 /** Painter name for a profile, from any loaded Gemini model with that ref. */
-export function geminiImageModelLabel(imageModelRef: string | null): string {
-  if (!imageModelRef) return 'Nano Banana';
-  const llm = llmsStoreState().llms.find(m => m.vId === 'googleai' && m.initialParameters?.llmRef === imageModelRef);
-  return llm?.label ?? imageModelRef.replace(/^models\//, '');
+export function geminiImageModelLabel(model: string | undefined): string {
+  if (!model) return 'Nano Banana';
+  const llm = llmsStoreState().llms.find(m => m.vId === 'googleai' && m.initialParameters?.llmRef === model);
+  return llm?.label ?? model.replace(/^models\//, '');
 }
 
 /** UI: the service's image models and the resolved (selected or auto) one. */
-export function useGeminiImageModels(serviceId: DModelsServiceId | null, selectedRef: string | null) {
+export function useGeminiImageModels(serviceId: DModelsServiceId | null, selectedRef: string | undefined) {
   const llms = useModelsStore(state => state.llms);
   return React.useMemo(() => {
     const models = serviceId ? _geminiImageModels(llms, serviceId, selectedRef) : [];

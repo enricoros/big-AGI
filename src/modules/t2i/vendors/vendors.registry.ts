@@ -1,24 +1,24 @@
 import type { ModelVendorId } from '~/modules/llms/vendors/vendors.registry';
 
-import type { DT2IEngineAny, DT2IVendorType } from './t2i.types';
+import type { DT2IEngineAny, DT2IVendorType } from '../t2i.types';
 import type { IT2IVendor, IT2IVendorAny } from './IT2IVendor';
 
 // vendor imports
-import { T2IVendorAzure } from './vendors/azure.vendor';
-import { T2IVendorGemini } from './vendors/gemini.vendor';
-import { T2IVendorLocalAI } from './vendors/localai.vendor';
-import { T2IVendorOpenAI } from './vendors/openai.vendor';
-import { T2IVendorOpenRouter } from './vendors/openrouter.vendor';
+import { T2IVendorAzure } from './gptimage/azure.vendor';
+import { T2IVendorGemini } from './gemini/gemini.vendor';
+import { T2IVendorLocalAI } from './localai/localai.vendor';
+import { T2IVendorOpenAI } from './gptimage/openai.vendor';
+import { T2IVendorOpenRouter } from './openrouter/openrouter.vendor';
 
 
 // registry of T2I Vendors, for engine creation, priority ranking, etc.
 
 const _T2I_VENDOR_REGISTRY: { [key in DT2IVendorType]: IT2IVendor<key> } = {
-  openai: T2IVendorOpenAI,
-  azure: T2IVendorAzure,
-  localai: T2IVendorLocalAI,
-  openrouter: T2IVendorOpenRouter,
-  googleai: T2IVendorGemini,
+  't2i-openai': T2IVendorOpenAI,
+  't2i-azure': T2IVendorAzure,
+  't2i-localai': T2IVendorLocalAI,
+  't2i-openrouter': T2IVendorOpenRouter,
+  't2i-googleai': T2IVendorGemini,
 };
 
 
@@ -29,10 +29,7 @@ export function t2iFindVendor<TVt extends DT2IVendorType>(vendorType: TVt): IT2I
 }
 
 export function t2iFindVendorForLLMVendor(llmVendorId: ModelVendorId): IT2IVendorAny | null {
-  for (const tv of Object.values(_T2I_VENDOR_REGISTRY))
-    if (tv.autoFromLlmVendorIds?.includes(llmVendorId))
-      return tv;
-  return null;
+  return Object.values(_T2I_VENDOR_REGISTRY).find(tv => tv.llmVendorId === llmVendorId) ?? null;
 }
 
 /** UI: generator (painter) display name for an engine, via its vendor */

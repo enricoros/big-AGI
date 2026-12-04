@@ -16,7 +16,7 @@ import type { T2iCreateImageOutput } from './protocol/imageGenerate.wiretypes';
 import type { DT2IEngineAny, DT2IEngineId, T2iGenerateOptions } from './t2i.types';
 import { t2iAreCredentialsValid, t2iFindEngineById, useT2IStore } from './store-module-t2i';
 import { t2iImageGenerateForEngine } from './t2i.client.imageGenerate';
-import { t2iEngineGeneratorName, t2iFindVendor } from './t2i.vendors-registry';
+import { t2iEngineGeneratorName, t2iFindVendor } from './vendors/vendors.registry';
 
 
 // Capabilities API - used by Settings, and whomever wants to check if this is available
@@ -36,7 +36,7 @@ export function useCapabilityTextToImage(): CapabilityTextToImage {
     const activeProvider = _resolveActiveT2IProvider(activeEngineId, providers);
     const mayWork = providers.some(p => p.configured);
     const activeEngine = activeProvider ? engines[activeProvider.providerId] ?? null : null;
-    const mayEdit = !!activeEngine && ((activeEngine.vendorType === 'openai' && activeEngine.profile.dialect === 'dalle') /* every GPT Image model edits */ || activeEngine.vendorType === 'googleai');
+    const mayEdit = !!activeEngine && (activeEngine.vendorType === 't2i-openai' /* every GPT Image model edits */ || activeEngine.vendorType === 't2i-googleai');
     return {
       mayWork,
       mayEdit,
@@ -178,20 +178,17 @@ function _getTextToImageProviders(engines: Record<DT2IEngineId, DT2IEngineAny>, 
     if (engine.isDeleted) continue;
 
     const vendor = t2iFindVendor(engine.vendorType);
-    if (!vendor) {
-      console.error('Unknown T2I vendor', engine.vendorType);
-      continue;
-    }
+    if (!vendor) continue; // a vendor this build does not know (a newer build's engine): kept in the store, not listed
 
     const serviceId = engine.credentials.type === 'llms-service' ? engine.credentials.serviceId : undefined;
 
     providers.push({
       providerId: engine.engineId,
       modelServiceId: serviceId,
-      vendor: engine.vendorType,
+      vendor: vendor.llmVendorId,
       priority: vendor.priority,
       label: engine.label,
-      painter: t2iEngineGeneratorName(engine), // sync this with dMessageUtils.tsx
+      painter: t2iEngineGeneratorName(engine), // recognized by t2iIsPainterName
       description: vendor.description,
       // configured: credentials resolve AND the linked service has models loaded
       configured: t2iAreCredentialsValid(engine.credentials) && (!serviceId || servicesWithModels.includes(serviceId)),
