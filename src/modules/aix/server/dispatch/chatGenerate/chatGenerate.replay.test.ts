@@ -79,7 +79,7 @@ function missing(...files: string[]): string | false {
  * Returns the particles the client would receive, and the request bodies the chain sent (the first is `requestBody`).
  * `notices`: what the request leaves out, as an adapter would state it on its dispatch.
  */
-async function replay(responses: (string | ReadableStream<Uint8Array>)[], streaming: boolean, createParser: () => ChatGenerateParseFunction, requestBody: object = {}, notices?: ChatGenerateDispatchNotice[]): Promise<{ particles: Op[], requestBodies: any[] }> {
+async function replay(responses: (string | ReadableStream<Uint8Array>)[], streaming: boolean, createParser: () => ChatGenerateParseFunction, requestBody: object = {}, notices?: ChatGenerateDispatchNotice[], retried = false): Promise<{ particles: Op[], requestBodies: any[] }> {
   const particles: Op[] = [];
   const requestBodies: any[] = [];
   const dispatchCreator = async (): Promise<ChatGenerateDispatch> => {
@@ -91,7 +91,8 @@ async function replay(responses: (string | ReadableStream<Uint8Array>)[], stream
       customConnect: async () => {
         // read the body at connect time: a continuation mutates it after this creator returns
         requestBodies.push('body' in dispatch.request ? dispatch.request.body : undefined);
-        const response = responses[requestBodies.length - 1];
+        // a retried capture is the vendor's answer to every attempt: the retry gets what the first request got
+        const response = responses[retried ? Math.min(requestBodies.length, responses.length) - 1 : requestBodies.length - 1];
         assert.ok(response !== undefined, `the chain made request #${requestBodies.length}, with ${responses.length} response(s) to replay`);
         return new Response(response);
       },
@@ -102,10 +103,14 @@ async function replay(responses: (string | ReadableStream<Uint8Array>)[], stream
   // the chain logs issues and dev notes as it goes: keep the test output to the results
   const { log, warn } = console;
   console.log = console.warn = () => undefined;
+  // the operation retrier waits between attempts (up to a minute in all): no wait here
+  const { setTimeout: realSetTimeout } = globalThis;
+  if (retried) globalThis.setTimeout = ((handler: () => void) => setImmediate(handler)) as unknown as typeof setTimeout;
   try {
     for await (const op of executeChatGenerateWithContinuation(dispatchCreator, new AbortController().signal, _d))
       particles.push(structuredClone(op)); // a snapshot: the metrics particle carries the transmitter's live object
   } finally {
+    globalThis.setTimeout = realSetTimeout;
     console.log = log;
     console.warn = warn;
   }
@@ -342,7 +347,7 @@ const vendorOf = (file: string) => VENDORS[file.split('/')[0]];
 /** Replays one capture alone, with its vendor's parser */
 async function replayCapture(file: string): Promise<Op[]> {
   const streaming = isStream(file);
-  return (await replay([capture(file)], streaming, () => vendorOf(file).parser(streaming, file))).particles;
+  return (await replay([capture(file)], streaming, () => vendorOf(file).parser(streaming, file), {}, undefined, endingOf(file)?.retried)).particles;
 }
 
 type Counts = Pick<AixWire_Particles.CGSelectMetrics, 'nWebSearch' | 'nWebFetch' | 'nCodeExec'>;
@@ -388,6 +393,8 @@ type Ending = {
   alsoSays?: RegExp,
   /** set when the chain does not do this yet: what it does today */
   notYet?: string,
+  /** the chain retries this response before it gives up: the capture answers every attempt, and the retry is asserted */
+  retried?: true,
   files: string[],
 };
 
@@ -463,6 +470,13 @@ const ENDINGS: Ending[] = [
       'openai/gpt-6-luna_sandbox-oom_error-after-text-then-failed.sse',
       'openai/gpt-5-nano_context-overflow-in-tool-loop_error-then-failed.sse',
     ],
+  },
+  {
+    // #1211. OpenAI sends it only while flex capacity is short, never on request: taken from a burst of 20, 11 of them refused
+    // (the capture's note). `error` then a failed response, before any output; both carry headers retry-after: 300
+    ending: 'refused by the flex tier, out of capacity, before any output: retried, then the message fails with the vendor\'s words',
+    stop: FAILED, says: /^flex_unavailable Flex processing is temporarily unavailable\. Please try again later or use standard processing\./, retried: true,
+    files: ['openai/gpt-6-luna-pro_flex-unavailable_error-then-failed.sse'],
   },
   {
     // #1288. Both captures are the container stream above, cut by hand after its error event: at the event boundary, and
@@ -556,7 +570,7 @@ async function replayGeneration(file: string) {
   const requestFile = file.replace(/\.(sse|json)$/, '.req.json');
   const savedRequest = existsSync(CAPTURES + requestFile) ? JSON.parse(capture(requestFile)) : {};
 
-  const { particles } = await replay(responses, streaming, () => vendor.parser(streaming, file), 'body' in savedRequest ? savedRequest.body ?? {} : savedRequest);
+  const { particles } = await replay(responses, streaming, () => vendor.parser(streaming, file), 'body' in savedRequest ? savedRequest.body ?? {} : savedRequest, undefined, endingOf(file)?.retried);
   const payloads: any[][] = responses.map(response => streaming ? sseData(response) : [JSON.parse(response)]);
   return { file, vendor, streaming, particles, payloads };
 }
@@ -831,7 +845,7 @@ describe('all captures: through the client', () => {
 
 describe('unclean endings', () => {
 
-  for (const { ending, stop, says, alsoSays, notYet, files } of ENDINGS) {
+  for (const { ending, stop, says, alsoSays, notYet, retried, files } of ENDINGS) {
     const present = files.filter(file => existsSync(CAPTURES + file));
     test(`${ending} (${[...new Set(present.map(file => file.split('/')[0]))].join(', ')}: ${present.length})`, { skip: present.length ? false : 'captures not found' }, unlessNotYet(notYet, () => eachCapture(present, async file => {
       const particles = await replayCapture(file);
@@ -847,6 +861,8 @@ describe('unclean endings', () => {
         assert.equal(stopReason, stop);
       const said = explanations(particles);
       assert.deepEqual(chainFailures(particles, 'failing'), [], 'the chain failed on the response');
+      if (retried)
+        assert.ok(particles.some(op => isControl('aix-retry-reset')(op) && op.rScope === 'srv-op'), 'the response was not retried');
       if (says === null)
         assert.deepEqual(said, []);
       else if (says)

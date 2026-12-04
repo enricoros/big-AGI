@@ -106,6 +106,29 @@ function responsesOk({ streaming, capture }) {
   return streamed(chunks, { pace: 20 });
 }
 
+// The flex tier out of capacity (#1211), from the capture: `error` then a failed response, before any output. OpenAI sends it
+// only while capacity is short, never on request; the capture's note has how it was taken
+const FLEX_BUSY = 'openai/gpt-6-luna-pro_flex-unavailable_error-then-failed.sse';
+
+function responsesFlexBusy({ streaming, capture }) {
+  const text = streaming && capture(FLEX_BUSY);
+  return text ? streamed(sseEvents(text)) : null;
+}
+
+// Not captured: the same refusal once the stream was accepted, as another project reports it (vouchington/vouchington#1582):
+// no `error` event, a failed response with the bare code 'server_error' and a shorter message
+const responsesEvent = (data) => `event: ${data.type}\ndata: ${JSON.stringify(data)}\n\n`;
+
+function responsesFlexBusyFailedOnly({ model, streaming }) {
+  if (!streaming) return null;
+  const response = { id: 'resp_sim_flex', object: 'response', created_at: 1700000000, status: 'in_progress', error: null, incomplete_details: null, model, output: [], usage: null, service_tier: 'flex' };
+  return streamed([
+    responsesEvent({ type: 'response.created', sequence_number: 0, response }),
+    responsesEvent({ type: 'response.in_progress', sequence_number: 1, response }),
+    responsesEvent({ type: 'response.failed', sequence_number: 2, response: { ...response, status: 'failed', error: { code: 'server_error', message: 'Flex processing is temporarily unavailable. Please try again later.' } } }),
+  ]);
+}
+
 const openaiResponses = {
   id: 'openai-responses',
   service: 'OpenAI',
@@ -115,7 +138,13 @@ const openaiResponses = {
   generation: (req, url, body) => req.method === 'POST' && url.pathname.endsWith('/responses') ? { model: String(body.model ?? ''), streaming: body.stream === true } : null,
   lists: openaiLists, list: openaiList, model: openaiModel,
   error: openaiError,
-  scenarios: { 'ok': responsesOk },
+  scenarios: {
+    'ok': responsesOk,
+    // refused on every request (the capture, under a short name), or twice and then answered: a retry that goes through
+    'flex-busy': responsesFlexBusy,
+    'flex-busy-x2': (args) => args.hit <= 2 ? responsesFlexBusy(args) : responsesOk(args),
+    'flex-busy-failed-only': responsesFlexBusyFailedOnly,
+  },
 };
 
 

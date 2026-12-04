@@ -1,0 +1,29 @@
+{
+  "note": "Not reproducible on request: OpenAI sends it only while flex capacity is short. Taken 2026-12-04 10:14 UTC, in a burst of 20 identical requests: 11 were refused this way, 9 answered. This one was refused 12.2 s after response.created; others after 0.5 to 13.6 s. The same request, not streamed, was answered HTTP 429 with the same error object (code flex_unavailable, type resource_unavailable) and the headers retry-after: 300, retry-after-ms: 300000 (1 of 24).",
+  "body": {
+    "model": "gpt-6-luna",
+    "stream": true,
+    "store": false,
+    "service_tier": "flex",
+    "reasoning": {
+      "effort": "low",
+      "summary": "detailed",
+      "mode": "pro"
+    },
+    "include": [
+      "reasoning.encrypted_content"
+    ],
+    "max_output_tokens": 16,
+    "input": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Reply with the single word: ok"
+          }
+        ]
+      }
+    ]
+  }
+}
