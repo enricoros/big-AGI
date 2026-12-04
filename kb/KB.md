@@ -39,7 +39,7 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[AIX-anthropic-code-execution.md](modules/AIX-anthropic-code-execution.md)** - Anthropic code execution: the three triggers + one container, the #1087 single-environment history, empirically-verified behavior (version-pin/400, coexist, container continuity), the shipped standalone Sandbox toggle + container decoupling, and the forward Sandbox/execution-environment direction
 
 #### CSF - Client-Side Fetch
-- **[CSF.md](systems/client-side-fetch.md)** - Direct browser-to-API communication for LLM requests
+- **[CSF.md](systems/client-side-fetch.md)** - Direct browser-to-API communication for chat, model listing, speech, transcription and images
 
 #### LLM - Language Model Metadata
 - **[LLM-editorial-control.md](modules/LLM-editorial-pubdate.md)** - Where we have editorial control over per-model metadata vs dynamic discovery; `pubDate` field semantics, propagation chain, resolution rules, per-vendor matrix

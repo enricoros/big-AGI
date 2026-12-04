@@ -1,6 +1,6 @@
 # CSF - Client-Side Fetch
 
-Client-Side Fetch (CSF), surfaced to users as **"Direct Connection"**, enables direct browser-to-API communication, bypassing the server for LLM requests. When enabled, the browser makes requests directly to vendor APIs (e.g., `api.openai.com`, `api.groq.com`) instead of routing through the Next.js server. This reduces latency, decreases server load, and is particularly useful for local models where the browser can communicate directly with Ollama or LM Studio.
+Client-Side Fetch (CSF), surfaced to users as **"Direct Connection"**, enables direct browser-to-API communication, bypassing the server for AI requests: chat, model listing, speech, transcription and image generation. When enabled, the browser makes requests directly to vendor APIs (e.g., `api.openai.com`, `api.groq.com`) instead of routing through the Next.js server. This reduces latency, decreases server load, and is particularly useful for local models where the browser can communicate directly with Ollama or LM Studio.
 
 ## User-facing tradeoffs (Direct Connection vs via-server)
 
@@ -20,7 +20,7 @@ Net: Direct Connection is a win on speed, limits, and privacy whenever the provi
 
 ## Implementation
 
-CSF is implemented as an opt-in setting stored as `csf: boolean` in each vendor's service settings. The vendor interface exposes `csfAvailable?: (setup) => boolean` to determine if CSF can be enabled (typically checking if an API key or host is configured). The actual execution happens in `aix.client.direct-chatGenerate.ts` which dynamically imports when CSF is active, making direct fetch calls using the same wire protocols as the server.
+CSF is implemented as an opt-in setting stored as `csf: boolean` in each vendor's service settings. The vendor interface exposes `csfAvailable?: (setup) => boolean` to determine if CSF can be enabled (typically checking if an API key or host is configured). The actual execution happens in `aix.client.direct-chatGenerate.ts` which dynamically imports when CSF is active, making direct fetch calls using the same wire protocols as the server. Image generation follows the flag of the AI service its engine is linked to, and an image engine with its own key is always direct ([T2I.md](../modules/T2I.md)); transcription (ASRx) has no server route and always runs in the browser.
 
 The server never honors the flag. Its only consumer is `geminiAccess`, which takes the query-parameter auth branch only in a browser and only with the user's own key; every server fetch uses header auth, so no deployment or user key enters a URL, and fetch-error logs print origin and path only. Routers strip nothing.
 
