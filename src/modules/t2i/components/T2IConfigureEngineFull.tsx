@@ -1,8 +1,8 @@
 import * as React from 'react';
 
 import { Box, Typography } from '@mui/joy';
-// import KeyIcon from '@mui/icons-material/Key';
-// import LinkIcon from '@mui/icons-material/Link';
+import KeyIcon from '@mui/icons-material/Key';
+import LinkIcon from '@mui/icons-material/Link';
 
 import { ExpanderSection } from '~/common/components/ExpanderSection';
 
@@ -86,9 +86,8 @@ export function T2IConfigureEngineFull(props: {
   // manual (api-key) and system-provided engines will discriminate here later
   const isLinked = engine.credentials.type === 'llms-service';
 
-  // for the future Service Access expander (see below):
-  // const accessTitle = isLinked ? 'Linked to AI Service' : 'Credentials';
-  // const accessIcon = isLinked ? <LinkIcon fontSize='small' sx={{ opacity: 0.5 }} /> : <KeyIcon fontSize='small' sx={{ opacity: 0.5 }} />;
+  const accessTitle = isLinked ? 'Linked to AI Service' : 'Credentials';
+  const accessIcon = isLinked ? <LinkIcon fontSize='small' sx={{ opacity: 0.5 }} /> : <KeyIcon fontSize='small' sx={{ opacity: 0.5 }} />;
 
   return <>
 
@@ -97,7 +96,7 @@ export function T2IConfigureEngineFull(props: {
         parent-grid cell so the Topic's grid gap only applies between sections. */}
     <div>
       <ExpanderSection
-        title={`${engine.label} image generation`}
+        title={`${engine.label} options`}
         isCollapsible={false}
         initialExpanded={true}
         persistentDivider
@@ -108,25 +107,23 @@ export function T2IConfigureEngineFull(props: {
       </ExpanderSection>
     </div>
 
-    {/* 2. Service Access - plain text while all engines are LLM-service-linked;
-        restore the ExpanderSection below when manual (api-key) engines arrive */}
-    <Typography level='body-xs'>
-      {isLinked
-        ? <>Using credentials from your {engine.label} LLM service. Manage in Chat &gt; AI Services.</>
-        : <>This engine is not linked to an AI Service.</>}
-    </Typography>
-    {/*<Box>*/}
-    {/*  <ExpanderSection*/}
-    {/*    title={accessTitle}*/}
-    {/*    initialExpanded={false}*/}
-    {/*    startDecorator={accessIcon}*/}
-    {/*    persistentDivider*/}
-    {/*  >*/}
-    {/*    <Box sx={_styles.sectionBody}>*/}
-    {/*      ... credentials inputs (api-key + host), as in ASRxConfigureEngineFull ...*/}
-    {/*    </Box>*/}
-    {/*  </ExpanderSection>*/}
-    {/*</Box>*/}
+    {/* 2. Service Access - defaults CLOSED; manual (api-key) engines will put their credentials inputs here, as in ASRxConfigureEngineFull */}
+    <Box>
+      <ExpanderSection
+        title={accessTitle}
+        initialExpanded={false}
+        startDecorator={accessIcon}
+        persistentDivider
+      >
+        <Box sx={_styles.sectionBody}>
+          <Typography level='body-xs'>
+            {isLinked
+              ? <>Credentials inherited from your {engine.label} LLM service. Manage in Chat &gt; AI Services.</>
+              : <>This engine is not linked to an AI Service.</>}
+          </Typography>
+        </Box>
+      </ExpanderSection>
+    </Box>
 
   </>;
 }

@@ -10,7 +10,7 @@
 
 import * as React from 'react';
 
-import { Alert, Box, IconButton, ListItemDecorator, Option, Select } from '@mui/joy';
+import { Alert, Box, Divider, IconButton, ListItemDecorator, Option, Select } from '@mui/joy';
 // import AutoModeIcon from '@mui/icons-material/AutoMode';
 import KeyIcon from '@mui/icons-material/Key';
 import LinkIcon from '@mui/icons-material/Link';
@@ -19,6 +19,7 @@ import { llmsGetVendorIcon } from '~/modules/llms/components/LLMVendorIcon';
 
 import type { TextToImageProvider } from '~/common/components/useCapabilities';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
+import { PhPaintBrush } from '~/common/components/icons/phosphor/PhPaintBrush';
 import { TooltipOutlined } from '~/common/components/TooltipOutlined';
 import { useCapabilityTextToImage } from '~/common/components/useCapabilities';
 
@@ -105,23 +106,29 @@ export function T2IConfigureEngines(props: { isMobile: boolean }) {
   }, [activeProviderId]);
 
 
+  // section header, as on the Voice Input and Output pages
+  const header = <Divider inset='context' sx={{ mt: 0.5, mb: 1 }}>Image Generation (/draw)<PhPaintBrush sx={{ fontSize: 'lg', ml: 1, color: 'text.tertiary' }} /></Divider>;
+
   // empty state: no eligible LLM services at all
   if (!hasProviders)
-    return (
+    return <>
+      {header}
       <Alert variant='soft'>
         There are no configured services for text-to-image generation.
         Please configure one service, such as an OpenAI LLM service, in the AI Models settings.
       </Alert>
-    );
+    </>;
 
 
   return <>
 
-    {/* Row: "Text-to-Image" label  +  Select + Linked indicator */}
+    {header}
+
+    {/* Row: "Generation" label  +  Select + Linked indicator */}
     <Box sx={_styles.row}>
 
       <FormLabelStart
-        title='Text-to-Image'
+        title='Generation'
         description={
           !mayWork ? 'No models'
             : 'Active Engine'
