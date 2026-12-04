@@ -20,5 +20,5 @@ export const T2IVendorAzure: IT2IVendor<'t2i-azure'> = {
     serviceId: '',
   }),
 
-  generatorName: (profile) => gptImageModelLabel(profile.model),
+  generatorName: (profile) => gptImageModelLabel(profile.model, 't2i-azure'),
 };

@@ -52,7 +52,7 @@ export function t2iImageGenerateRequests(
       // the picks over the Auto values
       let { size, quality, outputFormat } = { ...GPT_IMAGE_AUTO, ...engine.profile };
       const { background, outputCompression, moderation } = { ...GPT_IMAGE_AUTO, ...engine.profile };
-      let model = gptImageResolveModel(engine.profile.model);
+      let model = gptImageResolveModel(engine.profile.model, engine.vendorType);
 
       // [special] Profile pic generation mode: force a cheap model, square, low resolution, low quality
       if (agiProfilePic) {

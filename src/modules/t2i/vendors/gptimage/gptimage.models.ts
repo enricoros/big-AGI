@@ -2,14 +2,20 @@ import type { FormChipModelLabels } from '~/common/components/forms/FormChipMode
 import { formatModelsCost } from '~/common/util/costUtils';
 import { modelPickOrAuto } from '~/common/util/modelPickUtils';
 
-import type { DT2IProfileGPTImage, GPTImageModelId, GPTImageQuality, GPTImageSize } from '../../t2i.types';
+import type { DT2IProfileGPTImage, DT2IVendorType, GPTImageModelId, GPTImageQuality, GPTImageSize } from '../../t2i.types';
 
 
-export const GPT_IMAGE_MODEL_IDS: readonly GPTImageModelId[] = ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2', 'gpt-image-1.5', 'gpt-image-1-mini'];
+/** The GPT Image models each vendor serves, most capable first; a pick its vendor no longer lists resolves as Auto. */
+export const GPT_IMAGE_MODELS: Readonly<Record<GPTImageVendorType, readonly GPTImageModelId[]>> = {
+  't2i-openai': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2'], // gpt-image-1.5 and gpt-image-1-mini left OpenAI on 2026-12-01
+  't2i-azure': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2', 'gpt-image-1.5', 'gpt-image-1-mini'],
+};
+
+export type GPTImageVendorType = Extract<DT2IVendorType, 't2i-openai' | 't2i-azure'>;
 
 /** What each unset GPT Image setting means, filled in per request. */
 export const GPT_IMAGE_AUTO = {
-  model: 'gpt-image-2.5-flare',
+  model: 'gpt-image-2.6-flare', // the faster of the two 2.6; same cost as 2.5 from 'high' up, more below
   size: '1024x1024',
   quality: 'high',
   background: 'auto',
@@ -18,9 +24,9 @@ export const GPT_IMAGE_AUTO = {
   moderation: 'low',
 } as const satisfies Required<DT2IProfileGPTImage>;
 
-/** The model a GPT Image engine runs: its pick, else Auto - a pick the catalog no longer lists resolves as Auto too. */
-export function gptImageResolveModel(model: string | undefined): GPTImageModelId {
-  return modelPickOrAuto(model, GPT_IMAGE_MODEL_IDS) ?? GPT_IMAGE_AUTO.model;
+/** The model a GPT Image engine runs: its pick, else Auto - a pick its vendor no longer lists resolves as Auto too. */
+export function gptImageResolveModel(model: string | undefined, vendorType: GPTImageVendorType): GPTImageModelId {
+  return modelPickOrAuto(model, GPT_IMAGE_MODELS[vendorType]) ?? GPT_IMAGE_AUTO.model;
 }
 
 /** gpt-image-2.5 (flare, sunburst): 'xhigh' and 'max' quality tiers, arbitrary sizes (not exposed yet) */
@@ -53,13 +59,13 @@ export const GPT_IMAGE_MODEL_LABELS: FormChipModelLabels<GPTImageModelId> = {
   'gpt-image-2.5-flare': { label: 'GPT Image 2.5 Flare' },
   'gpt-image-2.5-sunburst': { label: 'GPT Image 2.5 Sunburst', description: 'Edit precision, slower' },
   'gpt-image-2': { label: 'GPT Image 2' },
-  'gpt-image-1.5': { label: 'GPT Image 1.5', description: 'Leaves OpenAI on Dec 1, 2026' },
-  'gpt-image-1-mini': { label: 'GPT Image Mini', description: 'Leaves OpenAI on Dec 1, 2026' },
+  'gpt-image-1.5': { label: 'GPT Image 1.5', description: 'Leaves Azure on Dec 16, 2026' },
+  'gpt-image-1-mini': { label: 'GPT Image Mini', description: 'Leaves Azure on Apr 7, 2027' },
 };
 
 /** Painter name of a GPT Image engine: the label of the model it runs. */
-export function gptImageModelLabel(model: string | undefined): string {
-  return GPT_IMAGE_MODEL_LABELS[gptImageResolveModel(model)].label;
+export function gptImageModelLabel(model: string | undefined, vendorType: GPTImageVendorType): string {
+  return GPT_IMAGE_MODEL_LABELS[gptImageResolveModel(model, vendorType)].label;
 }
 
 /**

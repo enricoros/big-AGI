@@ -36,5 +36,5 @@ export const T2IVendorOpenAI: IT2IVendor<'t2i-openai'> = {
     serviceId: '',
   }),
 
-  generatorName: (profile) => gptImageModelLabel(profile.model),
+  generatorName: (profile) => gptImageModelLabel(profile.model, 't2i-openai'),
 };

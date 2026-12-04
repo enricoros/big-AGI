@@ -38,7 +38,7 @@ function T2IEngineProfilePanel(props: {
   const { profile } = engine;
 
   // a pick set back to Auto leaves no key behind: the profile holds only real picks
-  const handleUpdateProfile = (update: object) => onUpdate({ profile: stripUndefined({ ...profile, ...update }) } as Partial<DT2IEngineAny>);
+  const handleUpdateProfile = React.useCallback((update: object) => onUpdate({ profile: stripUndefined({ ...profile, ...update }) } as Partial<DT2IEngineAny>), [onUpdate, profile]);
 
   let panel: React.ReactNode;
   let hasAdvanced = false;
@@ -46,7 +46,7 @@ function T2IEngineProfilePanel(props: {
     case 't2i-azure':
     case 't2i-openai':
       hasAdvanced = true;
-      panel = <GPTImageSettings profile={engine.profile} advanced={advanced.on} onUpdateProfile={handleUpdateProfile} />;
+      panel = <GPTImageSettings vendorType={engine.vendorType} profile={engine.profile} advanced={advanced.on} onUpdateProfile={handleUpdateProfile} />;
       break;
     case 't2i-googleai':
       panel = (

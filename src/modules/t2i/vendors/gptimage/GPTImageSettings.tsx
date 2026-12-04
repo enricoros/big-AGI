@@ -7,7 +7,7 @@ import { FormSelectAutoControl, type FormSelectAutoOption } from '~/common/compo
 import { modelPickOrAuto } from '~/common/util/modelPickUtils';
 
 import type { DT2IProfileGPTImage, GPTImageBackground, GPTImageModelId, GPTImageOutputFormat, GPTImageQuality, GPTImageSize } from '../../t2i.types';
-import { GPT_IMAGE_AUTO, GPT_IMAGE_MODEL_IDS, GPT_IMAGE_MODEL_LABELS, gptImageClampQuality, gptImageIs25, gptImageIs26, gptImagePricing, gptImageResolveModel } from './gptimage.models';
+import { GPT_IMAGE_AUTO, GPT_IMAGE_MODEL_LABELS, GPT_IMAGE_MODELS, gptImageClampQuality, gptImageIs25, gptImageIs26, gptImagePricing, gptImageResolveModel, GPTImageVendorType } from './gptimage.models';
 
 
 const _SIZES: FormSelectAutoOption<GPTImageSize>[] = [
@@ -45,12 +45,13 @@ function _labelOf<TValue extends string>(options: readonly FormSelectAutoOption<
 
 /** GPT Image settings (OpenAI, Azure): unset is Auto, see GPT_IMAGE_AUTO. */
 export function GPTImageSettings(props: {
+  vendorType: GPTImageVendorType;
   profile: DT2IProfileGPTImage;
   advanced: boolean;
   onUpdateProfile: (update: Partial<DT2IProfileGPTImage>) => void;
 }) {
 
-  const { profile, onUpdateProfile } = props;
+  const { vendorType, profile, onUpdateProfile } = props;
 
   // handlers - stable, for the memoized rows
   const handleModel = React.useCallback((model: GPTImageModelId | undefined) => onUpdateProfile({ model }), [onUpdateProfile]);
@@ -59,15 +60,15 @@ export function GPTImageSettings(props: {
   const handleBackground = React.useCallback((background: GPTImageBackground | undefined) => onUpdateProfile({ background }), [onUpdateProfile]);
   const handleOutputFormat = React.useCallback((outputFormat: GPTImageOutputFormat | undefined) => onUpdateProfile({ outputFormat }), [onUpdateProfile]);
 
-  // the models by their short names ('2.6 Flare'): the row is titled Model, the section names the vendor
-  const modelOptions = React.useMemo(() => GPT_IMAGE_MODEL_IDS.map((model): FormSelectAutoOption<GPTImageModelId> => ({
+  // the vendor's models by their short names ('2.6 Flare'): the row is titled Model, the section names the vendor
+  const modelOptions = React.useMemo(() => GPT_IMAGE_MODELS[vendorType].map((model): FormSelectAutoOption<GPTImageModelId> => ({
     value: model,
     label: GPT_IMAGE_MODEL_LABELS[model].label.replace('GPT Image 2.', '2.'),
     description: GPT_IMAGE_MODEL_LABELS[model].description,
-  })), []);
+  })), [vendorType]);
 
   // what the request will use: the picks over the Auto values
-  const model = gptImageResolveModel(profile.model);
+  const model = gptImageResolveModel(profile.model, vendorType);
   const { size, quality, background, outputFormat, outputCompression, moderation } = { ...GPT_IMAGE_AUTO, ...profile };
   const qualityOptions = gptImageIs25(model) || gptImageIs26(model) ? _QUALITIES_25 : _QUALITIES;
   const effectiveQuality = gptImageClampQuality(model, quality);
@@ -81,7 +82,7 @@ export function GPTImageSettings(props: {
       title='Model'
       options={modelOptions}
       autoLabel={_labelOf(modelOptions, GPT_IMAGE_AUTO.model)}
-      value={modelPickOrAuto(profile.model, GPT_IMAGE_MODEL_IDS) /* a pick no longer listed shows as Auto */}
+      value={modelPickOrAuto(profile.model, GPT_IMAGE_MODELS[vendorType]) /* a pick the vendor no longer lists shows as Auto */}
       onChange={handleModel}
     />
 

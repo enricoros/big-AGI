@@ -37,7 +37,7 @@ The module layout, engines, their settings, the image protocol and the saved dat
   request (`GPT_IMAGE_AUTO`, `LOCALAI_IMAGE_AUTO`; Gemini: the service's first image model, with ratio and size left
   to the model; OpenRouter: the first curated model).
 - A saved profile holds only real picks: a pick set back to Auto leaves no key, and Reset stores `{}`.
-- A model pick that its catalog no longer lists resolves as Auto.
+- A model pick that its vendor's catalog no longer lists resolves as Auto (`GPT_IMAGE_MODELS`, per vendor).
 
 ## Image protocol
 
