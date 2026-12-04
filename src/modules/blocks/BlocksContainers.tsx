@@ -23,9 +23,10 @@ const blocksTextStyleSx = {
  * up by default and draw no inline margin of their own. A surface that runs edge to edge (a code frame, a tool block,
  * an edit box) carries the `agi-blocks-bleed` class (app.styles.css) and pulls back over the gutter.
  * Outside a host there is no gutter: blocks sit flush, and nothing pulls back.
+ * The gutter is narrower on mobile, where width is scarce.
  */
 export const blocksGutterSx = {
-  '--Blocks-gutter': '0.75rem',
+  '--Blocks-gutter': { xs: '0.5rem', md: '0.75rem' },
   paddingInline: 'var(--Blocks-gutter)',
 } as const;
 
