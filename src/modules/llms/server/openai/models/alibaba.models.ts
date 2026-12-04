@@ -7,7 +7,7 @@ import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from 
 // --- Alibaba Model ID inference (auto-derived from _knownAlibabaChatModels) ---
 export type LlmsAlibabaModelId = typeof _knownAlibabaChatModels[number]['idPrefix'];
 
-// Sources (updated 2026-11-20):
+// Sources (updated 2026-12-04):
 // - Models:  https://www.alibabacloud.com/help/en/model-studio/models
 // - Pricing: https://www.alibabacloud.com/help/en/model-studio/model-pricing (International/Singapore, USD per 1M tokens)
 // - Per-model pages carry the authoritative caps + cache-hit price, e.g. https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max
@@ -62,6 +62,12 @@ const _PS_Qwen38EffortAlwaysOn: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['low', 'max'] },
 ] as const;
 
+// Qwen4 defaults to high, below xhigh (API alias: max). The adapter's high sends only enable_thinking:true,
+// so unlike Qwen3.8 it is a distinct middle tier. Both Qwen4 models also support turning thinking off.
+const _PS_Qwen4Effort: ModelDescriptionSchema['parameterSpecs'] = [
+  { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
+] as const;
+
 // [Kimi, 2026-08-24] DashScope-hosted Kimi K3 honors 'reasoning_effort' as well (live-ablated, n=2/arm; the hidden-preamble
 // prompt-token fingerprint groups the values as: off {none, minimal} | reduced {low, medium, high} | top {xhigh, max, unset}).
 // Through the 'alibaba' dialect (reasoning_effort sent only for low/max) that is Off / Low / Max (= Default).
@@ -77,13 +83,27 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     // Effort: DashScope accepts the 8-value enum, the model serves low < high (default) < xhigh = max.
     idPrefix: 'qwen4-max',
     label: 'Qwen4 Max',
-    parameterSpecs: _PS_Qwen38Effort,
+    parameterSpecs: _PS_Qwen4Effort,
     pubDate: '20261116',
     description: 'Next-generation Qwen flagship: multimodal (text, image, video input) with deep reasoning, for coding, frontend design and complex agentic tasks. 1M context.',
     contextWindow: 1000000, // 1M (model page; live input cap 983,616 with thinking on)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K (model page: 262,144 with thinking on)
     chatPrice: { input: 1.50, output: 4.50, cache: { read: 0.075 } }, // cache-hit input per the price table (5%; write 5m 1.875 / 1h 3.00)
+  },
+  {
+    // https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b
+    // Live 2026-12-04: streaming, vision, tools, thinking off/low/high/max accepted. max_tokens validation is permissive;
+    // use the model page's output cap. Singapore prices agree with the live price table (search caches still show $0.48 out).
+    idPrefix: 'qwen4-35b-a3b',
+    label: 'Qwen4 35B-A3B',
+    parameterSpecs: _PS_Qwen4Effort,
+    pubDate: '20261204',
+    description: 'Open-weights Qwen4 multimodal model: 35B sparse MoE with 3B active parameters. 1M context, adjustable thinking, and image/video understanding.',
+    contextWindow: 1000000,
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
+    maxCompletionTokens: 131072, // 128K in either mode; model page allows 256K with thinking on
+    chatPrice: { input: 0.06, output: 0.36, cache: { read: 0.003 } },
   },
   {
     // GA 2026-08-03 (id live in /v1/models); pubDate keeps the 2026-07-19 `qwen3.8-max-preview` Token-Plan availability.
@@ -434,6 +454,18 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     chatPrice: { input: 0.44, output: 1.32, cache: { read: 0.044 } }, // peak card (Singapore model page: busy 0.44/1.32 hit 0.044, idle 0.22/0.66 hit 0.022); was flat 0.20/0.40 before 2026-08-17
     benchmark: { cbaElo: 1435 }, // lmarena: deepseek-v4-flash
     hidden: true, // superseded by deepseek-v4.1-flash
+  },
+  {
+    // Live 2026-12-04: streaming, vision and tools work; thinking is compulsory, low/max accepted, max_tokens capped at 128K.
+    // Alibaba has no model-page or price-table row yet. Keep pricing unknown instead of copying another provider's rates.
+    idPrefix: 'glm-5.4',
+    label: 'GLM-5.4 (Alibaba)',
+    parameterSpecs: _PS_Qwen38EffortAlwaysOn,
+    pubDate: '20261123', // Z.ai release, not the DashScope listing
+    description: 'Z.ai GLM-5.4 served via Alibaba Model Studio. Loop Transformer flagship for coding and multi-step reasoning, with image input and always-on thinking. 1M context.',
+    contextWindow: 1048576, // upstream model limit, matching zai.models.ts
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
+    maxCompletionTokens: 131072,
   },
   {
     idPrefix: 'glm-5.3',
