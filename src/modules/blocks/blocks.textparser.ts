@@ -1,8 +1,13 @@
 import type { RenderBlockInputs } from './blocks.types';
 import { heuristicAllMarkdownImageReferences } from './image/RenderImageURL';
-import { heuristicIsBlockPureHTML } from './danger-html/RenderDangerousHtml';
 import { countLines } from '~/common/util/textUtils';
 
+
+// a whole-text HTML page: the parser renders it as one block, and the Code component as a page
+export function heuristicIsBlockPureHTML(text: string): boolean {
+  // '<head' as a whole tag name: a bare prefix test also matched <header>, <heading>, ...
+  return text.startsWith('<!DOCTYPE html') || text.startsWith('<!doctype html') || /^<head[\s>]/.test(text);
+}
 
 export function parseBlocksFromText(text: string): RenderBlockInputs {
 

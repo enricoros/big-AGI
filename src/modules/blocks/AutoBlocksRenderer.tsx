@@ -14,8 +14,8 @@ import { RenderMarkdownMemo } from './markdown/RenderMarkdown';
 import { isTextChatCommand, RenderPlainText } from './plaintext/RenderPlainText';
 import { RenderWordsDiff, WordsDiff } from './wordsdiff/RenderWordsDiff';
 import { ToggleExpansionButton } from './ToggleExpansionButton';
-import { heuristicIsBlockPureHTML, RenderDangerousHtml } from './danger-html/RenderDangerousHtml';
-import { removeCodeBlockFromText, replaceInBlockSource } from './blocks.textparser';
+import { RenderDangerousHtml } from './danger-html/RenderDangerousHtml';
+import { heuristicIsBlockPureHTML, removeCodeBlockFromText, replaceInBlockSource } from './blocks.textparser';
 import { useAutoBlocksMemoSemiStable, useHeightCollapser } from './blocks.hooks';
 import { useScaledCodeSx, useScaledImageSx, useScaledTypographySx, useToggleExpansionButtonSx } from './blocks.styles';
 

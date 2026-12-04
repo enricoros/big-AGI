@@ -36,7 +36,7 @@ import { RenderCodeHtmlIFrame } from './code-renderers/RenderCodeHtmlIFrame';
 import { RenderCodeMarkdown } from './code-renderers/RenderCodeMarkdown';
 import { RenderCodeMermaid } from './code-renderers/RenderCodeMermaid';
 import { RenderCodeSyntax } from './code-renderers/RenderCodeSyntax';
-import { heuristicIsBlockPureHTML } from '../danger-html/RenderDangerousHtml';
+import { heuristicIsBlockPureHTML } from '../blocks.textparser';
 import { heuristicIsCodePlantUML, plantUMLCodeCycleTheme, plantUMLCodeToggleDirection, RenderCodePlantUML } from './code-renderers/RenderCodePlantUML';
 import { heuristicIsSVGCode, RenderCodeSVG } from './code-renderers/RenderCodeSVG';
 import { useERCDiffContext } from '../enhanced-code/ERCDiffContext';

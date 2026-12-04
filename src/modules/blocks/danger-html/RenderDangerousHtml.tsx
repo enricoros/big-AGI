@@ -12,13 +12,6 @@ import { RenderCodeHtmlIFrame } from '../code/code-renderers/RenderCodeHtmlIFram
 import { RenderCodeMemo } from '../code/RenderCode';
 
 
-// this is used by the blocks parser (for full text detection) and by the Code component (for inline rendering)
-export function heuristicIsBlockPureHTML(text: string): boolean {
-  // '<head' as a whole tag name: a bare prefix test also matched <header>, <heading>, ...
-  return text.startsWith('<!DOCTYPE html') || text.startsWith('<!doctype html') || /^<head[\s>]/.test(text);
-}
-
-
 export function RenderDangerousHtml(props: { html: string, sx?: SxProps }) {
 
   // state
