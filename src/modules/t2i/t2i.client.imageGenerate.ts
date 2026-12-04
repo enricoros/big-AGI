@@ -1,8 +1,8 @@
 /**
  * T2I image generation client - the images of one engine.
  *
- * Turns the engine's settings into vendor requests, resolves the engine's access, and runs the requests in
- * parallel. A request makes up to `count` images where the vendor allows it, else one, and the batch fans out;
+ * Turns the engine's settings into vendor requests (t2iImageGenerateRequests), resolves the engine's access, and runs
+ * the requests in parallel. A request makes up to `count` images where the vendor allows it, else one, and the batch fans out;
  * the batch fails only when every request fails.
  *
  * Route: browser-direct when the access says so (`clientSideFetch`: Direct Connection on the AI service), else the
@@ -10,8 +10,6 @@
  */
 
 import type { AixParts_InlineImagePart } from '~/modules/aix/server/api/aix.wiretypes';
-import type { GeminiAccessSchema } from '~/modules/llms/server/gemini/gemini.access';
-import type { OpenAIAccessSchema } from '~/modules/llms/server/openai/openai.access';
 import { findModelVendor } from '~/modules/llms/vendors/vendors.registry';
 import { findServiceAccessOrThrow } from '~/modules/llms/vendors/vendor.helpers';
 
@@ -27,22 +25,29 @@ import { openRouterImageResolveModel } from './vendors/openrouter/openrouter.mod
 import { t2iFindVendor } from './vendors/vendors.registry';
 
 
-export async function t2iImageGenerateForEngine(
+/** A vendor request before its access and context are added. */
+type _RequestBody = T2IWire_ImageGenerate_Input extends infer TRequest ? TRequest extends unknown ? Omit<TRequest, 'access' | 't2iContextName'> : never : never;
+
+
+/**
+ * What the engine sends for a prompt: its settings resolved into vendor requests, every Auto filled in.
+ * Setups that resolve to the same requests make the same images - e.g. Auto, and a pick of the model Auto uses.
+ */
+export function t2iImageGenerateRequests(
   engine: DT2IEngineAny,
   prompt: string,
   aixInlineImageParts: AixParts_InlineImagePart[],
   count: number,
-  { t2iContextName, agiProfilePic, abortSignal }: T2iGenerateOptions,
-): Promise<T2iCreateImageOutput[]> {
-
-  // the linked service, when there is one (Gemini lists its image models from it)
-  const serviceId = engine.credentials.type === 'llms-service' ? engine.credentials.serviceId : null;
-
+  agiProfilePic?: true,
+): {
+  vendorName: string, // for error messages
+  requests: _RequestBody[],
+  generatorName?: string, // the painter name, where the model id the vendor returns is not it
+} {
   switch (engine.vendorType) {
 
     case 't2i-azure':
     case 't2i-openai': {
-      const access = _engineAccessOrThrow<OpenAIAccessSchema>(engine);
 
       // the picks over the Auto values
       let { size, quality, outputFormat } = { ...GPT_IMAGE_AUTO, ...engine.profile };
@@ -62,37 +67,38 @@ export async function t2iImageGenerateForEngine(
         outputFormat = 'png';
 
       // the GPT Image family accepts n up to 10
-      return await _runRequestsOrThrow('OpenAI', _batches(count, 10, imageCount => ({
-        api: 'openai',
-        access,
-        generationConfig: {
-          model,
-          prompt: prompt.slice(0, 32000 - 1), // GPT Image family accepts much longer prompts
-          count: imageCount,
-          size,
-          quality: gptImageClampQuality(model, quality), // per-model tiers: the API 400s on unsupported ones
-          background,
-          output_format: outputFormat,
-          output_compression: outputCompression,
-          moderation,
-        },
-        ...(aixInlineImageParts?.length && { editConfig: { inputImages: aixInlineImageParts } }),
-        t2iContextName,
-      })), abortSignal);
+      return {
+        vendorName: 'OpenAI',
+        requests: _batches<_RequestBody>(count, 10, imageCount => ({
+          api: 'openai',
+          generationConfig: {
+            model,
+            prompt: prompt.slice(0, 32000 - 1), // GPT Image family accepts much longer prompts
+            count: imageCount,
+            size,
+            quality: gptImageClampQuality(model, quality), // per-model tiers: the API 400s on unsupported ones
+            background,
+            output_format: outputFormat,
+            output_compression: outputCompression,
+            moderation,
+          },
+          ...(aixInlineImageParts?.length && { editConfig: { inputImages: aixInlineImageParts } }),
+        })),
+      };
     }
 
     case 't2i-localai': {
       if (aixInlineImageParts?.length)
         throw new Error('Image editing is only supported for GPT Image models');
 
-      const access = _engineAccessOrThrow<OpenAIAccessSchema>(engine);
       const { model, size } = { ...LOCALAI_IMAGE_AUTO, ...engine.profile };
-      return await _runRequestsOrThrow('LocalAI', _batches(count, 10, imageCount => ({
-        api: 'localai',
-        access,
-        generationConfig: { model: model.trim() || LOCALAI_IMAGE_AUTO.model, prompt, count: imageCount, size },
-        t2iContextName,
-      })), abortSignal);
+      return {
+        vendorName: 'LocalAI',
+        requests: _batches<_RequestBody>(count, 10, imageCount => ({
+          api: 'localai',
+          generationConfig: { model: model.trim() || LOCALAI_IMAGE_AUTO.model, prompt, count: imageCount, size },
+        })),
+      };
     }
 
     case 't2i-openrouter': {
@@ -100,20 +106,20 @@ export async function t2iImageGenerateForEngine(
         throw new Error('Image transformation is not yet available with OpenRouter. Please use an OpenAI or Gemini service instead.');
 
       // most OpenRouter image models cap n at 1 (all Gemini/FLUX/MAI/Riverflow models): one image per request
-      const access = _engineAccessOrThrow<OpenAIAccessSchema>(engine);
       const model = openRouterImageResolveModel(engine.profile.model);
-      return await _runRequestsOrThrow('OpenRouter', _batches(count, 1, () => ({
-        api: 'openrouter',
-        access,
-        generationConfig: { model, prompt, count: 1 },
-        t2iContextName,
-      })), abortSignal);
+      return {
+        vendorName: 'OpenRouter',
+        requests: _batches<_RequestBody>(count, 1, () => ({
+          api: 'openrouter',
+          generationConfig: { model, prompt, count: 1 },
+        })),
+      };
     }
 
     case 't2i-googleai': {
-      const access = _engineAccessOrThrow<GeminiAccessSchema>(engine);
 
-      // resolve the model and the profile options it accepts
+      // resolve the model and the profile options it accepts; Gemini lists its image models from the linked service, when there is one
+      const serviceId = engine.credentials.type === 'llms-service' ? engine.credentials.serviceId : null;
       const { model, aspectRatio, imageSize } = geminiImageResolve(serviceId, engine.profile);
 
       // [special] Profile pic generation mode: square, smallest size the model offers (we're rescaling to 256x256 anyway)
@@ -130,14 +136,15 @@ export async function t2iImageGenerateForEngine(
       };
 
       // one image per request
-      const images = await _runRequestsOrThrow('Gemini', _batches(count, 1, () => ({
-        api: 'gemini',
-        access,
-        generationConfig,
-        ...(aixInlineImageParts?.length && { editConfig: { inputImages: aixInlineImageParts } }),
-        t2iContextName,
-      })), abortSignal);
-      return images.map(image => ({ ...image, generatorName: model.label })); // painter = model label (see t2iIsPainterName)
+      return {
+        vendorName: 'Gemini',
+        requests: _batches<_RequestBody>(count, 1, () => ({
+          api: 'gemini',
+          generationConfig,
+          ...(aixInlineImageParts?.length && { editConfig: { inputImages: aixInlineImageParts } }),
+        })),
+        generatorName: model.label, // painter = model label (see t2iIsPainterName)
+      };
     }
 
     default:
@@ -147,19 +154,36 @@ export async function t2iImageGenerateForEngine(
 }
 
 
+export async function t2iImageGenerateForEngine(
+  engine: DT2IEngineAny,
+  prompt: string,
+  aixInlineImageParts: AixParts_InlineImagePart[],
+  count: number,
+  { t2iContextName, agiProfilePic, abortSignal }: T2iGenerateOptions,
+): Promise<T2iCreateImageOutput[]> {
+  const { vendorName, requests, generatorName } = t2iImageGenerateRequests(engine, prompt, aixInlineImageParts, count, agiProfilePic);
+
+  // the vendor fixes both the request shape and the access shape, so the pair is right by construction
+  const access = _engineAccessOrThrow(engine);
+  const images = await _runRequestsOrThrow(vendorName, requests.map(request => ({ ...request, access, t2iContextName }) as T2IWire_ImageGenerate_Input), abortSignal);
+
+  return generatorName ? images.map(image => ({ ...image, generatorName })) : images;
+}
+
+
 // -- private --
 
 /**
  * The engine's access: a linked AI service's own, or the one an AI service of the same vendor would have with the
  * engine's key - built by that vendor's getTransportAccess, so host rules and the direct flag live in one place.
  */
-function _engineAccessOrThrow<TAccess>(engine: DT2IEngineAny): TAccess {
+function _engineAccessOrThrow(engine: DT2IEngineAny): T2IWire_ImageGenerate_Input['access'] {
   const { credentials } = engine;
   if (credentials.type === 'llms-service')
-    return findServiceAccessOrThrow<{}, TAccess>(credentials.serviceId).transportAccess;
+    return findServiceAccessOrThrow<{}, T2IWire_ImageGenerate_Input['access']>(credentials.serviceId).transportAccess;
 
   const vendor = t2iFindVendor(engine.vendorType);
-  const llmVendor = findModelVendor<object, TAccess>(vendor?.llmVendorId);
+  const llmVendor = findModelVendor<object, T2IWire_ImageGenerate_Input['access']>(vendor?.llmVendorId);
   if (!vendor?.ownKey || !llmVendor)
     throw new Error(`No credentials for ${engine.label}`);
   return llmVendor.getTransportAccess(vendor.ownKey.toServiceSetup(credentials));
@@ -227,6 +251,6 @@ function _throwIfAborted(abortSignal: AbortSignal | undefined, error?: any) {
 }
 
 /** Splits `count` images into requests of up to `maxPerRequest` images each. */
-function _batches<T extends T2IWire_ImageGenerate_Input>(count: number, maxPerRequest: number, makeRequest: (imageCount: number) => T): T[] {
+function _batches<T>(count: number, maxPerRequest: number, makeRequest: (imageCount: number) => T): T[] {
   return Array.from({ length: Math.ceil(count / maxPerRequest) }, (_, i) => makeRequest(Math.min(maxPerRequest, count - i * maxPerRequest)));
 }

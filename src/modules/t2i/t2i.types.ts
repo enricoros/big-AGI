@@ -9,6 +9,7 @@ export const T2I_CONTEXT_NAMES = [
   'chat-draw-command', // Draw command in chat
   'draw-app-queue',  // Draw/Imagine app background queue
   'image-regenerate', // Regenerate existing image in message
+  'settings-engine-test', // The engine Test in Settings
 ] as const;
 
 export type T2iContextName = typeof T2I_CONTEXT_NAMES[number];

@@ -16,6 +16,7 @@ import { LocalAISettings } from '../vendors/localai/LocalAISettings';
 import { OpenRouterSettings } from '../vendors/openrouter/OpenRouterSettings';
 import { t2iAreCredentialsValid, useT2IStore } from '../store-module-t2i';
 import { t2iFindVendor } from '../vendors/vendors.registry';
+import { T2IEngineTestButtons, T2IEngineTestResult, useT2IEngineTest } from './T2IEngineTest';
 
 
 // --- Profile panel (vendor-specific) ---
@@ -27,6 +28,7 @@ import { t2iFindVendor } from '../vendors/vendors.registry';
 function T2IEngineProfilePanel(props: {
   engine: DT2IEngineAny;
   onUpdate: (updates: Partial<DT2IEngineAny>) => void;
+  footerEnd?: React.ReactNode; // e.g. the engine Test, in Settings
 }) {
 
   // state
@@ -70,18 +72,20 @@ function T2IEngineProfilePanel(props: {
 
   return <>
     {panel}
-    {(hasAdvanced || hasPicks) && (
+    {(hasAdvanced || hasPicks || !!props.footerEnd) && (
       <Box sx={_styles.footer}>
         {hasAdvanced && (
           <Typography level='body-xs' onClick={advanced.toggle} sx={_styles.advancedToggle}>
             {advanced.on ? 'Hide Advanced' : 'Advanced...'}
           </Typography>
         )}
+        <Box sx={{ flex: 1 }} />
         {hasPicks && (
-          <Link component='button' color='neutral' level='body-xs' onClick={() => onUpdate({ profile: {} })} sx={{ ml: 'auto' }}>
+          <Link component='button' color='neutral' level='body-xs' onClick={() => onUpdate({ profile: {} })}>
             Reset to defaults ...
           </Link>
         )}
+        {props.footerEnd}
       </Box>
     )}
   </>;
@@ -122,6 +126,8 @@ export function T2IConfigureEngineFull(props: {
   const ownKey = engine.credentials.type === 'api-key' ? t2iFindVendor(engine.vendorType)?.ownKey : undefined;
   const advanced = useToggleableBoolean();
 
+  const test = useT2IEngineTest(engine);
+
   // Service-access title and icon reflect the engine's source + validity
   const accessTitle =
     isLinked ? 'Linked to AI Service'
@@ -145,7 +151,8 @@ export function T2IConfigureEngineFull(props: {
         persistentDivider
       >
         <Box sx={_styles.sectionBody}>
-          <T2IEngineProfilePanel engine={engine} onUpdate={onUpdate} />
+          <T2IEngineProfilePanel engine={engine} onUpdate={onUpdate} footerEnd={<T2IEngineTestButtons test={test} disabled={isInvalid} />} />
+          {test.result && <T2IEngineTestResult result={test.result} />}
         </Box>
       </ExpanderSection>
     </div>

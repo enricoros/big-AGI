@@ -50,6 +50,12 @@ The module layout, engines, their settings, the image protocol and the saved dat
 - Requests per batch: GPT Image and LocalAI up to 10 images each, OpenRouter and Gemini one each.
 - CORS: the `csf-cors-checker` t2i rows pass the preflight and error path for the OpenAI (generations and edits),
   Gemini and OpenRouter image endpoints (2026-12-04).
+- The engine Test in Settings generates as the engine does (its settings, server route or direct), with the context
+  `settings-engine-test`; only the prompt can be changed for it. A test lives in the React Query cache under what it
+  sends (engine, credentials, the resolved requests of `t2iImageGenerateRequests`), so Auto and a pick of what Auto
+  uses are one test. A started one is never cancelled, since the image is paid for either way, and going back to a
+  tested setup shows it still running, or its result. A result is dropped 5 minutes after its setup was last on
+  screen. The image is a data URL: nothing to revoke.
 
 ## Saved data
 
