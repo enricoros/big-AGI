@@ -84,17 +84,17 @@ interface RenderCodeBaseProps {
 
 function RenderCode(props: RenderCodeBaseProps) {
   return (
-    <React.Suspense fallback={<RenderCodeLite code={null} sx={props.sx} />}>
+    <React.Suspense fallback={<RenderCodeLite code={props.code} sx={props.sx} />}>
       <_DynamicPrism {...props} />
     </React.Suspense>
   );
 }
 
 /**
- * The code box without the highlighter: empty while it loads (null code), unhighlighted code in its place when it cannot load.
+ * The code box without the highlighter: the plain code while it loads, and in its place when it cannot load.
  * Mimics the structure of RenderCodeImpl, to mitigate race conditions that could cause problematic rendering of code.
  */
-function RenderCodeLite(props: { code: string | null, sx?: SxProps }) {
+function RenderCodeLite(props: { code: string, sx?: SxProps }) {
   return (
     <Box className='agi-blocks-bleed' sx={_styles.renderCodecontainer}>
       <Box component='code' className='language-unknown' sx={{ p: 1.5, display: 'block', overflowX: 'auto', whiteSpace: 'pre', ...props.sx }}>
