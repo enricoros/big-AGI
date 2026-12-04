@@ -12,6 +12,7 @@ import { ModelsModals } from '~/modules/llms/models-modal/ModelsModals';
 import { Release } from '~/common/app.release';
 import { findAllModelVendors } from '~/modules/llms/vendors/vendors.registry';
 import { optimaOpenModels } from '~/common/layout/optima/useOptima';
+import { csvFromRows } from '~/common/util/csvUtils';
 import { prettyTimestampForFilenames } from '~/common/util/timeUtils';
 import { useModelsStore } from '~/common/stores/llms/store-llms';
 
@@ -20,15 +21,6 @@ import { ResultsTable } from './components/ResultsTable';
 import { RunControls, type DeclaredFcFilter } from './components/RunControls';
 import { resultKey, useLlmCapabilitiesStore } from './store-llm-capabilities';
 import { runPlan, type RunPlanItem } from './probes/probe.runner';
-
-
-function _csvEscape(v: unknown): string {
-  if (v === undefined || v === null) return '';
-  const s = String(v);
-  if (s.includes(',') || s.includes('"') || s.includes('\n') || s.includes('\r'))
-    return '"' + s.replace(/"/g, '""') + '"';
-  return s;
-}
 
 
 function AppLlmCapabilitiesAllowed() {
@@ -207,7 +199,7 @@ function AppLlmCapabilitiesAllowed() {
       'tokens_in', 'tokens_out', 'tokens_reasoning', 'cost_usd', 'cost_status',
       'emitted_sequence', 'text_sample', 'args_sample', 'error_message', 'run_ts_iso',
     ];
-    const lines: string[] = [headers.join(',')];
+    const csvRows: (string | number)[][] = [headers];
 
     for (const llm of rows) {
       const base = [
@@ -244,11 +236,11 @@ function AppLlmCapabilitiesAllowed() {
           r.errorMessage ?? '',
           new Date(r.ts).toISOString(),
         ];
-        lines.push(row.map(_csvEscape).join(','));
+        csvRows.push(row);
       }
     }
 
-    const csv = lines.join('\n');
+    const csv = csvFromRows(csvRows);
     await fileSave(
       new Blob([csv], { type: 'text/csv;charset=utf-8' }),
       { fileName: `big-agi_llm-capabilities_${prettyTimestampForFilenames()}.csv`, extensions: ['.csv'] },

@@ -52,7 +52,6 @@
     "@vercel/speed-insights": "^2.1.0",
     "aws4fetch": "^1.0.20",
     "browser-fs-access": "^0.39.0",
-    "csv-stringify": "^6.9.0",
     "dexie": "~4.0.11",
     "dexie-react-hooks": "~1.1.7",
     "diff": "^9.0.0",
