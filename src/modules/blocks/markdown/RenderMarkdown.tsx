@@ -57,6 +57,19 @@ const RenderMarkdownBox = styled(Box, { name: 'RenderMarkdownBox' })({
 });
 
 
+/*
+ * The renderer (react-markdown, its plugins and KaTeX: 128 kB gzip) loads lazily on purpose, KaTeX included.
+ * Measured in Dec 2026 on production builds, with a 4x CPU throttle standing in for a slow phone:
+ * - Static import (KaTeX split out): +52 kB on the first load of every app page. Content shows at most 0.2 s sooner,
+ *   while the app paints its first frame later by the parse of the open chat, which moves before it: 0.35 s for 40
+ *   messages, 1.4 s for 200 on the slow phone. 'Loading...' is that first frame.
+ * - KaTeX on demand (requested by the first parse that finds math, TeX source shown until it arrives): a chat without
+ *   math shows 0.5 s sooner on a cold slow-4G load, but a chat with math shows TeX source on every page load (80 ms
+ *   on a desktop, 1.8 s on that load) and its formulas come later than now: two parses, the request after the first.
+ * - Chunks that did not load, 30 days of production: none was a deploy that removed files. They were network
+ *   failures, mostly phones right after a page load: hence importRetry, not fewer chunks.
+ * What costs on a phone, lazy or static: every message of the open chat is parsed at load (1.45 s of 3.3 s for 200).
+ */
 const DynamicMarkdownRenderer = React.lazy(() => importRetry(() => import('./CustomMarkdownRenderer')).catch((error: unknown) => {
   // the chunk did not arrive (network, timeout): lite markdown until the page reloads, in place of the boundary's forced reload;
   // a module that threw stays an error
