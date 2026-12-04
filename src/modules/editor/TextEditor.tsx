@@ -17,7 +17,7 @@ import * as React from 'react';
 
 import { Button, styled, Textarea, ToggleButtonGroup } from '@mui/joy';
 
-import { isChunkLoadError } from '~/common/util/errorUtils';
+import { importRetry, isChunkLoadError } from '~/common/util/errorUtils';
 import { posthogCaptureException } from '~/common/components/3rdparty/PostHogAnalytics';
 import { themeScalingMap } from '~/common/app.theme';
 
@@ -168,7 +168,7 @@ const PlainTextEditor = React.forwardRef<TextEditorHandle, TextEditorViewProps>(
 });
 
 
-const LazyCodeMirrorEditor = React.lazy(() => import('./codemirror/CodeMirrorEditor').catch((error: unknown) => {
+const LazyCodeMirrorEditor = React.lazy(() => importRetry(() => import('./codemirror/CodeMirrorEditor')).catch((error: unknown) => {
   // the chunk did not arrive (network, timeout): the plain text area until the page reloads, in place of the
   // boundary's forced reload; a module that threw stays an error
   if (!isChunkLoadError(error)) throw error;

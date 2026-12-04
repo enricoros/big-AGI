@@ -4,7 +4,7 @@ import type { SxProps } from '@mui/joy/styles/types';
 import { Box, styled } from '@mui/joy';
 
 import { lineHeightChatTextMd } from '~/common/app.theme';
-import { isChunkLoadError } from '~/common/util/errorUtils';
+import { importRetry, isChunkLoadError } from '~/common/util/errorUtils';
 import { posthogCaptureException } from '~/common/components/3rdparty/PostHogAnalytics';
 
 import { RenderMarkdownLite } from './RenderMarkdownLite';
@@ -57,7 +57,7 @@ const RenderMarkdownBox = styled(Box, { name: 'RenderMarkdownBox' })({
 });
 
 
-const DynamicMarkdownRenderer = React.lazy(() => import('./CustomMarkdownRenderer').catch((error: unknown) => {
+const DynamicMarkdownRenderer = React.lazy(() => importRetry(() => import('./CustomMarkdownRenderer')).catch((error: unknown) => {
   // the chunk did not arrive (network, timeout): lite markdown until the page reloads, in place of the boundary's forced reload;
   // a module that threw stays an error
   if (!isChunkLoadError(error)) throw error;

@@ -23,7 +23,7 @@ import ZoomOutMapIcon from '@mui/icons-material/ZoomOutMap';
 
 import { copyBlobPromiseToClipboard, copyToClipboard } from '~/common/util/clipboardUtils';
 import { downloadBlob } from '~/common/util/downloadUtils';
-import { isChunkLoadError } from '~/common/util/errorUtils';
+import { importRetry, isChunkLoadError } from '~/common/util/errorUtils';
 import { posthogCaptureException } from '~/common/components/3rdparty/PostHogAnalytics';
 import { prettyTimestampForFilenames } from '~/common/util/timeUtils';
 import { useFullscreenElement } from '~/common/components/useFullscreenElement';
@@ -117,7 +117,7 @@ const _DynamicPrism = React.lazy(async () => {
     (window as { Prism?: { manual?: boolean } }).Prism ??= { manual: true };
 
     // Dynamically import the code highlight functions
-    const { highlightCode, inferCodeLanguage } = await import('~/modules/blocks/code/code-highlight/codePrism');
+    const { highlightCode, inferCodeLanguage } = await importRetry(() => import('~/modules/blocks/code/code-highlight/codePrism'));
 
     return {
       default: (props: RenderCodeBaseProps) => <RenderCodeImpl highlightCode={highlightCode} inferCodeLanguage={inferCodeLanguage} {...props} />,

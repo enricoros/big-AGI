@@ -42,9 +42,9 @@ the stylesheet's margins. The rest of the Live look is the chat's Markdown style
 naming the rule it restates: a change to that stylesheet is repeated there.
 
 **Loading.** CodeMirror is in no route's first load: it arrives with the first edit. Until it does, and if it cannot
-(logged), a plain text area edits the same value with the same keys, handle and line breaks; the view that replaces
-it starts at its selection and focus, and in Source looks the same. Reading needs no CodeMirror. A text keeps its own
-line breaks: a CRLF text stays CRLF.
+(two retries, then logged), a plain text area edits the same value with the same keys, handle and line breaks; the
+view that replaces it starts at its selection and focus, and in Source looks the same. Reading needs no CodeMirror.
+A text keeps its own line breaks: a CRLF text stays CRLF.
 
 **Spelling marks.** An editor focused by script (opening an edit) shows the marks after the first click from outside,
 as a text area does. Marks do not survive a redraw of styled text, and Chrome then re-checks only around the caret:
