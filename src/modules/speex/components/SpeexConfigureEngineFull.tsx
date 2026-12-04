@@ -8,9 +8,9 @@ import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import StopRoundedIcon from '@mui/icons-material/StopRounded';
 
 import { ExpanderSection } from '~/common/components/ExpanderSection';
+import { FormApiKeyFields } from '~/common/components/forms/FormApiKeyFields';
 import { FormChipModelControl, FormChipModelLabels } from '~/common/components/forms/FormChipModelControl';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
-import { FormSecretField } from '~/common/components/forms/FormSecretField';
 import { FormSliderControl } from '~/common/components/forms/FormSliderControl';
 import { FormTextField } from '~/common/components/forms/FormTextField';
 import { TooltipOutlined } from '~/common/components/TooltipOutlined';
@@ -25,46 +25,6 @@ import { speakText } from '../speex.client';
 import { speexAreCredentialsValid } from '../store-module-speex';
 import { speexFindVendor } from '../speex.vendors-registry';
 import { speexVendorTypeLabel } from './SpeexEngineSelect';
-
-
-function CredentialsApiKeyInputs({ credentials, onUpdate, vendorType, showHost, hostRequired, hostPlaceholder, keyPlaceholder }: {
-  credentials: DCredentialsApiKey;
-  onUpdate: (credentials: DCredentialsApiKey) => void;
-  vendorType: DSpeexVendorType;
-  showHost?: boolean;
-  hostRequired?: boolean;
-  hostPlaceholder?: string;
-  keyPlaceholder?: string;
-}) {
-  return <>
-
-    <FormSecretField
-      autoCompleteId={`tts-${vendorType}-key`}
-      title='API Key'
-      description={hostRequired ? 'Optional' : speexVendorTypeLabel(vendorType)}
-      placeholder={keyPlaceholder}
-      value={credentials.apiKey}
-      onChange={value => onUpdate({ ...credentials, apiKey: value })}
-      required={!hostRequired}
-      startDecorator={credentials.apiKey ? false : undefined}
-      // placeholder='Required'
-      inputSx={{ maxWidth: 220 }}
-    />
-
-    {showHost && (
-      <FormTextField
-        autoCompleteId={`speex-${vendorType}-host`}
-        title='API Host'
-        description={hostRequired ? 'Required' : 'Optional'}
-        value={credentials.apiHost ?? ''}
-        onChange={text => onUpdate({ ...credentials, apiHost: text || undefined })}
-        placeholder={hostPlaceholder ?? 'https://api.example.com'}
-        inputSx={{ maxWidth: 220 }}
-      />
-    )}
-
-  </>;
-}
 
 
 function PreviewButton({ engineId }: { engineId: DSpeexEngineAny['engineId'] }) {
@@ -258,12 +218,13 @@ export function SpeexConfigureEngineFull(props: {
           )}
 
           {manualCredentials && (
-            <CredentialsApiKeyInputs
+            <FormApiKeyFields
               credentials={manualCredentials}
               onUpdate={handleCredentialsUpdate}
-              vendorType={engine.vendorType}
-              showHost={engine.vendorType === 'localai' || (hasAdvancedHost && advanced.on)}
-              hostRequired={engine.vendorType === 'localai'}
+              keyAutoCompleteId={`tts-${engine.vendorType}-key`}
+              keyDescription={speexVendorTypeLabel(engine.vendorType)}
+              host={engine.vendorType === 'localai' ? 'required' : (hasAdvancedHost && advanced.on) ? 'optional' : 'hidden'}
+              hostAutoCompleteId={`speex-${engine.vendorType}-host`}
               hostPlaceholder={
                 engine.vendorType === 'localai' ? 'http://localhost:8080'
                   : engine.vendorType === 'elevenlabs' ? 'https://api.elevenlabs.io'

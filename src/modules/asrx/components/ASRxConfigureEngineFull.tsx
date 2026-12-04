@@ -5,10 +5,10 @@ import KeyIcon from '@mui/icons-material/Key';
 import LinkIcon from '@mui/icons-material/Link';
 
 import { ExpanderSection } from '~/common/components/ExpanderSection';
+import { FormApiKeyFields } from '~/common/components/forms/FormApiKeyFields';
 import { FormChipControl } from '~/common/components/forms/FormChipControl';
 import { FormChipModelControl, FormChipModelLabels } from '~/common/components/forms/FormChipModelControl';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
-import { FormSecretField } from '~/common/components/forms/FormSecretField';
 import { FormSliderControl } from '~/common/components/forms/FormSliderControl';
 import { FormSwitchControl } from '~/common/components/forms/FormSwitchControl';
 import { FormTextField } from '~/common/components/forms/FormTextField';
@@ -16,7 +16,7 @@ import { GoodModal } from '~/common/components/modals/GoodModal';
 import { modelPickOrAuto } from '~/common/util/modelPickUtils';
 import { useToggleableBoolean } from '~/common/util/hooks/useToggleableBoolean';
 
-import type { DASRxEngine, DASRxEngineAny, DASRxVendorType, DCredentialsApiKey, DProfileAssemblyAI, DProfileDeepgram, DProfileGemini, DProfileOpenAI } from '../asrx.types';
+import type { DASRxEngine, DASRxEngineAny, DProfileAssemblyAI, DProfileDeepgram, DProfileGemini, DProfileOpenAI } from '../asrx.types';
 import { ASRX_DEFAULTS, ASRX_MODELS } from '../asrx.config';
 import { ASRxEngineTestButton, ASRxEngineTestResultLine, useASRxEngineTest } from './ASRxEngineTest';
 import { ASRxVendorAssemblyAI } from '../vendors/assemblyai.vendor';
@@ -41,7 +41,7 @@ export function ASRxConfigureEngineFull(props: {
   const isInvalid = !asrxAreCredentialsValid(engine.credentials);
 
   // Advanced toggle (manual only) lifted here so it can share the bottom row with Delete
-  // off-default values stay visible even with the toggle closed (see ManualCredentials)
+  // off-default values stay visible even with the toggle closed
   // AssemblyAI has no host field: the Region option picks the hosts of its three APIs
   const manualHostField = isManual && engine.vendorType !== 'assemblyai';
   const manualHasHost = manualHostField && engine.credentials.type === 'api-key' && !!engine.credentials.apiHost;
@@ -113,11 +113,17 @@ export function ASRxConfigureEngineFull(props: {
           )}
 
           {isManual && engine.credentials.type === 'api-key' && (
-            <ManualCredentials
-              engine={engine}
+            <FormApiKeyFields
               credentials={engine.credentials}
-              onUpdate={onUpdate}
-              advancedOn={manualHostField && (advanced.on || manualHasHost)}
+              onUpdate={credentials => onUpdate({ credentials })}
+              keyAutoCompleteId={`asrx-${engine.vendorType}-key`}
+              host={manualHostField && (advanced.on || manualHasHost) ? 'optional' : 'hidden'}
+              hostAutoCompleteId={`asrx-${engine.vendorType}-host`}
+              hostPlaceholder={
+                engine.vendorType === 'deepgram' ? 'https://api.deepgram.com'
+                  : engine.vendorType === 'gemini' ? 'https://generativelanguage.googleapis.com'
+                    : 'https://api.openai.com'
+              }
             />
           )}
 
@@ -164,56 +170,6 @@ const _styles = {
     color: 'text.tertiary',
   },
 } as const;
-
-
-// --- Manual credentials (api-key + optional host) ---
-
-function ManualCredentials({ engine, credentials, onUpdate, advancedOn }: {
-  engine: DASRxEngineAny;
-  credentials: DCredentialsApiKey;
-  onUpdate: (updates: Partial<DASRxEngineAny>) => void;
-  advancedOn: boolean;
-}) {
-
-  const vendorType: DASRxVendorType = engine.vendorType;
-
-  const handleCredentialsUpdate = React.useCallback((patch: Partial<DCredentialsApiKey>) => {
-    onUpdate({ credentials: { ...credentials, ...patch } as DCredentialsApiKey });
-  }, [credentials, onUpdate]);
-
-  // const keyDescription = vendorType === 'deepgram' ? 'Deepgram' : 'OpenAI';
-  const hostDefault =
-    vendorType === 'deepgram' ? 'https://api.deepgram.com'
-      : vendorType === 'gemini' ? 'https://generativelanguage.googleapis.com'
-        : 'https://api.openai.com';
-
-  return <>
-
-    <FormSecretField
-      autoCompleteId={`asrx-${vendorType}-key`}
-      title='API Key'
-      // description={keyDescription}
-      value={credentials.apiKey}
-      onChange={value => handleCredentialsUpdate({ apiKey: value })}
-      required
-      startDecorator={credentials.apiKey ? false : undefined}
-      inputSx={{ maxWidth: 210 }}
-    />
-
-    {advancedOn && (
-      <FormTextField
-        autoCompleteId={`asrx-${vendorType}-host`}
-        title='API Host'
-        description='Optional'
-        value={credentials.apiHost ?? ''}
-        onChange={text => handleCredentialsUpdate({ apiHost: text || undefined })}
-        placeholder={hostDefault}
-        inputSx={{ maxWidth: 210 }}
-      />
-    )}
-
-  </>;
-}
 
 
 // --- Shared panel chrome ---
