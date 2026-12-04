@@ -3,10 +3,10 @@ import * as React from 'react';
 import { Typography } from '@mui/joy';
 
 import { AixChatGenerateContent_DMessageGuts, aixChatGenerateContent_DMessage_FromConversation } from '~/modules/aix/client/aix.client';
+import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 import { promptMixer } from '~/modules/promptMixer/promptMixer';
 
 import { createDMessageTextContent, DMessage, messageFragmentsReduceText, messageWasInterruptedAtStart } from '~/common/stores/chat/chat.message';
-import { getLabsHighPerformance } from '~/common/stores/store-ux-labs';
 import { getVndOaiBeamSandbox } from '~/common/stores/store-ai';
 import { isVoidThinkingFragment, messageFailureText } from '~/common/stores/chat/chat.fragments';
 
@@ -102,7 +102,7 @@ export async function executeGatherInstruction(_i: GatherInstruction, inputs: Ex
     gatherSystemInstruction,
     gatherHistory,
     'beam-gather', inputs.contextRef,
-    { abortSignal: inputs.chainAbortController.signal, throttleParallelThreads: getLabsHighPerformance() ? 0 : 1, oaiContainerShare: getVndOaiBeamSandbox() },
+    { abortSignal: inputs.chainAbortController.signal, throttleParallelThreads: aixThrottleUnits(inputs.parallelFusions), oaiContainerShare: getVndOaiBeamSandbox() },
     onMessageUpdated,
   ).then((status) => {
 

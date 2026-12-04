@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand/vanilla';
 
 import { AixChatGenerateContent_DMessageGuts, AixReattachMode, aixChatGenerateContent_DMessage_FromConversation } from '~/modules/aix/client/aix.client';
+import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 
 import type { DLLMId } from '~/common/stores/llms/llms.types';
 import { abortWithReason } from '~/common/util/errorUtils';
@@ -10,7 +11,6 @@ import { createPlaceholderVoidFragment, DMessageFragment, isContentFragment, isE
 import { findLLMOrThrow } from '~/common/stores/llms/store-llms';
 import { getVndOaiBeamSandbox } from '~/common/stores/store-ai';
 import { isAixIssuePart, messageFailureText } from '~/common/stores/chat/chat.fragments';
-import { getLabsHighPerformance } from '~/common/stores/store-ux-labs';
 import { messageTerminalOutcome } from '~/common/stores/chat/chat.message.outcome';
 import { splitSystemMessageFromHistory } from '~/common/stores/chat/chat.conversation';
 
@@ -49,7 +49,7 @@ export function createBRayEmpty(llmId: DLLMId | null): BRay {
   };
 }
 
-function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage[], onlyIdle: boolean, playNice: boolean, scatterStore: ScatterStoreSlice): BRay {
+function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage[], onlyIdle: boolean, scatterStore: ScatterStoreSlice): BRay {
   if (ray.genAbortController)
     return ray;
   if (onlyIdle && ray.status !== 'idle')
@@ -90,7 +90,7 @@ function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage
     scatterSystemInstruction,
     scatterInputHistory,
     'beam-scatter', ray.rayId,
-    { abortSignal: abortController.signal, throttleParallelThreads: getLabsHighPerformance() ? 0 : !playNice ? 1 : rays.length, oaiContainerShare: getVndOaiBeamSandbox() },
+    { abortSignal: abortController.signal, throttleParallelThreads: aixThrottleUnits(rays.length), oaiContainerShare: getVndOaiBeamSandbox() },
     onMessageUpdated,
   )
     .then((status) => {
@@ -338,7 +338,7 @@ export const createScatterSlice: StateCreator<RootStoreSlice & ScatterStoreSlice
       // Start all rays
       rays: state.rays.map(ray =>
         (!restart || ray.status !== 'idle')
-          ? rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, true, _get())
+          ? rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, _get())
           : ray
       ),
     }));
@@ -360,7 +360,7 @@ export const createScatterSlice: StateCreator<RootStoreSlice & ScatterStoreSlice
     _rayUpdate(rayId, (ray) =>
       ray.status === 'running'
         ? /* User Terminated the ray */ rayScatterStop(ray)
-        : /* User Started the ray */ rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, false, _get()),
+        : /* User Started the ray */ rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, _get()),
     );
     _syncRaysStateToScatter();
   },

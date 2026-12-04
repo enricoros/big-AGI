@@ -1,0 +1,46 @@
+/**
+ * Streaming update throttle: the one place that decides how much a generation drawn in the UI is decimated.
+ *
+ * A generation takes `throttleParallelThreads` (AixClientOptions): 0 sends every update, N >= 1 paces them for N views
+ * streaming side by side (withDecimator). A caller that draws the stream gets the value here, from the count of its
+ * own surface:
+ *  - Chat: the open panes
+ *  - Beam: the rays for a ray, the merges for a merge - all of them, however many are started
+ *
+ * Not from here: reattach (0, every update), and callers that draw nothing or pass a fixed number of their own.
+ * Direction: kb/modules/aix/AIX-TODO-streaming-updates.md
+ */
+
+import { useShallow } from 'zustand/react/shallow';
+
+import { Release } from '~/common/app.release';
+import { useUXLabsStore } from '~/common/stores/store-ux-labs';
+
+
+/**
+ * @param parallelViews views that stream side by side on the caller's surface, this one included
+ * @returns the generation's `throttleParallelThreads`: 0 while Unlock Refresh is on, 1 or more otherwise
+ */
+export function aixThrottleUnits(parallelViews: number): number {
+  if (_isUnlockRefreshOn()) return 0;
+  return Math.max(1, parallelViews);
+}
+
+
+/// Unlock Refresh - draws every update: a diagnostic switch in the AI Inspector, not a setting
+
+// [codeline seam] where the switch exists. Open-source builds: development builds
+const isUnlockRefreshAvailable = (): boolean => Release.IsNodeDevBuild;
+const useUnlockRefreshAvailable = (): boolean => Release.IsNodeDevBuild;
+
+/** Off where the switch does not exist: a stored value cannot act on a build that cannot show it */
+function _isUnlockRefreshOn(): boolean {
+  return isUnlockRefreshAvailable() && useUXLabsStore.getState().labsDrawEveryToken;
+}
+
+/** The switch: `available` false hides it */
+export function useAixUnlockRefresh() {
+  const available = useUnlockRefreshAvailable();
+  const [stored, setUnlockRefresh] = useUXLabsStore(useShallow(state => [state.labsDrawEveryToken, state.setLabsDrawEveryToken]));
+  return { available, unlockRefresh: available && stored, setUnlockRefresh };
+}

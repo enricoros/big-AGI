@@ -228,7 +228,7 @@ export function aixDecorateModelFromGlobals(model: AixAPI_Model, decorations: {
 
 interface AixClientOptions {
   abortSignal: AbortSignal | 'NON_ABORTABLE'; // 'NON_ABORTABLE' is a special case for non-abortable operations
-  throttleParallelThreads?: number; // 0: disable, 1: default throttle (12Hz), 2+ reduce frequency with the square root
+  throttleParallelThreads?: number; // streaming updates: 0 sends every one, 1 paces them (15Hz desktop/12Hz mobile), 2+ slower by the square root - a caller that draws them takes this from aixThrottleUnits()
   llmResponseHint?: 'short'; // the caller expects a short reply (a title, a prompt): the text facade lowers a larger output budget
 
   // [Reattach] Internal hook - set by `aixReattachContent_DMessage_orThrow`. When present, seeds the LL

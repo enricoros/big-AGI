@@ -26,6 +26,7 @@ export interface ExecutionInputState {
   readonly rayMessages: DMessage[];
   readonly llmId: DLLMId;
   readonly contextRef: string; // not useful
+  readonly parallelFusions: number; // the merges of this Beam, drawn side by side: paces the streaming updates of this one
   // interaction
   readonly chainAbortController: AbortController;
   readonly updateProgressComponent: (component: React.ReactNode) => void;
@@ -43,6 +44,7 @@ export function gatherStartFusion(
   initialFusion: Readonly<BFusion>,
   chatMessages: DMessage[],
   rayMessages: DMessage[],
+  parallelFusions: number,
   onUpdateBFusion: (update: FusionUpdateOrFn) => void,
 ) {
 
@@ -73,6 +75,7 @@ export function gatherStartFusion(
     rayMessages: rayMessages,
     llmId: initialFusion.llmId,
     contextRef: initialFusion.fusionId,
+    parallelFusions: parallelFusions,
     // interaction
     chainAbortController: new AbortController(),
     updateProgressComponent: (component: React.ReactNode) => onUpdateBFusion({ fusingProgressComponent: component }),

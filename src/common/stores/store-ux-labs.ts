@@ -13,8 +13,8 @@ interface UXLabsStore {
   labsAdaptiveRendering: 'auto' | 'on' | 'off' | 'debug'; // lighter rendering of streaming blocks: when heavy, always, never, as auto + highlight + log
   setLabsAdaptiveRendering: (labsAdaptiveRendering: 'auto' | 'on' | 'off' | 'debug') => void;
 
-  labsUnlockRefresh: boolean; // ex 'labsHighPerformance' (Labs toggle, removed) - renamed to reset it; switch in the AI Inspector, commented out
-  setLabsUnlockRefresh: (labsUnlockRefresh: boolean) => void;
+  labsDrawEveryToken: boolean; // Unlock Refresh: no decimation of streaming updates - read and switched through aix.client.throttle.ts. Third key of this flag (ex 'labsHighPerformance', 'labsUnlockRefresh'): renamed to reset it, not migrated
+  setLabsDrawEveryToken: (labsDrawEveryToken: boolean) => void;
 
   labsAutoHideComposer: boolean;
   setLabsAutoHideComposer: (labsAutoHideComposer: boolean) => void;
@@ -49,8 +49,8 @@ export const useUXLabsStore = create<UXLabsStore>()(
       labsAdaptiveRendering: 'auto', // lighter rendering of the block being written, once streaming gets heavy
       setLabsAdaptiveRendering: (labsAdaptiveRendering: 'auto' | 'on' | 'off' | 'debug') => set({ labsAdaptiveRendering }),
 
-      labsUnlockRefresh: false,
-      setLabsUnlockRefresh: (labsUnlockRefresh: boolean) => set({ labsUnlockRefresh }),
+      labsDrawEveryToken: false,
+      setLabsDrawEveryToken: (labsDrawEveryToken: boolean) => set({ labsDrawEveryToken }),
 
       labsAutoHideComposer: false,
       setLabsAutoHideComposer: (labsAutoHideComposer: boolean) => set({ labsAutoHideComposer }),
@@ -94,10 +94,6 @@ export const useUXLabsStore = create<UXLabsStore>()(
     },
   ),
 );
-
-export function getLabsHighPerformance() {
-  return useUXLabsStore.getState().labsUnlockRefresh;
-}
 
 export function getLabsLosslessImages() {
   return useUXLabsStore.getState().labsLosslessImages;
