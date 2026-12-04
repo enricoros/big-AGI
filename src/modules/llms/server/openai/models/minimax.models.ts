@@ -21,11 +21,24 @@ export function minimaxHeuristic(urlOrHost: string | undefined): boolean {
  * - Pricing: https://platform.minimax.io/docs/pricing/overview.md
  * - Text generation: https://platform.minimax.io/docs/guides/text-generation.md
  * - OpenAI-compatible reference (model enum, max_completion_tokens caps, thinking/service_tier): https://platform.minimax.io/docs/api-reference/text-chat-openai.md
- * - Updated: 2026-11-17
+ * - Updated: 2026-12-04
  */
 type _MiniMaxModelDef = ModelDescriptionSchema & { pubDate: string };
 
 const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
+
+  {
+    id: 'MiniMax-M4',
+    label: 'MiniMax M4',
+    pubDate: '20261203',
+    description: 'Flagship multimodal MoE (2.74T total, 66B active) for long-horizon coding, tool use and reasoning. 1M context, image and video input, tunable thinking depth.',
+    contextWindow: 1000000,
+    maxCompletionTokens: 262144, // vendor ceiling; recommends 131072
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
+    // Always thinks; omitting reasoning_effort defaults to 'max'.
+    parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'] }],
+    chatPrice: { input: 0.80, output: 3.10, cache: { read: 0.05 } },
+  },
 
   // M3.1 Flash - efficient open-weight, natively multimodal, 1M context (2026-10-19). The retired 'MiniMax-M3.1-Flash-Preview' name is served as this model
   {
