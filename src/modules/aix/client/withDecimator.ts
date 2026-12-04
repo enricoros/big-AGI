@@ -2,8 +2,8 @@ import type { MaybePromise } from '~/common/types/useful.types';
 import { Is } from '~/common/util/pwaUtils';
 
 // configuration
-// 20/15/12 messages per second works well for 60Hz displays (single chat has 1 message every 3/4/5 frames, and smooth scaling with square root for multiple chats)
-const DECIMATOR_BASE_FPS = Is.Desktop ? 15 : 12; // fewer messages on mobile
+// 15/12 updates per second works well for 60Hz displays (a single chat updates every 4/5 frames), scaling down with the square root of the parallel streams
+const DECIMATOR_BASE_FPS = Is.Desktop ? 15 : 12; // fewer updates on mobile
 // we keep a space of at least 20ms between calls, to avoid blocking the UI; hopefully this is good for older systems too
 const DECIMATOR_MIN_IDLE_MS = 20;
 // minimum number of un-decimated calls (e.g. setting model name, or stats) -- IN ADDITION TO THE FIRST ONE (!)
@@ -20,7 +20,7 @@ const DEBUG_DECIMATOR = false;
  *
  * Enhanced to prevent lost updates with deadline scheduling for decimated calls.
  *
- * @param throttleUnits 0: disable, 1: default throttle (20Hz desktop/12Hz mobile), 2+ reduce frequency with the square root
+ * @param throttleUnits 0: disable, 1: default throttle (15Hz desktop/12Hz mobile), 2+ reduce frequency with the square root
  * @param debugErrorPrefix string to print if the wrapped function throws an error
  * @param fn The function to be decimated
  * @returns A new function with the same signature that applies decimation
@@ -30,7 +30,6 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
   // no decimation if throttle is disabled
   if (!throttleUnits) return fn;
 
-  // Dynamic FPS works well for 60Hz displays (desktop: 20 FPS, mobile: 12 FPS, scaling with square root for multiple chats)
   const unitDelayMs = 1000 / DECIMATOR_BASE_FPS;
   const intervalMs = throttleUnits > 1 ? Math.round(unitDelayMs * Math.sqrt(throttleUnits)) : unitDelayMs;
 

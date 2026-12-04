@@ -444,8 +444,8 @@ interface _AixChatGenerateText_Simple {
  * L2-S - Simpler facade to text-only inputs and text-only outputs - and nothing else. Old-school V1-like API.
  *
  * NOTE: this is a simplified version of the `aixChatGenerateContent_DMessage` function, with text-only inputs and outputs.
- * NOTE: it's missing throttling; there's the chance we could abstract and consolidate the two functions, because they are
- * NOTE: very similar in structure, just the inputs/outputs (and verifiers and transformations) are different.
+ * NOTE: there's the chance we could abstract and consolidate the two functions, because they are very similar in
+ * NOTE: structure, just the inputs/outputs (and verifiers and transformations) are different.
  *
  * Contract - expects ONLY text/text in/out (e.g. no Tools, no upstream Error messages, no Empty messages):
  * - User aborts are thrown as AbortError
@@ -761,7 +761,8 @@ export async function aixChatGenerateContent_DMessage_orThrow<TServiceSettings e
 
 function _llToDMessageGuts({ fragments, generator }: AixChatGenerateContent_LL, dest: AixChatGenerateContent_DMessageGuts) {
   // transfer fragments by reference - safe because the accumulator replaces (never mutates) its arrays
-  // cast: LL enforces ReadonlyArray (no .push on accumulator), DMessage uses mutable arrays - the boundary is here
+  // cast: the LL values are deeply immutable, DMessage uses mutable arrays - the boundary is here, and past it the types
+  // no longer stop a caller from writing into what the accumulator still holds
   dest.fragments = fragments as (DMessageContentFragment | DMessageVoidFragment)[];
 
   // transfer generator by reference - already structurally shared by the reassembler
@@ -884,13 +885,14 @@ export async function aixDeleteUpstreamContent_orThrow(
 /**
  * Streaming accumulator for LL ChatGenerate - the live view during streaming.
  *
- * Structural sharing contract (Zustand-style):
- * - .fragments and .generator are REPLACED with new references on each LL update, never mutated in place
+ * Structural sharing contract (Zustand-style), held by the types: the two values are deeply immutable
+ * - .fragments and .generator are REPLACED with new references on each LL update, never mutated in place: an in-place
+ *   write does not compile, in the reassembler that owns them or in a consumer
  * - Callers receive stable snapshots by reference - safe to forward to stores, do not mutate
  */
 export interface AixChatGenerateContent_LL {
-  fragments: ReadonlyArray<DMessageContentFragment | DMessageVoidFragment>;
-  generator: Readonly<DMessageGenerator>;
+  readonly fragments: Immutable<(DMessageContentFragment | DMessageVoidFragment)[]>;
+  readonly generator: Immutable<DMessageGenerator>;
 }
 
 /**
@@ -956,7 +958,7 @@ async function _aixChatGenerateContent_LL(...args: Parameters<typeof _aixChatGen
  * @param wireStreaming the effective wire-level streaming decision (already collapsed from caller preference + model/hotfix constraints); drives tRPC `streaming` field and downstream dispatch body shape
  * @param initialGenerator generator initial value, which will be updated for every new piece of information received
  * @param abortSignal allows the caller to stop the operation
- * @param throttleParallelThreads allows the caller to limit the number of parallel threads
+ * @param throttleParallelThreads paces the streaming updates to the caller: 0 for every one, N for N views streaming side by side (withDecimator)
  *
  * The output is an accumulator object with the fragments and generator.
  *
@@ -1045,7 +1047,7 @@ async function _aixChatGenerateContent_LL_unlocked(
     },
     abortSignal,
   );
-  const accumulator_LL = reassembler.S; // stable ref - readonly, same object throughout
+  const accumulator_LL = reassembler.accumulator; // stable ref - readonly, same object throughout
 
 
   // Retry/Reconnect - LL state machine

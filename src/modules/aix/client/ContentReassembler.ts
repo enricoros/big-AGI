@@ -77,9 +77,12 @@ export interface ReassemblerParticleTransforms {
 /**
  * Internal reassembly state - extends the streaming type with reassembly-internal fields.
  * Checkpointing/restore is atomic over this entire object.
- * External code sees only AixChatGenerateContent_LL (structural subtype).
+ * External code sees only AixChatGenerateContent_LL, the readonly view (`accumulator`).
  */
-type ReassemblyState = AixChatGenerateContent_LL & {
+type ReassemblyState = {
+  // the AixChatGenerateContent_LL values, writable here only. Deeply immutable: a write replaces, never alters in place
+  fragments: AixChatGenerateContent_LL['fragments'];
+  generator: AixChatGenerateContent_LL['generator'];
   // reassembly-internal fields
   /** Cursor: index of the open text fragment for appending, or null if none is open */
   _textFragmentIndex: number | null;
@@ -110,7 +113,7 @@ export class ContentReassembler {
   private processingPromise = Promise.resolve();
 
   // owned reassembly state - coherent and with checkpointing support
-  readonly S: ReassemblyState;
+  private readonly S: ReassemblyState;
   private checkpointState?: ReassemblyState; // for continuation reset
   private readonly initialState: ReassemblyState; // for full reset
 
@@ -151,6 +154,11 @@ export class ContentReassembler {
 
   set updateCallback(callback: typeof this.onStreamingUpdate) {
     this.onStreamingUpdate = callback;
+  }
+
+  /** The live accumulator, as its readonly view: the same object throughout, its values replaced as particles apply */
+  get accumulator(): AixChatGenerateContent_LL {
+    return this.S;
   }
 
 
