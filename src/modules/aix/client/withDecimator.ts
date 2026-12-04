@@ -7,8 +7,6 @@ import { Is } from '~/common/util/pwaUtils';
 const DECIMATOR_BASE_FPS = Is.Desktop ? 15 : 12; // fewer updates on mobile
 // we keep a space of at least 20ms between calls, to avoid blocking the UI; hopefully this is good for older systems too
 const DECIMATOR_MIN_IDLE_MS = 20;
-// minimum number of un-decimated calls (e.g. setting model name, or stats) -- IN ADDITION TO THE FIRST ONE (!)
-const DECIMATOR_MIN_FREE_PASSES = 1;
 // schedule deadline past the next allowed time to prefer sync updates
 const DECIMATOR_DEADLINE_BUFFER_FACTOR = Is.Desktop ? 0.25 : 0.5;
 // enable console logging
@@ -41,7 +39,6 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
   let creationTime = Date.now();
   let holdUntil = creationTime - 1;
   let inFlight = 0; // updates that ran, in a task that is not over yet (see runUpdate)
-  let freePasses = DECIMATOR_MIN_FREE_PASSES;
   let isDisposed = false;
 
   // deadline state
@@ -86,23 +83,15 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
 
     const tCall = Date.now();
 
-    // SYNC CALL PATH: past the holding period with no update in flight, or using a free pass
-    const isAllowed = tCall >= holdUntil && !inFlight;
-    if (isAllowed || freePasses > 0) {
+    // SYNC CALL PATH: past the holding period, with no update in flight
+    if (tCall >= holdUntil && !inFlight) {
 
       // clear pending deadline, if any
       clearDeadline();
 
-      // consume free pass
-      if (!isAllowed) {
-        freePasses--;
-        // if (DEBUG_DECIMATOR)
-        //   console.log(` -  decimate: FREE_PASS used, ${freePasses} remaining`);
-      }
-
       // run
       if (DEBUG_DECIMATOR)
-        console.log(` -> decimate: CALL, ${isAllowed ? `${tCall - holdUntil}+` : 'FREE_PASS'}, at ${tCall - creationTime} ms`);
+        console.log(` -> decimate: CALL, ${tCall - holdUntil}+, at ${tCall - creationTime} ms`);
 
       return Promise.resolve(runUpdate(tCall, this, args));
     }

@@ -47,9 +47,9 @@ async function particles(ms: number, show: (value: number) => unknown, timers = 
   return value;
 }
 
-/** The idle space before each update but the first two, which run at once: from the end of the previous render */
+/** The idle space before each update but the first: from the end of the previous render */
 function idleSpaces(shown: { at: number }[], renderMs: number): number[] {
-  return shown.slice(2).map((update, i) => update.at - (shown[i + 1].at + renderMs));
+  return shown.slice(1).map((update, i) => update.at - (shown[i].at + renderMs));
 }
 
 
@@ -82,13 +82,13 @@ describe('withDecimator', () => {
     // the reassembler's loop over a chunk: awaits only, so the task does not end
     for (let value = 1; value <= CHUNK; value++)
       await show(value);
-    assert.ok(v.shown.length <= 2, `${v.shown.length} renders in one task`); // the first call, and the free pass
+    assert.equal(v.shown.length, 1, `${v.shown.length} renders in one task`);
 
     // the rest of the chunk is one update, with its last particle
     await nextTask();
     mock.timers.tick(RENDER);
     await nextTask();
-    assert.equal(v.shown.length, 3);
+    assert.equal(v.shown.length, 2);
     assert.equal(v.shown.at(-1)?.value, CHUNK);
     show.dispose?.();
   });
