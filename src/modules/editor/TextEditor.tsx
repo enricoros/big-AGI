@@ -27,7 +27,8 @@ import { drawnBlocks, interpolate, readingAnchors } from './editor.place';
 import { lineBreakOf, withLineBreaks } from './editor.lineBreaks';
 
 
-// the text at the chat's scale, as Reading and Live blocks draw it; a fill editor takes its container's height
+// the text at the chat's scale, as Reading and Live blocks draw it; a fill editor takes its container's height and
+// keeps its width: a drawn block wider than it scrolls inside itself
 const EditorRoot = styled('div')({
   minWidth: 0,
   '--Blocks-gutter': '0px', // drawn blocks start at the host's inset, also inside a chat message
@@ -37,7 +38,7 @@ const EditorRoot = styled('div')({
   '&[data-layout="fill"]': {
     height: '100%',
     display: 'grid',
-    gridTemplateRows: 'minmax(0, 1fr)',
+    gridTemplate: 'minmax(0, 1fr) / minmax(0, 1fr)',
   },
 });
 
