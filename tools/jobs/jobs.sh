@@ -25,8 +25,9 @@
 # A machine that runs the jobs unattended updates its checkout first, under the same lock: tools/jobs/jobs.update.sh.
 #
 # With JOBS_DISCORD_WEBHOOK_URL set in tools/jobs/.env, what breaks is also posted to that Discord channel: once per
-# finding, and once more when the job is back to normal. Only breakage is posted (a listing that is down, a job that
-# could not run): never drift, never what a job only prints. A run with arguments is a side task, and is not posted.
+# finding, and once more when the job is back to normal. Breakage is posted (a listing that is down, a job that could
+# not run), and so is what a vendor scheduled to break (a model it will shut down, still used by the code): never
+# drift, never what a job only prints. A run with arguments is a side task, and is not posted.
 # What was posted is remembered in tools/jobs/.state/.
 
 cd "$(dirname "$0")/../.." || exit 2

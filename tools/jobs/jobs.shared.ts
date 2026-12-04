@@ -19,19 +19,22 @@ export function printTable(title: string, header: string[], rows: string[][], de
   console.log(`\n${title}\n${line(header)}\n${rows.map(line).join('\n')}${details.length ? `\n${details.map(detail => `  ${detail}`).join('\n')}` : ''}`);
 }
 
+type JobsSeverity = 'breaks' | 'drift' | 'scheduled';
+
 /**
  * Hands the launcher what a job found, one "<subject>: <text>" per line. The job then fails with its exit status.
  * - 'breaks': something does not work, for a user or for the job itself. The launcher posts these, where it posts
  * - 'drift': the code is behind the vendor and wants a cleanup. It fails the run and is never posted
+ * - 'scheduled': a vendor announced the date something will stop working. Posted too, as early warning
  */
-export function reportFindings(lines: string[], severity: 'breaks' | 'drift' = 'breaks') {
+export function reportFindings(lines: string[], severity: JobsSeverity = 'breaks') {
   // the launcher asks for the findings in a file when it has somewhere to post them (jobs.sh, jobs.notify.mjs)
   if (process.env.JOBS_FINDINGS_FILE)
     fs.appendFileSync(process.env.JOBS_FINDINGS_FILE, lines.map(line => `${severity}\t${line.replace(/\s+/g, ' ')}\n`).join(''));
 }
 
 /** A checker's way to fail: the broken rows and nothing else, as a verdict on the outside world has no use for a stack trace. */
-export function failOn(broken: string[], severity: 'breaks' | 'drift' = 'breaks') {
+export function failOn(broken: string[], severity: JobsSeverity = 'breaks') {
   if (!broken.length) return;
   reportFindings(broken, severity);
   const verdict = new Error(broken.join('\n'));

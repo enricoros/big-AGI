@@ -3,10 +3,11 @@
 //   node tools/jobs/jobs.notify.mjs <job> <exit status> <findings file>
 //
 // The findings file has one line per finding, "<severity>\t<subject>: <text>", written by failOn (jobs.shared.ts).
-// Only the 'breaks' lines are posted, never 'drift'. A job that failed without writing a line did not get to report:
-// that is posted too. What is open is remembered beside the findings file, in <job>.posted, one "<first seen>\t<line>"
-// per finding, so a finding that stays is not repeated and its resolution can say how long it lasted.
-// A run posts nothing when nothing changed: one message when something breaks, one when it is fixed.
+// The 'breaks' and 'scheduled' lines are posted, never 'drift'. A job that failed without writing a line did not get to
+// report: that is posted too. What is open is remembered beside the findings file, in <job>.posted, one
+// "<first seen>\t<severity>\t<line>" per finding, so a finding that stays is not repeated and its resolution can say how
+// long it lasted. A run posts nothing when nothing changed: one message when something breaks or is scheduled to, one
+// when it is fixed.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +20,7 @@ if (!job || !findingsFile || !webhookUrl) {
 }
 
 const COLOR_BROKEN = 0xED4245;
+const COLOR_SCHEDULED = 0xFEE75C;
 const COLOR_FIXED = 0x57F287;
 const MAX_DESCRIPTION = 3800; // the embed limit is 4096
 const MAX_FINDINGS_SHOWN = 12;
@@ -34,15 +36,19 @@ const redact = (text) => text
 
 // --- what is open now, what was open before ---
 
+const POSTED = ['breaks', 'scheduled'];
 const found = linesOf(findingsFile).map(line => line.split('\t'));
-let open = [...new Set(found.filter(([severity]) => severity === 'breaks').map(([, text]) => redact(text ?? '')))];
+const severityOf = new Map(found.filter(([severity]) => POSTED.includes(severity)).map(([severity, text]) => [redact(text ?? ''), severity]));
 if (exitStatus !== '0' && !found.length)
-  open = [`${job}: the job failed before it could report anything, see its log on ${os.hostname()}`];
+  severityOf.set(`${job}: the job failed before it could report anything, see its log on ${os.hostname()}`, 'breaks');
+const open = [...severityOf.keys()];
 
 const now = new Date();
 const before = new Map(linesOf(postedFile).map(line => {
   const [first, ...rest] = line.split('\t');
-  return rest.length ? [rest.join('\t'), first] : [line, ''];  // older state files had the text alone
+  if (!rest.length) return [line, { first: '', severity: 'breaks' }]; // older state files had the text alone
+  if (POSTED.includes(rest[0]) && rest.length > 1) return [rest.slice(1).join('\t'), { first, severity: rest[0] }];
+  return [rest.join('\t'), { first, severity: 'breaks' }]; // and then no severity
 }));
 
 const appeared = open.filter(line => !before.has(line));
@@ -85,8 +91,8 @@ function brokenBlock(line) {
 
 function fixedBlock(line) {
   const { subject, headline } = parse(line);
-  const since = before.get(line);
-  return `**${subject}** - was: ${headline}${since ? `\n_broken for ${lasted(since)}, since ${clock(since)}_` : ''}`;
+  const { first: since, severity } = before.get(line);
+  return `**${subject}** - was: ${headline}${since ? `\n_${severity === 'scheduled' ? 'open' : 'broken'} for ${lasted(since)}, since ${clock(since)}_` : ''}`;
 }
 
 function listOf(lines, block) {
@@ -98,12 +104,22 @@ function listOf(lines, block) {
 
 const footer = { text: `${job} on ${os.hostname()}` };
 const embeds = [];
-if (appeared.length)
+const appearedBroken = appeared.filter(line => severityOf.get(line) === 'breaks');
+const appearedScheduled = appeared.filter(line => severityOf.get(line) === 'scheduled');
+const stillBroken = stillOpen.filter(line => severityOf.get(line) === 'breaks');
+if (appearedBroken.length)
   embeds.push({
     color: COLOR_BROKEN,
-    title: `🚨 ${appeared.length === 1 ? 'Something broke' : `${appeared.length} things broke`}`,
-    description: listOf(appeared, brokenBlock),
-    ...(stillOpen.length && { fields: [{ name: 'Still broken', value: stillOpen.map(line => parse(line).subject).join(', ').slice(0, 1000) }] }),
+    title: `🚨 ${appearedBroken.length === 1 ? 'Something broke' : `${appearedBroken.length} things broke`}`,
+    description: listOf(appearedBroken, brokenBlock),
+    ...(stillBroken.length && { fields: [{ name: 'Still broken', value: stillBroken.map(line => parse(line).subject).join(', ').slice(0, 1000) }] }),
+    footer, timestamp: now.toISOString(),
+  });
+if (appearedScheduled.length)
+  embeds.push({
+    color: COLOR_SCHEDULED,
+    title: `📅 ${appearedScheduled.length === 1 ? 'Something will stop working' : `${appearedScheduled.length} things will stop working`}`,
+    description: listOf(appearedScheduled, brokenBlock),
     footer, timestamp: now.toISOString(),
   });
 if (fixed.length)
@@ -128,7 +144,7 @@ if (embeds.length) {
     console.error(`notify: the webhook answered HTTP ${response.status} for ${job}`);
     process.exit(1);
   }
-  console.log(`notify: posted ${[appeared.length && `${appeared.length} broken`, fixed.length && `${fixed.length} fixed`].filter(Boolean).join(', ')} for ${job}`);
+  console.log(`notify: posted ${[appearedBroken.length && `${appearedBroken.length} broken`, appearedScheduled.length && `${appearedScheduled.length} scheduled`, fixed.length && `${fixed.length} fixed`].filter(Boolean).join(', ')} for ${job}`);
 }
 
-fs.writeFileSync(postedFile, open.map(line => `${before.get(line) || now.toISOString()}\t${line}\n`).join(''));
+fs.writeFileSync(postedFile, open.map(line => `${before.get(line)?.first || now.toISOString()}\t${severityOf.get(line)}\t${line}\n`).join(''));

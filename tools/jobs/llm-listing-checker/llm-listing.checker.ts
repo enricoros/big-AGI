@@ -12,10 +12,13 @@
  * relies on no longer holds. A model the vendor lists and the definitions do not know yet is printed as a direction
  * (run the vendor's llms:update-models skill), not a failure.
  *
- * Two kinds of failure (jobs.shared.ts): a listing that does not work, or a fact that no longer holds, is breakage, and
- * is posted where the launcher posts. A stale or unknown definition is drift: it fails the run and is not posted.
+ * Three kinds of failure (jobs.shared.ts): a listing that does not work, or a fact that no longer holds, is breakage, and
+ * is posted where the launcher posts. A stale or unknown definition is drift: it fails the run and is not posted. A
+ * shutdown OpenAI announces for a model the code still uses without its date is scheduled: posted, as early warning.
  */
 
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { before, describe, test } from 'node:test';
 
@@ -38,7 +41,10 @@ const ASSUMPTIONS = `
 4. Keys come from the environment or .env.api-keys, else from the registry scanner's key file
    (tools/jobs/llm-registry-sync/llm-services.json), so the machine that runs the scanner needs no second key file. A vendor
    with a key in neither is printed as not measured. The local vendors are measured when their host is given
-   (BIGAGI_TEST_OLLAMA_HOST, _LMSTUDIO_HOST, _LOCALAI_HOST) or the scanner's file has them.`;
+   (BIGAGI_TEST_OLLAMA_HOST, _LMSTUDIO_HOST, _LOCALAI_HOST) or the scanner's file has them.
+5. OpenAI's list gives a shutdown_date for each model it retires, and drops the model on that date. Code that still
+   uses such a model, without mentioning the date, is reported until it does: Chat in the model's description, Voice,
+   Transcription and Draw anywhere in their module.`;
 
 const CALL_TIMEOUT_MS = 30_000;
 
@@ -269,20 +275,72 @@ async function openRouterFacts(listModels: ListModels): Promise<string[]> {
 }
 
 
+// --- OpenAI: the shutdown dates its list announces, against the code that uses those models ---
+// A date is handled once that code mentions it: a chat definition in its description ("Shut down: 2027-01-14"), a module
+// anywhere in its files. A posting run remembers the dates beside its findings, so a model OpenAI drops on its date keeps
+// its finding until the code is handled, instead of reading as handled the hour it leaves the list.
+
+const SHUTDOWN_MODULES = [
+  { name: 'Voice', dir: 'src/modules/speex' },
+  { name: 'Transcription', dir: 'src/modules/asrx' },
+  { name: 'Draw', dir: 'src/modules/t2i' },
+];
+
+type ChatDefs = readonly { idPrefix: string; description?: string; symLink?: string }[];
+
+async function openAIShutdowns(chatDefs: ChatDefs): Promise<string[]> {
+  const memory = process.env.JOBS_FINDINGS_FILE && path.join(path.dirname(process.env.JOBS_FINDINGS_FILE), 'llm-listing-checker.shutdowns.json');
+  const dates: Record<string, string> = {};
+  try {
+    if (memory && fs.existsSync(memory)) Object.assign(dates, JSON.parse(fs.readFileSync(memory, 'utf8')));
+  } catch { /* unreadable: rebuilt from the live list below */ }
+
+  // the live dates: no key, or a list that does not come back, leaves the remembered ones (the openai row says it is down)
+  const key = (accessFor(LISTINGS.find(listing => listing.label === 'openai')!)?.access as { oaiKey?: string } | undefined)?.oaiKey;
+  const listed = !key ? null : await fetch('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(CALL_TIMEOUT_MS) })
+    .then(response => response.ok ? response.json() as Promise<{ data?: { id: string; shutdown_date?: string | null }[] }> : null, () => null);
+  for (const { id, shutdown_date } of listed?.data ?? [])
+    if (shutdown_date) dates[id] = shutdown_date.slice(0, 10);
+  if (memory) { // written aside, then moved: a run stopped mid-write leaves the previous file whole
+    fs.writeFileSync(memory + '.tmp', JSON.stringify(dates, null, 2) + '\n');
+    fs.renameSync(memory + '.tmp', memory);
+  }
+
+  const findings: string[] = [];
+  const description = (def: ChatDefs[number]) => def.description ?? chatDefs.find(target => target.idPrefix === def.symLink)?.description ?? '';
+  for (const def of chatDefs)
+    if (dates[def.idPrefix] && !description(def).includes(dates[def.idPrefix]))
+      findings.push(`openai: ${def.idPrefix}, shutdown ${dates[def.idPrefix]}: Chat lists it without the date`);
+  for (const { name, dir } of SHUTDOWN_MODULES) {
+    const root = path.join(__dirname, '../../..', dir);
+    const text = (fs.readdirSync(root, { recursive: true }) as string[])
+      .filter(file => /\.tsx?$/.test(file) && !file.endsWith('.test.ts'))
+      .map(file => fs.readFileSync(path.join(root, file), 'utf8')).join('\n');
+    for (const [id, date] of Object.entries(dates))
+      if ((text.includes(`'${id}'`) || text.includes(`"${id}"`)) && !text.includes(date))
+        findings.push(`openai: ${id}, shutdown ${date}: ${name} still uses it`);
+  }
+  return findings;
+}
+
+
 // --- The run ---
 
 describe('llm-listing-checker: the vendors\' model listings against the model definitions', () => {
 
   let rows: Row[];
   let openRouter: string[];
+  let shutdowns: string[];
 
   before(async () => {
     // the validators only speak in development, and read the mode when the code loads: set it, then load the code
     Object.assign(process.env, { NODE_ENV: 'development' });
-    const [{ listModelsRunDispatch }, { llmsIsLabelUncurated }] = await Promise.all([
+    const [{ listModelsRunDispatch }, { llmsIsLabelUncurated }, { _knownOpenAIChatModels }] = await Promise.all([
       import('~/modules/llms/server/listModels.dispatch'),
       import('~/modules/llms/server/models.mappings'),
+      import('~/modules/llms/server/openai/models/openai.models'),
     ]);
+    shutdowns = await openAIShutdowns(_knownOpenAIChatModels as ChatDefs);
 
     // the code narrates on the console: keep the [DEV] lines of each listing, drop the rest
     const { log, warn, error } = console;
@@ -325,6 +383,10 @@ describe('llm-listing-checker: the vendors\' model listings against the model de
     failOn(openRouter.map(fact => `openrouter, ${fact}`));
   });
 
+  test('openai: every shutdown its list announces is handled where the model is used', () => {
+    failOn(shutdowns, 'scheduled');
+  });
+
   test('diff against the definitions', () => {
     const section = (title: string, lines: string[]) => lines.length ? `\n${title}\n${lines.map(line => `  ${line}`).join('\n')}\n` : '';
     const count = (pick: (row: Row) => unknown) => rows.filter(pick).length;
@@ -332,7 +394,8 @@ describe('llm-listing-checker: the vendors\' model listings against the model de
       + section('FAILED: the listing did not come back as expected:', rows.filter(row => row.failed).map(row => `${row.label}: ${row.failed}`))
       + section('STALE OR UNKNOWN DEFINITIONS: fix with the vendor\'s llms:update-models skill:', rows.flatMap(row => row.devLines.map(line => `${row.label}: ${line.slice(0, 300)}`)))
       + section('FACTS THAT NO LONGER HOLD: the listing code relies on them:', [...rows.flatMap(row => row.facts.map(fact => `${row.label}: ${fact}`)), ...openRouter.map(fact => `openrouter, ${fact}`)])
-      + section('NEW MODELS, NOT YET CURATED: listed with a "[?]" label until a definition is written:', rows.filter(row => row.uncurated.length).map(row => `${row.label} (${row.uncurated.length}): ${row.uncurated.slice(0, 12).join(', ')}${row.uncurated.length > 12 ? ', ...' : ''}`)));
+      + section('NEW MODELS, NOT YET CURATED: listed with a "[?]" label until a definition is written:', rows.filter(row => row.uncurated.length).map(row => `${row.label} (${row.uncurated.length}): ${row.uncurated.slice(0, 12).join(', ')}${row.uncurated.length > 12 ? ', ...' : ''}`))
+      + section('SHUTDOWNS ANNOUNCED, NOT YET HANDLED: mention the date where the model is used, or stop using it:', shutdowns));
   });
 
 });
