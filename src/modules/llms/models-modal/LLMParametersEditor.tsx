@@ -408,7 +408,7 @@ export function LLMParametersEditor(props: {
   // [2026-07-09, OpenAI] reasoning models unlock temperature at effort 'none' (mirrors the hotfixOmitTemperature bypass in aix.client)
   const oaiTempUnlockedByNoReasoning = !!props.parameterOmitTemperature && llmVndOaiEffort === 'none';
 
-  // locked on the models that take no temperature (LLM_IF_HOTFIX_NoTemperature, unless effort 'none' unlocks it), and while Anthropic thinking is on
+  // locked on the models that take no temperature (LLM_IF_NoTemperature, unless effort 'none' unlocks it), and while Anthropic thinking is on
   const tempLocked = (!!props.parameterOmitTemperature && !oaiTempUnlockedByNoReasoning) || antThinkingEnabled;
 
   return <>

@@ -97,7 +97,7 @@ export function aixToOpenAIResponses(
   // [OpenAI] Vendor-specific model checks
   const isOpenAIComputerUse = model.id.includes('computer-use');
 
-  // NOTE: we do not use this anymore - LLM_IF_HOTFIX_NoTemperature works in definition, UI, and client calls
+  // NOTE: we do not use this anymore - LLM_IF_NoTemperature works in definition, UI, and client calls
   // const isOpenAIOFamily = ['gpt-6', 'gpt-5', 'o4', 'o3', 'o1'].some(_id => model.id === _id || model.id.startsWith(_id + '-'));
   // const isOpenAIChatGPT = ['gpt-5-chat'].some(_id => model.id === _id || model.id.startsWith(_id + '-'));
   const forceNoTemperature = false;  // isOpenAIOFamily && !isOpenAIChatGPT;

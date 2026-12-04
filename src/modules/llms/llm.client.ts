@@ -1,7 +1,7 @@
 import { hasGoogleAnalytics, sendGAEvent } from '~/common/components/3rdparty/GoogleAnalytics';
 
 import type { DModelsService, DModelsServiceId } from '~/common/stores/llms/llms.service.types';
-import { DLLM, DLLMId, DModelInterfaceV1, LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn } from '~/common/stores/llms/llms.types';
+import { DLLM, DLLMId, DModelInterfaceV1, LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn } from '~/common/stores/llms/llms.types';
 import { DModelsChangelogVia, llmsChangelogErrorText } from '~/common/stores/llms/llms.changelog';
 import { abortSignalReason } from '~/common/util/abortUtils';
 import { applyModelParameterSpecsInitialValues, DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
@@ -138,6 +138,8 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
   const llmResponseTokens = !maxOutputTokens ? null
     : Math.min(d.maxCompletionTokens ?? Math.round(maxOutputTokens / 4), _INITIAL_RESPONSE_TOKENS_CAP);
 
+  const interfaces = d.interfaces?.length ? d.interfaces as DModelInterfaceV1[] : _fallbackInterfaces;
+
 
   // DLLM is a fundamental type in our application
   const dllm: DLLM = {
@@ -156,7 +158,7 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
     // hard properties
     contextTokens,
     maxOutputTokens,
-    interfaces: d.interfaces?.length ? d.interfaces as DModelInterfaceV1[] : _fallbackInterfaces,
+    interfaces,
     benchmark: d.benchmark,
     // pricing?: ..., // set below, since it needs some adaptation
 
@@ -167,7 +169,7 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
     initialParameters: {
       llmRef: d.id, // CONST - this is the vendor model id
       llmResponseTokens: llmResponseTokens, // number | null
-      ...(d.interfaces.includes(LLM_IF_HOTFIX_NoTemperature) && {
+      ...(interfaces.includes(LLM_IF_NoTemperature) && {
         // `llmTemperature: null` used only as a flag on the models that take none - synonym of having the NoTemperature interface
         llmTemperature: null,
       }),

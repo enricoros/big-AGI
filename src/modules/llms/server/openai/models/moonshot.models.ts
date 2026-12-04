@@ -1,6 +1,6 @@
 import * as z from 'zod/v4';
 
-import { LLM_IF_HOTFIX_NoTemperature, LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+import { LLM_IF_NoTemperature, LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 import type { DModelParameterId } from '~/common/stores/llms/llms.parameters';
 
@@ -21,7 +21,7 @@ const IF_K2_REASON = [...IF_K2, LLM_IF_OAI_Reasoning];
 const IF_K2_5 = [
   LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching,
   LLM_IF_OAI_Vision, // this is supported since 2.5
-  LLM_IF_HOTFIX_NoTemperature, // no temperature control
+  LLM_IF_NoTemperature, // no temperature control
 ];
 const IF_K2_7_CODE = [...IF_K2_5, LLM_IF_OAI_Reasoning]; // always-on thinking, cannot be disabled
 

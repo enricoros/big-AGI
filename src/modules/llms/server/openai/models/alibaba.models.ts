@@ -1,4 +1,4 @@
-import { LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+import { LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 
@@ -503,7 +503,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro' (Moonshot release, not the DashScope listing)
     description: 'Moonshot Kimi K3.1 Pro served via Alibaba Model Studio. K3 with scaled-up post-training: stronger coding and long-horizon agentic work. Multimodal, thinking on by default, 1M context.',
     contextWindow: 1048576, // 1M (live-probed: 'Range of input length should be [1, 1048576]')
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature], // temperature: same 400 as kimi-k3
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature], // temperature: same 400 as kimi-k3
     maxCompletionTokens: 131072, // house cap; live ceiling is 1,048,576 (= context window)
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } },
   },
@@ -516,7 +516,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     pubDate: '20260716', // = moonshot.models.ts 'kimi-k3' (Moonshot release, not the DashScope listing)
     description: 'Moonshot Kimi K3 flagship served via Alibaba Model Studio. Multimodal, thinking on by default, 1M context.',
     contextWindow: 1048576, // 1M (live-probed: 'Range of input length should be [1, 1048576]')
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature], // temperature other than 0 / 0.6 / 1 400s: "Parameter 'temperature'=0.5 is not supported for kimi-k3 model"
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature], // temperature other than 0 / 0.6 / 1 400s: "Parameter 'temperature'=0.5 is not supported for kimi-k3 model"
     maxCompletionTokens: 131072, // house cap; live ceiling is 1,048,576 (= context window)
     chatPrice: { input: 3.00, output: 15.00, cache: { read: 0.30 } },
     benchmark: { cbaElo: 1489 }, // lmarena: kimi-k3-max

@@ -11,7 +11,7 @@ Native OpenAI models carry `LLM_IF_OAI_Responses` and go to `/v1/responses` (`op
 ## Request contract
 
 - `reasoning.effort`: Astra, 6.1 Sol and 6.2 low..max; the other Sol, Terra and Luna tiers none..max. `minimal` 400s on GPT-5.6 and GPT-6.
-- `temperature`, `top_p`, logprobs: only at effort `none`, so never on Astra, 6.1 Sol or 6.2. The client lifts `LLM_IF_HOTFIX_NoTemperature` there (`aix.client.ts`).
+- `temperature`, `top_p`, logprobs: only at effort `none`, so never on Astra, 6.1 Sol or 6.2. The client lifts `LLM_IF_NoTemperature` there (`aix.client.ts`).
 - `reasoning.mode: 'pro'`: every tier, every effort, every service tier. The answer arrives as one delta; each request adds ~1.4K input tokens of scaffold (~35K with web search).
 - `service_tier`: `flex` and `fast` echo as served; `priority` is served as `fast`; `auto` serves `default`. Fast is 2x on every model we expose it for except GPT-5.5 (2.5x); the parser applies that per served model, the parameter's price preview stays at 2x.
 - GPT-6.1 Terra exposes Flex/Fast. Ultrafast is rejected, including through a streamed `response.failed` after HTTP 200.

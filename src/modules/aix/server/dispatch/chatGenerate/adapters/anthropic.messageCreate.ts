@@ -215,7 +215,7 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
     // top_p: undefined,
   };
 
-  // Top-P instead of temperature (Opus 4.7+: HOTFIX_NoTemperature sets temperature=null; also strip top_p to avoid the 400)
+  // Top-P instead of temperature (Opus 4.7+: LLM_IF_NoTemperature sets temperature=null; also strip top_p to avoid the 400)
   if (model.topP !== undefined && model.temperature !== null) {
     payload.top_p = model.topP;
     delete payload.temperature;

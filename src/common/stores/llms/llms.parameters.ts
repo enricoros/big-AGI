@@ -117,7 +117,7 @@ export const DModelParameterRegistry = {
     type: 'float',
     description: 'Controls randomness in the output',
     range: [0.0, 2.0],
-    // null is stored with LLM_IF_HOTFIX_NoTemperature: the interface is what locks the control and drops a value from the request
+    // null is stored with LLM_IF_NoTemperature: the interface is what locks the control and drops a value from the request
     nullable: {
       meaning: 'The model takes no temperature: none is sent'
     },
