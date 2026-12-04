@@ -102,19 +102,22 @@ export async function posthogServerSendException(error: Error | unknown, distinc
     const effectiveDistinctId = distinctId || `server_${context.runtime}_errors`;
 
     // immediate variant for serverless environments
-    await client.captureExceptionImmediate(error, effectiveDistinctId, {
-      agi_domain: `server-${context.domain}`,
-      agi_runtime: context.runtime,
-      // Context properties
-      endpoint: context.endpoint,
-      method: context.method,
-      url: context.url,
-      // Tenant and build context (added to all server exceptions)
-      app_tenant: Release.TenantSlug,
-      app_build_hash: build.gitSha || 'unknown',
-      app_pkg_version: build.pkgVersion || 'unknown',
-      // Any additional properties
-      ...context.additionalProperties,
+    await client.captureExceptionImmediate(error, {
+      distinctId: effectiveDistinctId,
+      properties: {
+        agi_domain: `server-${context.domain}`,
+        agi_runtime: context.runtime,
+        // Context properties
+        endpoint: context.endpoint,
+        method: context.method,
+        url: context.url,
+        // Tenant and build context (added to all server exceptions)
+        app_tenant: Release.TenantSlug,
+        app_build_hash: build.gitSha || 'unknown',
+        app_pkg_version: build.pkgVersion || 'unknown',
+        // Any additional properties
+        ...context.additionalProperties,
+      },
     });
 
   } catch (captureError) {
