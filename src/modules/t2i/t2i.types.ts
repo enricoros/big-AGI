@@ -56,11 +56,11 @@ export type DT2IEngineId = string; // agiUuidV4('t2i.engine.instance')
 
 // helper for mapping credentials and profile types to the engine type
 interface _TypeMap extends Record<DT2IVendorType, { profile: unknown; credentials: unknown }> {
-  't2i-openai': { profile: DT2IProfileGPTImage; credentials: DCredentialsLLMSService };
+  't2i-openai': { profile: DT2IProfileGPTImage; credentials: DCredentialsLLMSService | DCredentialsApiKey };
   't2i-azure': { profile: DT2IProfileGPTImage; credentials: DCredentialsLLMSService };
-  't2i-localai': { profile: DT2IProfileLocalAI; credentials: DCredentialsLLMSService };
-  't2i-openrouter': { profile: DT2IProfileOpenRouter; credentials: DCredentialsLLMSService };
-  't2i-googleai': { profile: DT2IProfileGemini; credentials: DCredentialsLLMSService };
+  't2i-localai': { profile: DT2IProfileLocalAI; credentials: DCredentialsLLMSService | DCredentialsApiKey };
+  't2i-openrouter': { profile: DT2IProfileOpenRouter; credentials: DCredentialsLLMSService | DCredentialsApiKey };
+  't2i-googleai': { profile: DT2IProfileGemini; credentials: DCredentialsLLMSService | DCredentialsApiKey };
 }
 
 
@@ -123,11 +123,9 @@ export type LocalAIImageSize = '256x256' | '512x512' | '1024x1024';
 
 // Credentials
 
-export type DT2ICredentialsAny = { [TVt in DT2IVendorType]: DT2ICredentials<TVt> }[DT2IVendorType];
-
 export type DT2ICredentials<TVt extends DT2IVendorType> = _TypeMap[TVt]['credentials'];
 
-// future: manual (api-key) engines, as in DASRxCredentials
+// own-key engines ('+ Add'): the key stays on the engine, as in DASRxCredentials
 export interface DCredentialsApiKey {
   type: 'api-key';
   apiKey: string;

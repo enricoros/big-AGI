@@ -24,7 +24,13 @@ export const T2IVendorOpenAI: IT2IVendor<'t2i-openai'> = {
     multiImage: true,   // up to 10
   },
 
-  // placeholder - engines are only created auto-linked today (sync passes credentials)
+  ownKey: {
+    host: 'optional',
+    hostPlaceholder: 'https://api.openai.com',
+    toServiceSetup: ({ apiKey, apiHost }): Partial<DOpenAIServiceSettings> => ({ oaiKey: apiKey, oaiHost: apiHost ?? '', csf: true }),
+  },
+
+  // placeholder - auto-linked engines get their credentials from the sync, own-key ones from '+ Add'
   getDefaultCredentials: () => ({
     type: 'llms-service',
     serviceId: '',

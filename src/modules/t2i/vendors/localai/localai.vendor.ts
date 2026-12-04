@@ -1,3 +1,5 @@
+import type { DLocalAIServiceSettings } from '~/modules/llms/vendors/localai/localai.vendor';
+
 import type { IT2IVendor } from '../IT2IVendor';
 
 
@@ -13,7 +15,13 @@ export const T2IVendorLocalAI: IT2IVendor<'t2i-localai'> = {
     multiImage: true,
   },
 
-  // placeholder - engines are only created auto-linked today (sync passes credentials)
+  ownKey: {
+    host: 'required',
+    hostPlaceholder: 'http://localhost:8080',
+    toServiceSetup: ({ apiKey, apiHost }): Partial<DLocalAIServiceSettings> => ({ localAIKey: apiKey, localAIHost: apiHost ?? '', csf: true }),
+  },
+
+  // placeholder - auto-linked engines get their credentials from the sync, own-key ones from '+ Add'
   getDefaultCredentials: () => ({
     type: 'llms-service',
     serviceId: '',

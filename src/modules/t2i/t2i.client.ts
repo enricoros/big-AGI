@@ -67,8 +67,10 @@ export function getActiveTextToImageProviderOrThrow() {
   const providers = _getTextToImageProviders(engines, servicesWithModels);
   const activeProvider = _resolveActiveT2IProvider(activeEngineId, providers);
 
-  if (!activeProvider || !activeProvider.configured)
+  if (!activeProvider)
     throw new Error('No Text-to-Image providers are configured');
+  if (!activeProvider.configured) // e.g. an engine just added, still without its key
+    throw new Error(`${activeProvider.label} is not ready: complete its setup, or pick another engine`);
 
   return activeProvider;
 }
@@ -191,7 +193,7 @@ function _getTextToImageProviders(engines: Record<DT2IEngineId, DT2IEngineAny>, 
       painter: t2iEngineGeneratorName(engine), // recognized by t2iIsPainterName
       description: vendor.description,
       // configured: credentials resolve AND the linked service has models loaded
-      configured: t2iAreCredentialsValid(engine.credentials) && (!serviceId || servicesWithModels.includes(serviceId)),
+      configured: t2iAreCredentialsValid(engine) && (!serviceId || servicesWithModels.includes(serviceId)),
     });
   }
 
@@ -212,7 +214,13 @@ function _resolveActiveT2IProvider(userSelectedId: string | null, prioritizedPro
     if (chosen) return chosen;
   }
 
-  // Auto-select: find highest priority configured provider (providers are already sorted),
-  // falling back to any provider so the configuration UI keeps a focus
+  return t2iAutoProvider(prioritizedProviders);
+}
+
+/**
+ * Auto: the highest priority configured provider (providers come sorted), falling back to any provider so the
+ * configuration UI keeps a focus.
+ */
+export function t2iAutoProvider(prioritizedProviders: TextToImageProvider[]): TextToImageProvider | null {
   return prioritizedProviders.find(p => p.configured) || prioritizedProviders[0] || null;
 }

@@ -1,7 +1,7 @@
 import type { DModelsService } from '~/common/stores/llms/llms.service.types';
 import type { TextToImageProvider } from '~/common/components/useCapabilities';
 
-import type { DT2ICredentials, DT2IProfile, DT2IVendorType } from '../t2i.types';
+import type { DCredentialsApiKey, DT2ICredentials, DT2IProfile, DT2IVendorType } from '../t2i.types';
 
 
 /**
@@ -27,6 +27,14 @@ export interface IT2IVendor<TVt extends DT2IVendorType> {
   readonly capabilities: {
     imageEditing: boolean;  // supports image-to-image / editing inputs
     multiImage: boolean;    // supports n > 1 per request
+  };
+
+  // own-key engines ('+ Add'): the key form, and the setup of an AI service of llmVendorId that the key makes, so
+  // its getTransportAccess builds the access - the same path linked engines take. Requests always go direct.
+  readonly ownKey?: {
+    readonly host?: 'optional' | 'required'; // the host field; a required host makes the key optional (a local server)
+    readonly hostPlaceholder?: string;
+    readonly toServiceSetup: (credentials: DCredentialsApiKey) => object;
   };
 
   // defaults for creating new engines - a new engine's profile is always empty: all Auto

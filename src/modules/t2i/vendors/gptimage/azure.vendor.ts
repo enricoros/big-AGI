@@ -14,7 +14,7 @@ export const T2IVendorAzure: IT2IVendor<'t2i-azure'> = {
     multiImage: true,
   },
 
-  // placeholder - engines are only created auto-linked today (sync passes credentials)
+  // placeholder - Azure engines are only created auto-linked (the sync passes the credentials)
   getDefaultCredentials: () => ({
     type: 'llms-service',
     serviceId: '',

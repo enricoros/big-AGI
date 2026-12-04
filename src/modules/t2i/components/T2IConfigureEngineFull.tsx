@@ -5,6 +5,7 @@ import KeyIcon from '@mui/icons-material/Key';
 import LinkIcon from '@mui/icons-material/Link';
 
 import { ExpanderSection } from '~/common/components/ExpanderSection';
+import { FormApiKeyFields } from '~/common/components/forms/FormApiKeyFields';
 import { stripUndefined } from '~/common/util/objectUtils';
 import { useToggleableBoolean } from '~/common/util/hooks/useToggleableBoolean';
 
@@ -13,7 +14,8 @@ import { GPTImageSettings } from '../vendors/gptimage/GPTImageSettings';
 import { GeminiSettings } from '../vendors/gemini/GeminiSettings';
 import { LocalAISettings } from '../vendors/localai/LocalAISettings';
 import { OpenRouterSettings } from '../vendors/openrouter/OpenRouterSettings';
-import { useT2IStore } from '../store-module-t2i';
+import { t2iAreCredentialsValid, useT2IStore } from '../store-module-t2i';
+import { t2iFindVendor } from '../vendors/vendors.registry';
 
 
 // --- Profile panel (vendor-specific) ---
@@ -112,12 +114,23 @@ export function T2IConfigureEngineFull(props: {
 }) {
   const { engine, onUpdate } = props;
 
-  // source discrimination: today every engine is auto-linked to an LLM service;
-  // manual (api-key) and system-provided engines will discriminate here later
+  // source discrimination: linked to an LLM service, or an own key; system-provided engines will discriminate here later
   const isLinked = engine.credentials.type === 'llms-service';
+  const isInvalid = !t2iAreCredentialsValid(engine);
 
-  const accessTitle = isLinked ? 'Linked to AI Service' : 'Credentials';
-  const accessIcon = isLinked ? <LinkIcon fontSize='small' sx={{ opacity: 0.5 }} /> : <KeyIcon fontSize='small' sx={{ opacity: 0.5 }} />;
+  // own key: the vendor's key form; an optional host hides behind 'Advanced', but stays visible once set
+  const ownKey = engine.credentials.type === 'api-key' ? t2iFindVendor(engine.vendorType)?.ownKey : undefined;
+  const advanced = useToggleableBoolean();
+
+  // Service-access title and icon reflect the engine's source + validity
+  const accessTitle =
+    isLinked ? 'Linked to AI Service'
+      : isInvalid ? 'Credentials (required)'
+        : 'Credentials';
+  const accessIcon =
+    isLinked ? <LinkIcon fontSize='small' sx={{ opacity: 0.5 }} />
+      : isInvalid ? <KeyIcon fontSize='small' sx={{ color: 'danger.solidBg' }} />
+        : <KeyIcon fontSize='small' sx={{ opacity: 0.5 }} />;
 
   return <>
 
@@ -137,20 +150,39 @@ export function T2IConfigureEngineFull(props: {
       </ExpanderSection>
     </div>
 
-    {/* 2. Service Access - defaults CLOSED; manual (api-key) engines will put their credentials inputs here, as in ASRxConfigureEngineFull */}
+    {/* 2. Service Access - defaults CLOSED, auto-opens when credentials invalid */}
     <Box>
       <ExpanderSection
         title={accessTitle}
-        initialExpanded={false}
+        initialExpanded={isInvalid}
+        expandRequest={isInvalid ? true : undefined}
         startDecorator={accessIcon}
         persistentDivider
       >
         <Box sx={_styles.sectionBody}>
-          <Typography level='body-xs'>
-            {isLinked
-              ? <>Credentials inherited from your {engine.label} LLM service. Manage in Chat &gt; AI Services.</>
-              : <>This engine is not linked to an AI Service.</>}
-          </Typography>
+
+          {isLinked && (
+            <Typography level='body-xs'>
+              Credentials inherited from your {engine.label} LLM service. Manage in Chat &gt; AI Services.
+            </Typography>
+          )}
+
+          {engine.credentials.type === 'api-key' && ownKey && <>
+            <FormApiKeyFields
+              credentials={engine.credentials}
+              onUpdate={credentials => onUpdate({ credentials })}
+              keyAutoCompleteId={`${engine.vendorType}-key`}
+              host={ownKey.host === 'required' ? 'required' : ownKey.host && (advanced.on || !!engine.credentials.apiHost) ? 'optional' : 'hidden'}
+              hostAutoCompleteId={`${engine.vendorType}-host`}
+              hostPlaceholder={ownKey.hostPlaceholder ?? ''}
+            />
+            {ownKey.host === 'optional' && (
+              <Typography level='body-xs' onClick={advanced.toggle} sx={{ ..._styles.advancedToggle, ml: 'auto' }}>
+                {advanced.on ? 'Hide Advanced' : 'Advanced'}
+              </Typography>
+            )}
+          </>}
+
         </Box>
       </ExpanderSection>
     </Box>

@@ -27,13 +27,14 @@ export interface GeminiImageModel {
 
 
 /**
- * The service's image-output models (Nano Banana family), in the service's model order.
- * Hidden models are kept only when selected, so a superseded selection still shows.
+ * The service's image-output models (Nano Banana family), in the service's model order; with no linked service
+ * (an own-key engine), those of any Gemini service. Hidden models are kept only when selected, so a superseded
+ * selection still shows.
  */
-function _geminiImageModels(llms: readonly DLLM[], serviceId: DModelsServiceId, selectedRef: string | undefined): GeminiImageModel[] {
+function _geminiImageModels(llms: readonly DLLM[], serviceId: DModelsServiceId | null, selectedRef: string | undefined): GeminiImageModel[] {
   const models: GeminiImageModel[] = [];
   for (const llm of llms) {
-    if (llm.sId !== serviceId || !llm.interfaces.includes(LLM_IF_Outputs_Image)) continue;
+    if ((serviceId ? llm.sId !== serviceId : llm.vId !== 'googleai') || !llm.interfaces.includes(LLM_IF_Outputs_Image)) continue;
     const modelRef = llm.initialParameters?.llmRef;
     if (!modelRef || models.some(m => m.modelRef === modelRef)) continue; // skip variants
     if (!isLLMVisible(llm) && modelRef !== selectedRef) continue;
@@ -56,7 +57,7 @@ function _resolve(models: GeminiImageModel[], selectedRef: string | undefined): 
 
 
 /** Generation-time resolution: the model to call and the profile options it accepts (unsupported ones dropped). */
-export function geminiImageResolve(serviceId: DModelsServiceId, profile: DT2IProfileGemini) {
+export function geminiImageResolve(serviceId: DModelsServiceId | null, profile: DT2IProfileGemini) {
   const model = _resolve(_geminiImageModels(llmsStoreState().llms, serviceId, profile.model), profile.model);
   return {
     model,
@@ -76,7 +77,7 @@ export function geminiImageModelLabel(model: string | undefined): string {
 export function useGeminiImageModels(serviceId: DModelsServiceId | null, selectedRef: string | undefined) {
   const llms = useModelsStore(state => state.llms);
   return React.useMemo(() => {
-    const models = serviceId ? _geminiImageModels(llms, serviceId, selectedRef) : [];
+    const models = _geminiImageModels(llms, serviceId, selectedRef);
     return { models, resolved: _resolve(models, selectedRef) };
   }, [llms, selectedRef, serviceId]);
 }

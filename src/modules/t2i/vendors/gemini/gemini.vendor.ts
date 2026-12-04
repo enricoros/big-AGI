@@ -1,3 +1,5 @@
+import type { DGeminiServiceSettings } from '~/modules/llms/vendors/gemini/gemini.vendor';
+
 import type { IT2IVendor } from '../IT2IVendor';
 import { geminiImageModelLabel } from './gemini.models';
 
@@ -14,7 +16,13 @@ export const T2IVendorGemini: IT2IVendor<'t2i-googleai'> = {
     multiImage: false,  // one image per request - the client fans out instead
   },
 
-  // placeholder - engines are only created auto-linked today (sync passes credentials)
+  ownKey: {
+    host: 'optional',
+    hostPlaceholder: 'https://generativelanguage.googleapis.com',
+    toServiceSetup: ({ apiKey, apiHost }): Partial<DGeminiServiceSettings> => ({ geminiKey: apiKey, geminiHost: apiHost ?? '', csf: true }),
+  },
+
+  // placeholder - auto-linked engines get their credentials from the sync, own-key ones from '+ Add'
   getDefaultCredentials: () => ({
     type: 'llms-service',
     serviceId: '',

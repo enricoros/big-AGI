@@ -10,9 +10,9 @@
  */
 
 import type { AixParts_InlineImagePart } from '~/modules/aix/server/api/aix.wiretypes';
-import type { DGeminiServiceSettings } from '~/modules/llms/vendors/gemini/gemini.vendor';
 import type { GeminiAccessSchema } from '~/modules/llms/server/gemini/gemini.access';
 import type { OpenAIAccessSchema } from '~/modules/llms/server/openai/openai.access';
+import { findModelVendor } from '~/modules/llms/vendors/vendors.registry';
 import { findServiceAccessOrThrow } from '~/modules/llms/vendors/vendor.helpers';
 
 import { apiStream } from '~/common/util/trpc.client';
@@ -24,6 +24,7 @@ import { geminiImageResolve } from './vendors/gemini/gemini.models';
 import { GPT_IMAGE_AUTO, gptImageClampQuality, gptImageResolveModel } from './vendors/gptimage/gptimage.models';
 import { LOCALAI_IMAGE_AUTO } from './vendors/localai/localai.models';
 import { openRouterImageResolveModel } from './vendors/openrouter/openrouter.models';
+import { t2iFindVendor } from './vendors/vendors.registry';
 
 
 export async function t2iImageGenerateForEngine(
@@ -34,16 +35,14 @@ export async function t2iImageGenerateForEngine(
   { t2iContextName, agiProfilePic, abortSignal }: T2iGenerateOptions,
 ): Promise<T2iCreateImageOutput[]> {
 
-  // NOTE: access is resolved per vendor case on purpose - future engines (system-provided, api-key) carry their own
-  const serviceId = engine.credentials.type === 'llms-service' && engine.credentials.serviceId;
-  if (!serviceId)
-    throw new Error(`No Model service configured for ${engine.label}`);
+  // the linked service, when there is one (Gemini lists its image models from it)
+  const serviceId = engine.credentials.type === 'llms-service' ? engine.credentials.serviceId : null;
 
   switch (engine.vendorType) {
 
     case 't2i-azure':
     case 't2i-openai': {
-      const access = findServiceAccessOrThrow<{}, OpenAIAccessSchema>(serviceId).transportAccess;
+      const access = _engineAccessOrThrow<OpenAIAccessSchema>(engine);
 
       // the picks over the Auto values
       let { size, quality, outputFormat } = { ...GPT_IMAGE_AUTO, ...engine.profile };
@@ -86,7 +85,7 @@ export async function t2iImageGenerateForEngine(
       if (aixInlineImageParts?.length)
         throw new Error('Image editing is only supported for GPT Image models');
 
-      const access = findServiceAccessOrThrow<{}, OpenAIAccessSchema>(serviceId).transportAccess;
+      const access = _engineAccessOrThrow<OpenAIAccessSchema>(engine);
       const { model, size } = { ...LOCALAI_IMAGE_AUTO, ...engine.profile };
       return await _runRequestsOrThrow('LocalAI', _batches(count, 10, imageCount => ({
         api: 'localai',
@@ -101,7 +100,7 @@ export async function t2iImageGenerateForEngine(
         throw new Error('Image transformation is not yet available with OpenRouter. Please use an OpenAI or Gemini service instead.');
 
       // most OpenRouter image models cap n at 1 (all Gemini/FLUX/MAI/Riverflow models): one image per request
-      const access = findServiceAccessOrThrow<{}, OpenAIAccessSchema>(serviceId).transportAccess;
+      const access = _engineAccessOrThrow<OpenAIAccessSchema>(engine);
       const model = openRouterImageResolveModel(engine.profile.model);
       return await _runRequestsOrThrow('OpenRouter', _batches(count, 1, () => ({
         api: 'openrouter',
@@ -112,7 +111,7 @@ export async function t2iImageGenerateForEngine(
     }
 
     case 't2i-googleai': {
-      const access = findServiceAccessOrThrow<DGeminiServiceSettings, GeminiAccessSchema>(serviceId).transportAccess;
+      const access = _engineAccessOrThrow<GeminiAccessSchema>(engine);
 
       // resolve the model and the profile options it accepts
       const { model, aspectRatio, imageSize } = geminiImageResolve(serviceId, engine.profile);
@@ -149,6 +148,22 @@ export async function t2iImageGenerateForEngine(
 
 
 // -- private --
+
+/**
+ * The engine's access: a linked AI service's own, or the one an AI service of the same vendor would have with the
+ * engine's key - built by that vendor's getTransportAccess, so host rules and the direct flag live in one place.
+ */
+function _engineAccessOrThrow<TAccess>(engine: DT2IEngineAny): TAccess {
+  const { credentials } = engine;
+  if (credentials.type === 'llms-service')
+    return findServiceAccessOrThrow<{}, TAccess>(credentials.serviceId).transportAccess;
+
+  const vendor = t2iFindVendor(engine.vendorType);
+  const llmVendor = findModelVendor<object, TAccess>(vendor?.llmVendorId);
+  if (!vendor?.ownKey || !llmVendor)
+    throw new Error(`No credentials for ${engine.label}`);
+  return llmVendor.getTransportAccess(vendor.ownKey.toServiceSetup(credentials));
+}
 
 // cached dynamic import of the core, for the direct path: out of the main bundle until used
 let _t2iCoreModule: typeof import('./protocol/imageGenerate.core') | null = null;

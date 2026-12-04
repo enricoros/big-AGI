@@ -4,7 +4,7 @@ import { persist } from 'zustand/middleware';
 import { agiUuidV4 } from '~/common/util/idUtils';
 import { llmsStoreState, useModelsStore } from '~/common/stores/llms/store-llms';
 
-import type { DT2ICredentialsAny, DT2IEngine, DT2IEngineAny, DT2IEngineId, DT2IProfile, DT2IVendorType } from './t2i.types';
+import type { DT2IEngine, DT2IEngineAny, DT2IEngineId, DT2IProfile, DT2IVendorType } from './t2i.types';
 import { t2iFindVendor, t2iFindVendorForLLMVendor } from './vendors/vendors.registry';
 
 
@@ -249,11 +249,15 @@ export function t2iFindEngineById(engineId: DT2IEngineId | null): DT2IEngineAny 
  * Credential validity:
  * - 'llms-service' passes when the linked LLM service still exists; generation uses the service's
  *   transport access, which also decides direct (Direct Connection) or server.
+ * - 'api-key' passes with a key, or with the host where the vendor requires one (a local server needs no key).
  */
-export function t2iAreCredentialsValid(credentials: DT2ICredentialsAny): boolean {
+export function t2iAreCredentialsValid(engine: DT2IEngineAny): boolean {
+  const { credentials } = engine;
   switch (credentials.type) {
     case 'llms-service':
       const { sources: llmSources } = llmsStoreState();
       return llmSources.some(s => s.id === credentials.serviceId);
+    case 'api-key':
+      return t2iFindVendor(engine.vendorType)?.ownKey?.host === 'required' ? !!credentials.apiHost?.trim() : !!credentials.apiKey.trim();
   }
 }

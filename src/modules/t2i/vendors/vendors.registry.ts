@@ -24,6 +24,10 @@ const _T2I_VENDOR_REGISTRY: { [key in DT2IVendorType]: IT2IVendor<key> } = {
 
 // T2I Vendors API
 
+export function t2iListVendors(): IT2IVendorAny[] {
+  return Object.values(_T2I_VENDOR_REGISTRY);
+}
+
 export function t2iFindVendor<TVt extends DT2IVendorType>(vendorType: TVt): IT2IVendor<TVt> | null {
   return _T2I_VENDOR_REGISTRY[vendorType] ?? null;
 }

@@ -409,21 +409,21 @@ const AS_CODED: AsCodedRow[] = [
     },
   })),
 
-  // T2I (images): direct when the linked service is, else the t2i.imageGenerate route
+  // T2I (images): direct when the linked service is or with an own key, else the t2i.imageGenerate route
   {
-    subsystem: 't2i', label: 'openai', coded: 'direct', when: 'when the linked OpenAI service is',
+    subsystem: 't2i', label: 'openai', coded: 'direct', when: 'when the linked OpenAI service is, or with an own key',
     run: (app) => sendAsPage(_openai(app, 'openai', 'OPENAI_API_KEY', app.OPENAI_API_PATHS.images), 'POST', { model: 'csf-cors-checker-probe', prompt: 'x' }),
   },
   {
-    subsystem: 't2i', label: 'openai edits', coded: 'direct', when: 'when the linked OpenAI service is',
+    subsystem: 't2i', label: 'openai edits', coded: 'direct', when: 'when the linked OpenAI service is, or with an own key',
     run: (app) => sendAsPage(_openai(app, 'openai', 'OPENAI_API_KEY', app.OPENAI_API_PATHS.imageEdits), 'POST', { model: 'csf-cors-checker-probe', prompt: 'x' }),
   },
   {
-    subsystem: 't2i', label: 'gemini', coded: 'direct', when: 'when the linked Gemini service is',
+    subsystem: 't2i', label: 'gemini', coded: 'direct', when: 'when the linked Gemini service is, or with an own key',
     run: (app) => sendAsPage(app.geminiAccess(_geminiAccess(), 'models/csf-cors-checker-probe', app.GeminiWire_API_Generate_Content.postPath, false), 'POST', { contents: [{ role: 'user', parts: [{ text: 'x' }] }] }),
   },
   {
-    subsystem: 't2i', label: 'openrouter', coded: 'direct', when: 'when the linked OpenRouter service is',
+    subsystem: 't2i', label: 'openrouter', coded: 'direct', when: 'when the linked OpenRouter service is, or with an own key',
     run: (app) => sendAsPage(_openai(app, 'openrouter', 'OPENROUTER_API_KEY', app.OPENROUTER_API_PATHS.images), 'POST', { model: 'csf-cors-checker-probe', prompt: 'x' }),
   },
 
