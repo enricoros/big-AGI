@@ -25,7 +25,7 @@ const DEBUG_DECIMATOR = false;
  * @param fn The function to be decimated
  * @returns A new function with the same signature that applies decimation
  */
-export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(throttleUnits: number, debugErrorPrefix: string, fn: T): T & { stop?: () => void } {
+export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(throttleUnits: number, debugErrorPrefix: string, fn: T): T & { dispose?: () => void } {
 
   // no decimation if throttle is disabled
   if (!throttleUnits) return fn;
@@ -143,19 +143,17 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
 
     return Promise.resolve();
 
-  }) as T & { stop?: () => void };
+  }) as T & { dispose?: () => void };
 
   /**
-   * Stops any pending decimated updates to prevent out-of-order callbacks.
+   * Ends this decimator, for good: the update that is waiting is dropped, and every later call does nothing.
+   * It does not interrupt an update that has already started.
    *
-   * Call before sending the final manual update to ensure the decimated
-   * setTimeout doesn't fire after your final call completes.
-   *
-   * Safe to call multiple times.
+   * Call before sending the final update, so that no decimated update follows it. Safe to call multiple times.
    */
-  decimatedFn.stop = () => {
+  decimatedFn.dispose = () => {
     if (DEBUG_DECIMATOR && !isDisposed)
-      console.log(deadlineTimer ? ` - !decimate: STOPPED, deadline scheduled for ${deadlineUntil - Date.now()} ms` : ' - decimate: STOPPED, no deadline scheduled');
+      console.log(deadlineTimer ? ` - !decimate: DISPOSED, deadline scheduled for ${deadlineUntil - Date.now()} ms` : ' - decimate: DISPOSED, no deadline scheduled');
     isDisposed = true;
     clearDeadline();
   };

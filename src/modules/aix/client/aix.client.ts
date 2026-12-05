@@ -759,6 +759,28 @@ export async function aixChatGenerateContent_DMessage_orThrow<TServiceSettings e
   return { ...dMessage, outcome };
 }
 
+
+/**
+ * The reassembler's signal, routed to the caller. Content goes through the decimator. What comes before it (the model
+ * name as reported, the resume handle, early metrics) goes directly, and only when it changed the generator: inside the
+ * decimator it would set the hold, and the first content would wait for an interval behind it.
+ */
+export function _llRouteUpdates( // exported for its test
+  callerGenerator: AixChatGenerateContent_LL['generator'], // what the caller has already
+  sendDirect: (accumulator: AixChatGenerateContent_LL) => MaybePromise<void>,
+  sendDecimated: (accumulator: AixChatGenerateContent_LL) => MaybePromise<void>,
+): (accumulator: AixChatGenerateContent_LL, contentStarted: boolean) => MaybePromise<void> {
+  let sentGenerator = callerGenerator;
+  return (accumulator, contentStarted) => {
+    // once started, route through the decimator
+    if (contentStarted) return sendDecimated(accumulator);
+    if (accumulator.generator === sentGenerator) return; // nothing new for the caller: a heartbeat, a debug particle
+    // before starting, route directly (resume handle, model name, early metrics, etc.)
+    sentGenerator = accumulator.generator;
+    return sendDirect(accumulator);
+  };
+}
+
 function _llToDMessageGuts({ fragments, generator }: AixChatGenerateContent_LL, dest: AixChatGenerateContent_DMessageGuts) {
   // transfer fragments by reference - safe because the accumulator replaces (never mutates) its arrays
   // cast: the LL values are deeply immutable, DMessage uses mutable arrays - the boundary is here, and past it the types
@@ -978,7 +1000,7 @@ async function _aixChatGenerateContent_LL_unlocked(
   initialGenerator: DMessageGenerator,
   abortSignal: AbortSignal,
   throttleParallelThreads: number | undefined,
-  // optional streaming callback: not fired until the first piece of content
+  // optional streaming callback: before the first content, fired only when the generator changes
   onGenerateContentUpdate?: (accumulator: AixChatGenerateContent_LL, isDone: boolean) => MaybePromise<void>,
 ): Promise<AixChatGenerateContent_LL_Result> {
 
@@ -1049,6 +1071,11 @@ async function _aixChatGenerateContent_LL_unlocked(
   );
   const accumulator_LL = reassembler.accumulator; // stable ref - readonly, same object throughout
 
+  // the caller's update while the generation runs: every one but the last (isDone).
+  // async: a synchronous throw becomes a rejection, as the decimator sets its hold only after the call returns
+  const onPartialContentUpdate = !onGenerateContentUpdate ? undefined
+    : async (accumulator: typeof accumulator_LL) => onGenerateContentUpdate(accumulator, false);
+
 
   // Retry/Reconnect - LL state machine
   // - reconnect: for server overload/busy (429, 503, 502) and transient errors
@@ -1057,21 +1084,13 @@ async function _aixChatGenerateContent_LL_unlocked(
 
   while (true) {
 
-    // fresh decimated callback per iteration (decimator has start/stop lifecycle)
-    const sendContentUpdate = !onGenerateContentUpdate ? undefined : withDecimator(throttleParallelThreads ?? 0, 'aixChatGenerateContent', async (accumulator: AixChatGenerateContent_LL, contentStarted: boolean) => {
-      /**
-       * We want the first caller's update to have actual content.
-       * However note that we won't be sending out the model name very fast this way,
-       * but it's probably what we want because of the ParticleIndicators (VFX!)
-       */
-      if (!contentStarted)
-        return;
-
-      await onGenerateContentUpdate(accumulator, false);
-    });
+    // a fresh decimator per iteration: once disposed, it stays disposed
+    const onDecimatedContentUpdate = !onPartialContentUpdate ? undefined
+      : withDecimator(throttleParallelThreads ?? 0, 'aixChatGenerateContent', onPartialContentUpdate);
 
     // important: update the callback as we recreate the decimator every time
-    reassembler.updateCallback = sendContentUpdate;
+    reassembler.updateCallback = !onPartialContentUpdate || !onDecimatedContentUpdate ? undefined
+      : _llRouteUpdates(accumulator_LL.generator, onPartialContentUpdate, onDecimatedContentUpdate);
 
     try {
 
@@ -1138,8 +1157,8 @@ async function _aixChatGenerateContent_LL_unlocked(
       // [CSF] generators end cleanly on abort (unlike tRPC which throws) - route to catch
       abortSignal.throwIfAborted();
 
-      // stop the deadline decimator before the await, as we're done basically
-      sendContentUpdate?.stop?.();
+      // dispose of the decimator before the await, as we're done basically
+      onDecimatedContentUpdate?.dispose?.();
 
       // synchronize any pending async tasks
       await reassembler.waitForWireComplete();
@@ -1152,8 +1171,8 @@ async function _aixChatGenerateContent_LL_unlocked(
 
     } catch (error: any) {
 
-      // stop the deadline decimator, as we're into error handling mode now
-      sendContentUpdate?.stop?.();
+      // dispose of the decimator, as we're into error handling mode now
+      onDecimatedContentUpdate?.dispose?.();
 
       // drain in-flight processing before any terminal/retry decision (prevents ghost fragments from mid-await particles)
       await reassembler.waitForWireComplete();
@@ -1170,7 +1189,7 @@ async function _aixChatGenerateContent_LL_unlocked(
         // notify UI of our ongoing retry attempt
         try {
           await reassembler.setClientRetrying(shallRetry.strategy, aixIssuePlainText(issue), shallRetry.attemptNumber, 0, shallRetry.delayMs, issue.httpStatus, issue.causeCode);
-          await onGenerateContentUpdate?.(accumulator_LL, false);
+          await onPartialContentUpdate?.(accumulator_LL);
         } catch (_) {
           // ignore notification errors
         }
