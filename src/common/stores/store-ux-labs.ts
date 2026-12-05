@@ -13,7 +13,7 @@ interface UXLabsStore {
   labsAdaptiveRendering: 'auto' | 'on' | 'off' | 'debug'; // lighter rendering of streaming blocks: when heavy, always, never, as auto + highlight + log
   setLabsAdaptiveRendering: (labsAdaptiveRendering: 'auto' | 'on' | 'off' | 'debug') => void;
 
-  labsDrawEveryToken: boolean; // Unlock Refresh: no decimation of streaming updates - read and switched through aix.client.throttle.ts. Third key of this flag (ex 'labsHighPerformance', 'labsUnlockRefresh'): renamed to reset it, not migrated
+  labsDrawEveryToken: boolean; // Unlock Refresh: no pacing of streaming updates - read and switched through aix.client.throttle.ts. Third key of this flag (ex 'labsHighPerformance', 'labsUnlockRefresh'): renamed to reset it, not migrated
   setLabsDrawEveryToken: (labsDrawEveryToken: boolean) => void;
 
   labsAutoHideComposer: boolean;

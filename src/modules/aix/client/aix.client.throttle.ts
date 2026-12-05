@@ -1,9 +1,9 @@
 /**
- * Streaming update throttle: the one place that decides how much a generation drawn in the UI is decimated.
+ * Streaming update throttle: the one place that decides whether a generation drawn in the UI is paced.
  *
- * A generation takes `throttleParallelThreads` (AixClientOptions): 0 sends every update, N >= 1 paces them for N views
- * streaming side by side (withDecimator). A caller that draws the stream gets the value here, from the count of its
- * own surface:
+ * A generation takes `throttleParallelThreads` (AixClientOptions): 0 sends every update, 1 or more paces them
+ * (updatePacer). The pacer measures what the updates cost and does not read the count: it stays in the signature until
+ * the callers are changed. A caller that draws the stream gets the value here, from the count of its own surface:
  *  - Chat: the open panes
  *  - Beam: the rays for a ray, the merges for a merge - all of them, however many are started
  *  - Reattach, in Chat and Beam: 1, as a replay re-sends the run from its start, in as many particles as it took

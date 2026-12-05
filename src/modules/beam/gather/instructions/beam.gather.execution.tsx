@@ -26,7 +26,7 @@ export interface ExecutionInputState {
   readonly rayMessages: DMessage[];
   readonly llmId: DLLMId;
   readonly contextRef: string; // not useful
-  readonly parallelFusions: number; // the merges of this Beam, drawn side by side: paces the streaming updates of this one
+  readonly parallelFusions: number; // the merges of this Beam, drawn side by side: for aixThrottleUnits()
   // interaction
   readonly chainAbortController: AbortController;
   readonly updateProgressComponent: (component: React.ReactNode) => void;
