@@ -6,8 +6,9 @@
  * own surface:
  *  - Chat: the open panes
  *  - Beam: the rays for a ray, the merges for a merge - all of them, however many are started
+ *  - Reattach, in Chat and Beam: 1, as a replay re-sends the run from its start, in as many particles as it took
  *
- * Not from here: reattach (0, every update), and callers that draw nothing or pass a fixed number of their own.
+ * Not from here: callers that draw nothing or pass a fixed number of their own.
  * Direction: kb/modules/aix/AIX-TODO-streaming-updates.md
  */
 

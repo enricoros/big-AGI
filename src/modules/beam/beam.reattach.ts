@@ -1,4 +1,5 @@
 import { AixChatGenerateContent_DMessageGuts, AixChatGenerateTerminal_LL, AixReattachMode, aixCreateChatGenerateContext, aixDeleteUpstreamContent_orThrow, aixReattachContent_DMessage_orThrow } from '~/modules/aix/client/aix.client';
+import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 
 import type { DLLMId } from '~/common/stores/llms/llms.types';
 import type { DMessage, DMessageGenerator } from '~/common/stores/chat/chat.message';
@@ -43,7 +44,7 @@ export function beamReattachStream(args: {
     args.generator,
     aixCreateChatGenerateContext(args.contextName, args.contextRef),
     args.mode,
-    { abortSignal: args.abortSignal, throttleParallelThreads: 0 },
+    { abortSignal: args.abortSignal, throttleParallelThreads: aixThrottleUnits(1) },
     (guts, isDone) => args.onMessageUpdate(guts, isDone),
   )
     .then((status) => args.onTerminal(status.outcome))

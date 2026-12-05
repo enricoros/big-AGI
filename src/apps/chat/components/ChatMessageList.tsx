@@ -8,6 +8,7 @@ import { Box, List } from '@mui/joy';
 import type { SystemPurposeExample } from '../../../data';
 
 import type { AixReattachMode } from '~/modules/aix/client/aix.client';
+import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 import type { DiagramConfig } from '~/modules/aifn/digrams/DiagramsModal';
 import { ERCDiffContextProvider } from '~/modules/blocks/enhanced-code/ERCDiffContext';
 import { speakText, speakTextSurfaceFailure } from '~/modules/speex/speex.client';
@@ -171,10 +172,12 @@ export function ChatMessageList(props: {
         generator,
         aixCreateChatGenerateContext('conversation', conversationId),
         mode,
-        { abortSignal: controller.signal, throttleParallelThreads: 0 }, // Detach: aborting kills the local fetch; upstream run keeps going.
-        async (update, isDone) => {
+        { abortSignal: controller.signal, throttleParallelThreads: aixThrottleUnits(1) }, // Detach: aborting kills the local fetch; upstream run keeps going.
+        (update, isDone) => {
+          // the first update comes before the replay's content, with no fragments: the message keeps what it shows until then
+          const includeFragments = update.fragments.length > 0 || isDone;
           conversationHandler.messageEdit(messageId, {
-            fragments: update.fragments,
+            ...(includeFragments && { fragments: update.fragments }),
             generator: update.generator,
             pendingIncomplete: update.pendingIncomplete,
           }, isDone, isDone); // remove the pending state and update only when done
