@@ -11,7 +11,7 @@
  */
 
 const _queue: (() => void)[] = [];
-let _port: MessagePort | null = null;
+let _channel: MessageChannel | null = null; // both ports stay referenced: the receiving one must not depend on a collector's reading of the spec
 
 /**
  * Runs `callback` in a later task of the event loop: after the current task and all of its microtasks.
@@ -22,12 +22,11 @@ let _port: MessagePort | null = null;
  * - not cancellable: guard in the callback
  */
 export function runAfterThisTask(callback: () => void): void {
-  if (!_port) {
-    const { port1, port2 } = new MessageChannel();
-    port1.onmessage = () => _queue.shift()?.(); // one message, one callback: taken off the queue before it runs
-    (port1 as { unref?: () => void }).unref?.(); // Node.js runs this in tests only: a listening port must not keep the process alive
-    _port = port2;
+  if (!_channel) {
+    _channel = new MessageChannel();
+    _channel.port1.onmessage = () => _queue.shift()?.(); // one message, one callback: taken off the queue before it runs
+    (_channel.port1 as { unref?: () => void }).unref?.(); // Node.js runs this in tests only: a listening port must not keep the process alive
   }
   _queue.push(callback);
-  _port.postMessage(null);
+  _channel.port2.postMessage(null);
 }
