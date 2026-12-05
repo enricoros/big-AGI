@@ -9,6 +9,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 
 import type { AutoBlocksHtmlRenderVariant } from '~/modules/blocks/AutoBlocksRenderer';
 import { HostedLinksProvider } from '~/modules/blocks/markdown/HostedLinksContext';
+import { RenderMarkdownPrimer } from '~/modules/blocks/markdown/RenderMarkdown';
 import { ScaledTextBlockRenderer } from '~/modules/blocks/ScaledTextBlockRenderer';
 import type { ModelVendorId } from '~/modules/llms/vendors/vendors.registry';
 import { aixIssueFails } from '~/modules/aix/shared/aix.issues';
@@ -592,17 +593,19 @@ export function CMRenderTreeNodes(props: {
       case 'placeholder': {
         const { part } = node.fragment;
         return (
-          <BlockPartPlaceholder
-            key={node.key}
-            fragmentId={node.fragment.fId}
-            placeholderPart={part}
-            contentScaling={props.contentScaling}
-            messagePendingIncomplete={!!props.messagePendingIncomplete}
-            showAsDataStreamViz={showDataStreamViz}
-            zenMode={zenMode}
-            showNotices={!zenMode && (!noticesYieldToError || part.pNoticeKind !== 'input-transform')}
-            onFragmentDelete={props.messagePendingIncomplete ? undefined : props.onFragmentDelete}
-          />
+          <React.Fragment key={node.key}>
+            <RenderMarkdownPrimer />
+            <BlockPartPlaceholder
+              fragmentId={node.fragment.fId}
+              placeholderPart={part}
+              contentScaling={props.contentScaling}
+              messagePendingIncomplete={!!props.messagePendingIncomplete}
+              showAsDataStreamViz={showDataStreamViz}
+              zenMode={zenMode}
+              showNotices={!zenMode && (!noticesYieldToError || part.pNoticeKind !== 'input-transform')}
+              onFragmentDelete={props.messagePendingIncomplete ? undefined : props.onFragmentDelete}
+            />
+          </React.Fragment>
         );
       }
 

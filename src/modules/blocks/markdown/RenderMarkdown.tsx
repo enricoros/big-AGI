@@ -79,6 +79,34 @@ const DynamicMarkdownRenderer = React.lazy(() => importRetry(() => import('./Cus
   return { default: (props: RenderMarkdownRendererProps) => <RenderMarkdownLite content={props.content} /> };
 }));
 
+let _primerAttempted = false; // once per page
+
+/**
+ * Primes the lazy renderer: one attempt to render it, with nothing to show, when a reply is on its way (mounted beside
+ * the placeholder of a message). The attempt is what makes React.lazy request the chunk and learn of it: a chunk that was
+ * requested any other way leaves lazy to suspend on its first render all the same.
+ *
+ * Basically a fix for the perf harness (tools/develop/firefox-perf), which fills a Beam on a fresh page with replies that
+ * arrive whole. When the first markdown block of a page is a completed reply, it suspends, and that reply is parsed again
+ * at each reply that completes behind it. A page that streams its replies, or that shows an assistant message already,
+ * does not get there: its first block suspends once, or not at all.
+ *
+ * Not at app load, on purpose: the first render of the open chat must find the renderer missing ('Loading...' is that
+ * frame, see above).
+ */
+export function RenderMarkdownPrimer() {
+  const [attempt, setAttempt] = React.useState(!_primerAttempted);
+  React.useEffect(() => {
+    _primerAttempted = true;
+    setAttempt(false); // the request is out: nothing stays mounted
+  }, []);
+  return !attempt ? null : (
+    <React.Suspense fallback={null}>
+      <div hidden><DynamicMarkdownRenderer content='' /></div>
+    </React.Suspense>
+  );
+}
+
 export function RenderMarkdown(props: RenderMarkdownRendererProps & { lite?: boolean | 'debug', sx?: SxProps }) {
   const { lite, sx, ...rendererProps } = props;
   return (
