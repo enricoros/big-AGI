@@ -144,13 +144,17 @@ Arguments of `run.mjs`, also after the URLs of `ab.sh`.
 | M2 burst | `--rays 24 --textKB 300 --cycles 0 --profileWindow 120` | 24 large replies finishing together |
 | M3 restarts | `--rays 24 --textKB 150 --restart 6 --cycles 1 --pace 4 --watch 500 --slowcpu` (no `--profile`) | 6 rays restarted while 18 large ones stay on screen |
 | M4 regenerate, tool-heavy | `--rays 24 --restart 6 --cycles 1 --adaptive on --slowcpu --searches 80 --reasoning 60 --watch 330 --renders --ublock <xpi>` | #1255 as reported: 6 rays of a finished Beam regenerated, each with dozens of search steps before its text |
-| M5 regenerate, full markdown | `--rays 24 --restart 6 --cycles 1 --adaptive off --watch 200` (or `--restart 2`) | large replies streaming in parallel with full rendering: each update costs more than the decimator's interval |
+| M5 regenerate, full markdown | `--rays 24 --restart 6 --cycles 1 --adaptive off --watch 200` (or `--restart 2`) | large replies streaming in parallel with full rendering: each update costs more than a stream's own interval |
 
 More load: `--openReasoning` (opens the streaming reasoning), `--scroll`, `--merges 10`, `--resize`, `--cycles 3`,
 `--ublock <uBlock Origin .xpi>`, `--adaptive on`, `--pace 0` (each answer in one burst, like a Pro replay), `--batch 20`
 (20 stream events per network chunk at the same rate, as a real network or a relay delivers them: the client processes a
 chunk in one task), `--files 3` (container files cited early in each regenerated report: hosted-file chips on screen while
 it streams), `--slowcpu` (the page on the efficiency cores).
+
+`--adaptive off` is the worst case, not the app: the default (`auto`) renders streaming blocks lighter once a parse
+gets costly, or once the pacer is behind. A change to the pacer can move the second, so run M5 and the 100-ray scenario
+at the default too.
 
 `run-anybrowser.mjs` takes `--rays`, `--restart`, `--watch`, `--textKB`, `--pace`, `--batch` and `--adaptive` (default
 `off`, where `run.mjs` defaults to `auto`): enough for M5, and for M3 without `--slowcpu`.

@@ -8,8 +8,8 @@
  *  - Beam: the rays for a ray, the merges for a merge - all of them, however many are started
  *  - Reattach, in Chat and Beam: 1, as a replay re-sends the run from its start, in as many particles as it took
  *
- * Not from here: callers that draw nothing or pass a fixed number of their own.
- * Direction: kb/modules/aix/AIX-TODO-streaming-updates.md
+ * Not from here: callers that draw nothing or pass a fixed number of their own, and the Call app, which draws unpaced.
+ * Doc: kb/modules/aix/AIX-streaming-updates.md
  */
 
 import { useShallow } from 'zustand/react/shallow';

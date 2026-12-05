@@ -1,66 +1,76 @@
 # Firefox perf: results
 
-Dated measurements made with the tools of this folder. How to run them: `README.md`.
+What the tools of this folder measured (how to run them: `README.md`). Measured 2026-12-05 on Apple Silicon, Firefox
+160, Chrome 158, Safari 27.2; one run per cell, so a small difference is not a finding. Page response and task wait
+are median / p90 / max.
 
-2026-11-27, Apple Silicon, Firefox 160, one run per cell. Page response is median / p90 / max.
+## The pacer against a decimator per stream
 
-Before: `main` at 066e4cccd7a. After: the step chips, tool parts and hosted files memoized.
+Full markdown forced (`--adaptive off`), Firefox. Columns: page response; first reply on screen when the cycle ends;
+frame rate; timer stalls.
 
-| Scenario | Before | After |
+| Scenario | Decimator | Pacer |
 |---|---|---|
-| M4 page response | 82 / 111 / 166 ms | 4 / 11 / 92 ms |
-| M4 components rendered per commit, at 44 steps | about 1,000 | about 58 |
-| `--restart 2 --files 3 --textKB 40 --renders`: components rendered per commit | 134, with the steps already memoized | 54 |
-| M3 with `--adaptive on --ublock <xpi>`: page response; timer stalls | 11 / 38 / 433 ms; 14, 4.6 s in all | 4 / 13 / 307 ms; 7, 2.9 s in all |
-| M5 with 2 rays: first reply on screen at 200 s; page response | 59 KB, stuck from 50 KB on | 64 KB; 22 / 79 / 98 ms: not addressed |
-| M5 with 6 rays: the same | not measured | 24 KB; 72 / 87 / 98 ms: not addressed |
-| M1 return to the Beam: longest task | 11.4 - 13.8 s | not addressed |
-| M2 worst timer stall; fill time | 8.0 s; 13.9 s | not addressed |
+| M5 with 6 rays | 7 / 143 / 347 ms; 110 KB; 40.5 fps; 86, 19.9 s in all | 2 / 40 / 64 ms; 105 KB; 51.7 fps; none |
+| M5 with 6 rays and `--batch 20` | 19 / 174 / 476 ms; 136 KB; 33.2 fps; 205, 55.3 s in all | 2 / 48 / 94 ms; 137 KB; 49.5 fps; none |
+| The same with `--slowcpu` | 256 / 525 / 983 ms; 71 KB; 14.7 fps; 183, 148.8 s in all | 8 / 219 / 399 ms; 137 KB; 35.9 fps; 209, 60.3 s in all |
+| `--rays 100 --textKB 200 --restart 48 --batch 20 --watch 240` | 129 / 312 / 562 ms; 115 KB; 14.4 fps; 75, 181.6 s in all, the worst 8.7 s | 29 / 113 / 214 ms; 161 KB; 36.0 fps; 136, 24.9 s in all, the worst 0.24 s |
 
-The stalls left on M3 are the 6 replies completing: each renders its 150 KB as full markdown once, about 0.45 s on the
-efficiency cores.
+A complete reply of 150 KB shows as about 137 KB of rendered text, one of 200 KB as about 183 KB; an idle client
+receives the 200 KB from the mock in 241 s.
 
-M5 exercises the decimator (`withDecimator.ts`), changed in the round below. Measured in this round and not landed, as
-it changes the pacing of every stream: a decimator whose streams update in turns and rest as long as each update took
-showed all that arrived on M5 with 6 rays (121 KB; 1 / 32 / 80 ms). Per-stream pacing alone kept the display current but
-stalled in bursts (41 / 321 / 415 ms).
+Chrome, M5 with 6 rays and `--batch 20` (`run-anybrowser.mjs --h2`): task wait 0 / 88 / 343 ms, 37.5 fps, 119 stalls
+(27.7 s in all) with the decimator; 0 / 14 / 89 ms, 49.2 fps, no stall with the pacer.
 
-M1 and M2 are the cost of parsing every large block again when it mounts. A parse cache with one full rendering per
-task measured 2.7 - 3.3 s on M1; it is not landed: it holds about 24 bytes of heap per cached source character, and
-large blocks show unformatted for a frame.
+M4 (always lite, the scenario of #1255 as reported) is level: 2 / 7 / 88 ms against 5 / 11 / 37 ms.
 
-2026-12-04, same machine, Firefox 160 and Chrome 157, one run per cell.
+One chat reply with the window minimized (the test Firefox, by a script not in this folder): it goes from 0.2 to 20.0 KB
+in 20 s with the pacer, 19.6 KB with the decimator, and completes.
 
-Before: `main` at df0b0f43a7b. After: the resume handle, reported model and early metrics sent before the content, an
-update in flight until its task is over, no free pass (`withDecimator.ts`).
+## When a zone goes lite
 
-| Scenario | Before | After |
-|---|---|---|
-| M5 with 6 rays: page response; first reply on screen at 200 s | 13 / 328 / 725 ms; 77 KB | 18 / 186 / 439 ms; 111 KB |
-| M5 with 6 rays and `--batch 20`: the same | 65 / 366 / 381 ms; 99 KB | 3 / 132 / 500 ms; 136 KB |
-| M5 with 6 rays, `--batch 20 --slowcpu`: the same | 438 / 685 / 1137 ms; 34 KB | 105 / 579 / 821 ms; 77 KB |
-| M3: page response; timer stalls | 3 / 24 / 642 ms; 17, 6.8 s in all | 3 / 35 / 619 ms; 14, 6.6 s in all |
-| M4: page response | 3 / 8 / 22 ms | 3 / 8 / 34 ms |
-| `--rays 100 --textKB 200 --restart 48 --batch 20 --adaptive off --watch 240`: page response; first reply on screen | 821 / 1158 / 1725 ms; 39 KB | 116 / 354 / 827 ms; 123 KB |
+At the default adaptive rendering, on traced builds (`trace-patch.mjs`). Columns: the reply size at which the zone
+goes lite; updates with text per stream per second; the page (page response in Firefox, task wait elsewhere).
 
-The `--slowcpu` row ran with the window partly covered. A second run with a visible window, on builds that also log
-every update and parse, gave 515 / 915 / 1267 ms and 33 KB against 230 / 614 / 978 ms and 74 KB.
+| Streaming | Browser | Decimator | Pacer |
+|---|---|---|---|
+| One chat reply, grown to 300 KB | Firefox | 57 KB; 12; 2 / 4 / 30 ms | 52 KB; 12; 2 / 5 / 27 ms |
+| 6 of 24 rays | Firefox | 43 KB; 2.5; 2 / 22 / 170 ms, 58 fps | 47 KB; 10.3; 2 / 7 / 40 ms, 60 fps |
+| 6 of 24 rays | Chrome | 54 KB; 2.4; 0 / 1 / 130 ms, 53 fps | 66 KB; 6.6; 0 / 19 / 257 ms, 55 fps |
+| 6 of 24 rays | Safari | 56 KB; 2.5; 0 / 36 / 505 ms, 45 fps | 40 KB; 2.7; 1 / 26 / 715 ms, 41 fps |
+| 16 rays of 40 KB, all streaming | Firefox | 15 KB; 2.6; 2 / 23 / 67 ms | 20 KB; 4.8; 2 / 37 / 45 ms |
+| 16 rays of 40 KB, all streaming | Chrome | 18 KB; 2.8; 0 / 0 / 4 ms | 25 KB; 4.7; 0 / 1 / 7 ms |
+| 48 of 100 rays of 200 KB | Chrome | 16 KB; 1.3; 122 / 189 / 514 ms, 13 fps | 17 KB; 0.7; 1 / 35 / 96 ms, 52 fps |
 
-That logged run, before against after: 2250 against 1541 updates, 104,619 against 161,575 particles processed, 111.6 s
-against 96.0 s of markdown parsing in 205 s. Where a markdown parse outlasted the hold (327 ms at 24 rays), the next
-update of the same stream followed within 10 ms before (10 of 10 cases in two logged runs) and in no case after (0 of
-33). In a logged run of the same scenario with `--textKB 300 --pace 1 --watch 300`, the longest silence in the update
-log was 0.57 s before and 0.99 s after, and page response peaked at 1.7 s and 1.2 s: the slow-script bar of #1255 was not
-reproduced. Longest task per phase is missing for this round: `longtasks.sh` returned nothing on these profiles.
+The single reply arrives a chunk every 80 ms: 12 updates per second is the stream's own rate. The rows of 16 rays, of
+100 rays and of Safari ran with the zone's parse threshold at 16.7 ms, not 22 ms: they went lite on the pacer's signal,
+which does not use it.
 
-The same M5 with `--batch 20`, run by a page-side script in the everyday browsers (`run-anybrowser.mjs`): Firefox 161,
-worst blocks of 6.5 s before and 0.47 s after; Chrome 157, 0.76 s and 0.45 s.
+## What a turn costs, by engine
 
-Measured and not taken: rates of 20 Hz for one stream and 5 Hz each at 24 gave fewer frames (30.8 against 35.6 fps on
-M5 with `--batch 20`) and more stall time (67 s against 41 s).
+A per-turn log, 6 of 24 rays. An update and its render take 1 ms (median) and 4 ms (p90) in Chrome and in Safari. The
+message that ends the turn then comes at once in Chrome (0.0 / 0.8 ms), and after 0.0 / 44 to 46 ms in Safari. Safari
+runs 18 turns per second in all, lite or not; Chrome 41 to 47. Safari's timers are 128 to 138 ms late (median) on this
+page with either build.
 
-Burst fill (`--cycles 0`), before and after alike: when a session's first markdown block mounts as a completed reply,
-that reply is parsed again after each later completion, in renders that do not commit. 19 to 23 extra parses (1.5 to
-1.8 s of a 7 to 9 s fill) at 24 rays; 102 to 108 (12.6 to 13.1 s) at 100 rays of 200 KB, where the fill takes 26 to 28 s
-without them and 37 to 39 s with them. A trial that renders the loaded markdown renderer directly, without `React.lazy`, had
-none (25.5 to 26.0 s); not landed.
+## Fills and final renders
+
+- Fill of 24 rays of 150 KB: 6.2 to 6.5 s; of 100 rays of 200 KB: 26.2 to 26.7 s. Without the primer of the lazy
+  markdown renderer: 7.0 to 9.1 s and 38.6 to 38.7 s, with one reply parsed 102 times at 100 rays
+- Fill of 100 rays: 100 final updates in 24 s, 235 ms apart (median), each with a parse of 114 ms (median) of a 200 KB
+  reply; 19 texts parsed more than once (31 parses, 3.0 s in all)
+- M2 by `ab.sh`: the longest task of the fill is 0.33 to 0.42 s, and the worst timer stall 7.9 to 9.1 s. The stall of a
+  burst fill is a timer that does not get to run between tasks, not one long task
+- A final render of 150 KB is a parse of 0.3 to 0.7 s on the efficiency cores (M3)
+
+## Not addressed
+
+- M1, the return to a finished Beam of 24 rays: a longest task of 11.4 to 13.8 s, as every large block is parsed again
+  when it mounts (measured 2026-11-27). A parse cache with one full rendering per task measured 2.7 to 3.3 s there and
+  was not taken: about 24 bytes of heap per cached source character, and large blocks show unformatted for a frame
+
+## The scenario of #1255
+
+M4, 6 rays of a finished Beam regenerated with dozens of search steps each, went idle when the step chips, tool parts
+and hosted files were memoized: page response 82 / 111 / 166 ms before, 4 / 11 / 92 ms after; components rendered per
+commit at 44 steps, about 1,000 before and 58 after (measured 2026-11-27). No build showed the slow-script bar here.

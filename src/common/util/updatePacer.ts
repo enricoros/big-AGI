@@ -31,7 +31,7 @@
  * The pacer holds the rate of the updates down as their cost grows, so that rate no longer says that streaming got
  * heavy. It says so itself (behindTurnMs), for what can render lighter: RenderDecayZone.
  *
- * Direction: kb/modules/aix/AIX-TODO-streaming-updates.md
+ * Doc: kb/modules/aix/AIX-streaming-updates.md
  */
 
 import type { MaybePromise } from '~/common/types/useful.types';
