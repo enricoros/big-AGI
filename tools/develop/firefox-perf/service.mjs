@@ -9,6 +9,7 @@
 //                                                         files cited early in the report: hosted-file chips while it streams)
 //   GET http://127.0.0.1:8798/?batch=20                   events per network chunk, at the same event rate: a real network
 //                                                         and a relay deliver several per chunk, which a client processes in one task
+// Runs until stopped. Prints one line per answer served: its mode, event count, text size and pace.
 import http from 'node:http';
 
 import { DIALECTS } from '../aix-failure-simulator/lib/dialects.mjs';

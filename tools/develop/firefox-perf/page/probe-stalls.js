@@ -1,4 +1,4 @@
-// Main-thread stall probe, injected into the app page (run.mjs). A 50 ms timer chain: a gap past 150 ms is the thread held,
+// Main-thread stall probe, injected into the app page (run.mjs, page/driver.js). A 50 ms timer chain: a gap past 150 ms is the thread held,
 // by one long task or by tasks back to back (the profile's LongTask markers tell which). Each stall is also a UserTiming
 // measure, so it shows in the profile.
 (() => {

@@ -1,6 +1,6 @@
 # TODO: streaming updates, from one per particle to one per drained backlog
 
-Status: step 0 done; step 1 and step 3 in part, measured on the app in Firefox and Chrome (`tools/develop/firefox-perf/README.md`, Results). The slow-script bar of the issue was not reproduced on either build. Steps 2, 4 and 5 not started, order and deployment to be decided. Issue #1255.
+Status: step 0 done; step 1 and step 3 in part, measured on the app in Firefox and Chrome (`tools/develop/firefox-perf/RESULTS.md`). The slow-script bar of the issue was not reproduced on either build. Steps 2, 4 and 5 not started, order and deployment to be decided. Issue #1255.
 
 ## Problem
 
@@ -45,7 +45,7 @@ Each step ships alone. The gate is `tools/develop/firefox-perf`, scenarios M3 (r
 
 ### Step 3 and 4
 
-Step 3 is built in part: an update is over when the event loop turns (`withDecimator.ts`), and no rest follows it; measured on the app in Results. The rest for as long as the update took, and step 4 as streams that update in turns, one at a time, with that rest shared, were prototyped and measured, not merged (`tools/develop/firefox-perf/README.md`, Results).
+Step 3 is built in part: an update is over when the event loop turns (`withDecimator.ts`), and no rest follows it; measured on the app in Results. The rest for as long as the update took, and step 4 as streams that update in turns, one at a time, with that rest shared, were prototyped and measured, not merged (`tools/develop/firefox-perf/RESULTS.md`).
 
 ### Step 5
 

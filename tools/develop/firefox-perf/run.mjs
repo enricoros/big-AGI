@@ -1,13 +1,23 @@
-// One measured session of a heavy Beam in Firefox: seed the app, fill a Beam of N large rays, then the actions that load the
-// main thread - restarts while the rest stay on screen, a heavy history, opened reasoning, scrolling, switching chats and
-// back, a resize, parallel merges. Each phase is a UserTiming mark (`phase:<name>`) in the profile, and a log line with
-// the stalls a 50 ms timer saw, storage writes, DOM and memory growth.
+// One measured session of a heavy Beam in the test Firefox (firefox.mjs), driven over WebDriver BiDi: seed the app, fill a
+// Beam of N large rays, then the actions that load the main thread - restarts while the rest stay on screen, a heavy
+// history, opened reasoning, scrolling, switching chats and back, a resize, parallel merges.
 //
 //   node tools/develop/firefox-perf/run.mjs --out <dir> [--app http://127.0.0.1:3417] [--profile] [--interval 1] [--profileWindow 200]
 //     [--rays 24] [--textKB 150] [--restart 6] [--cycles 1] [--pace 4] [--tok 1] [--batch 1] [--watch 300]
 //     [--historyMB 0] [--openReasoning] [--scroll] [--navigate 0] [--resize] [--merges 0]
-//     [--searches 40] [--reasoning 6] [--files 0] [--renders]
+//     [--searches 40] [--reasoning 6] [--files 0] [--renders] [--record]
 //     [--slowcpu] [--ublock <file.xpi>] [--adaptive auto|on|off|debug] [--cardScrolling true]
+//
+// Needs service.mjs running and a served build (serve.sh). Prints, and appends to <out>/run.log, one line per phase: the
+// stalls a 50 ms timer saw, storage writes, DOM and memory growth; for a cycle also the page response time, what the
+// first reply shows, the frame rate and the samples taken while the window was hidden. Each phase is a UserTiming mark
+// (`phase:<name>`) in the profile. Writes into <out>:
+//   run.log, console.log (the page's errors and warnings)
+//   profile.json                 with --profile: the Gecko profile, read by longtasks.sh
+//   renders-fill.json, renders-cycle-<n>.json   with --renders (page/probe-renders.js)
+//   record.json                  with --record: the fill as page/probe-fill.js saw it, read by report.mjs
+//   aixlog.json                  on a traced build (trace-patch.mjs): every update and parse, read by report.mjs
+// Exit code 1 when a step failed (the ERROR line says which).
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
@@ -21,7 +31,7 @@ const APP = opt('app', 'http://127.0.0.1:3417');
 const RAYS = Number(opt('rays', 24)), RESTART = Number(opt('restart', 6)), CYCLES = Number(opt('cycles', 1)), WATCH = Number(opt('watch', 300));
 const HISTORY_MB = Number(opt('historyMB', 0)), MERGES = Number(opt('merges', 0)), NAVIGATE = Number(opt('navigate', 0));
 const SERVICE = 'http://127.0.0.1:8797', CONTROL = 'http://127.0.0.1:8798'; // service.mjs
-const RENDERS = !!opt('renders', false);
+const RENDERS = !!opt('renders', false), RECORD = !!opt('record', false);
 const HUGE_LLM_ID = 'openai-gpt-5-sim-huge';
 
 fs.mkdirSync(OUT, { recursive: true });
@@ -64,7 +74,7 @@ try {
     await sleep(8000); // filter lists load from the bundled assets
   }
   [page] = await browser.pages();
-  if (RENDERS) await page.evaluateOnNewDocument(fs.readFileSync(new URL('./probe-renders.js', import.meta.url), 'utf8'));
+  if (RENDERS) await page.evaluateOnNewDocument(fs.readFileSync(new URL('./page/probe-renders.js', import.meta.url), 'utf8'));
   page.on('console', (m) => { const t = m.text(); if (/error|warn|RenderDecay/i.test(m.type() + ' ' + t)) fs.appendFileSync(path.join(OUT, 'console.log'), `[${m.type()}] ${t.slice(0, 1500)}\n`); });
   page.on('pageerror', (e) => fs.appendFileSync(path.join(OUT, 'console.log'), `[pageerror] ${e?.message ?? e}\n`));
 
@@ -112,8 +122,8 @@ try {
     if (i === 120) throw new Error('models not listed: is service.mjs running?');
     await sleep(500);
   }
-  await page.evaluate(fs.readFileSync(new URL('./probe-stalls.js', import.meta.url), 'utf8'));
-  await page.evaluate(fs.readFileSync(new URL('./probe-storage.js', import.meta.url), 'utf8'));
+  await page.evaluate(fs.readFileSync(new URL('./page/probe-stalls.js', import.meta.url), 'utf8'));
+  await page.evaluate(fs.readFileSync(new URL('./page/probe-storage.js', import.meta.url), 'utf8'));
 
   // a Beam from the composer of the fresh chat (Ctrl+Enter)
   await page.waitForSelector('textarea', { timeout: 60_000 });
@@ -136,15 +146,34 @@ try {
 
   // fill: Start all, fast delivery
   await phase('fill');
+  if (RENDERS) await page.evaluate(() => window.__renders.start());
+  if (RECORD) await page.evaluate(fs.readFileSync(new URL('./page/probe-fill.js', import.meta.url), 'utf8'));
   await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Start')?.click());
   const tFill = Date.now();
+  let fillSamples = 0, fillHidden = 0;
   for (;;) {
     await sleep(2000);
+    const hidden = await race(page.evaluate(() => document.hidden), 20_000);
+    if (hidden !== null) { fillSamples++; if (hidden) fillHidden++; }
     const s = await rayState();
     if (s && s.running === 0 && s.idle >= RAYS) break;
     if (Date.now() - tFill > 900_000) throw new Error('fill timeout');
   }
-  log(`fill done in ${((Date.now() - tFill) / 1000).toFixed(1)}s`);
+  const fillS = (Date.now() - tFill) / 1000;
+  log(`fill done in ${fillS.toFixed(1)}s, window hidden in ${fillHidden} of ${fillSamples} samples`);
+  if (RECORD) {
+    const rec = await race(page.evaluate(() => window.__rec.read()), 120_000);
+    if (rec) fs.writeFileSync(path.join(OUT, 'record.json'), JSON.stringify({ fillS, rec }));
+    log(rec ? `   record: ${path.join(OUT, 'record.json')}` : '   record: the page did not answer in 120 s');
+  }
+  if (RENDERS) {
+    const r = await race(page.evaluate(() => window.__renders.stop()), 120_000);
+    if (r) {
+      fs.writeFileSync(path.join(OUT, 'renders-fill.json'), JSON.stringify(r, null, 1));
+      log(`   fill renders: ${r.commits} commits; ` + r.updates.filter(([name]) => /ChatMessage|Markdown|BeamRay|CMRender|RenderCode|BeamCard/.test(name)).slice(0, 10).map(([name, n]) => `${name} ${n}`).join(', '));
+      log('   fill why: ' + r.why.slice(0, 40).map(([reason, n]) => `${reason} ${n}`).join(' | '));
+    }
+  }
   await sleep(3000);
   await snapshot('after fill', 0);
 
@@ -163,6 +192,8 @@ try {
     await phase(`cycle-${cycle}`);
     const frames0 = await race(page.evaluate(() => window.__probe.frames));
     if (RENDERS) await page.evaluate(() => window.__renders.start());
+    // a traced build's log is split here: report.mjs reads the fill and each cycle apart
+    await race(page.evaluate((c) => { (window.__aixLog ??= []).push({ t: Math.round(performance.now() * 10) / 10, k: 'mark', ev: 'cycle-start', cycle: c }); }, cycle), 20_000);
     const responses = [];
     let hiddenSamples = 0;
     for (let i = 0; i < RESTART; i++) {
@@ -255,6 +286,11 @@ try {
   exitCode = 1;
   log('ERROR', error?.stack ?? String(error));
 } finally {
+  // a traced build (trace-patch.mjs) logged its updates and parses: kept even when a step failed
+  try {
+    const trace = page && await race(page.evaluate(() => window.__aixLog?.some(e => e.k !== 'mark') ? JSON.stringify(window.__aixLog) : null), 120_000);
+    if (trace) { fs.writeFileSync(path.join(OUT, 'aixlog.json'), trace); log(`trace: ${(trace.length / 1e6).toFixed(1)} MB -> ${path.join(OUT, 'aixlog.json')}`); }
+  } catch (error) { log('trace: not read:', String(error)); }
   await control({ mode: 'fast', searches: 40, reasoning: 6, files: 0, batch: 1 }).catch(() => undefined);
   await close();
   if (PROFILE && fs.existsSync(path.join(OUT, 'profile.json'))) log(`profile ${(fs.statSync(path.join(OUT, 'profile.json')).size / 1e6).toFixed(1)} MB`);
