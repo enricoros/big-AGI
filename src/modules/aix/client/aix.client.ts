@@ -1071,10 +1071,9 @@ async function _aixChatGenerateContent_LL_unlocked(
   );
   const accumulator_LL = reassembler.accumulator; // stable ref - readonly, same object throughout
 
-  // the caller's update while the generation runs: every one but the last (isDone).
-  // async: a synchronous throw becomes a rejection, as the decimator sets its hold only after the call returns
+  // the caller's update while the generation runs: every one but the last (isDone)
   const onPartialContentUpdate = !onGenerateContentUpdate ? undefined
-    : async (accumulator: typeof accumulator_LL) => onGenerateContentUpdate(accumulator, false);
+    : (accumulator: typeof accumulator_LL) => onGenerateContentUpdate(accumulator, false);
 
 
   // Retry/Reconnect - LL state machine

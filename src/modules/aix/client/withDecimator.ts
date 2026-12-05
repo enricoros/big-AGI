@@ -1,4 +1,5 @@
 import type { MaybePromise } from '~/common/types/useful.types';
+import { runAfterThisTask } from '~/common/util/eventLoopUtils';
 import { Is } from '~/common/util/pwaUtils';
 
 // configuration
@@ -20,6 +21,9 @@ const DEBUG_DECIMATOR = false;
  *
  * Enhanced to prevent lost updates with deadline scheduling for decimated calls.
  *
+ * An update is timed through the task it runs in (see runUpdate): `fn` must apply its change, a store set, before its
+ * first await.
+ *
  * @param throttleUnits 0: disable, 1: default throttle (15Hz desktop/12Hz mobile), 2+ reduce frequency with the square root
  * @param debugErrorPrefix string to print if the wrapped function throws an error
  * @param fn The function to be decimated
@@ -36,6 +40,7 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
   // state
   let creationTime = Date.now();
   let holdUntil = creationTime - 1;
+  let inFlight = 0; // updates that ran, in a task that is not over yet (see runUpdate)
   let freePasses = DECIMATOR_MIN_FREE_PASSES;
   let isDisposed = false;
 
@@ -54,19 +59,42 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
     deadlineContext = undefined;
   };
 
+  /**
+   * Runs an update. `fn` is the small part of it: its store set schedules the React render in a microtask, and the rest
+   * of the network chunk's particles are processed right after it, all in the same task. So the update is in flight
+   * until the event loop reaches a later task, and until then this stream does not update again: a render slower than
+   * the hold would otherwise run once per particle of the chunk, in one task as long as particles x render (#1255).
+   *
+   * The hold is the interval from the start of the update, and at least the idle space from its end. It is set before
+   * the call, so an update that throws stays decimated.
+   */
+  const runUpdate = (tStart: number, context: any, args: Parameters<T>): MaybePromise<void> => {
+    holdUntil = Math.round(tStart + intervalMs);
+    inFlight++;
+    runAfterThisTask(() => {
+      inFlight--;
+      const tOver = Date.now();
+      if (DEBUG_DECIMATOR && tOver - tStart > intervalMs)
+        console.log(` - !decimate: WARNING, the update took ${tOver - tStart} ms, over the ${intervalMs} ms interval`);
+      holdUntil = Math.max(holdUntil, tOver + DECIMATOR_MIN_IDLE_MS);
+    });
+    return fn.call(context, ...args); // preserves the caller's 'this'
+  };
+
   const decimatedFn = (function(this: any, ...args: Parameters<T>): Promise<void> {
     if (isDisposed) return Promise.resolve();
 
     const tCall = Date.now();
 
-    // SYNC CALL PATH: either past holding period or using free pass
-    if (tCall >= holdUntil || freePasses > 0) {
+    // SYNC CALL PATH: past the holding period with no update in flight, or using a free pass
+    const isAllowed = tCall >= holdUntil && !inFlight;
+    if (isAllowed || freePasses > 0) {
 
       // clear pending deadline, if any
       clearDeadline();
 
       // consume free pass
-      if (tCall < holdUntil) {
+      if (!isAllowed) {
         freePasses--;
         // if (DEBUG_DECIMATOR)
         //   console.log(` -  decimate: FREE_PASS used, ${freePasses} remaining`);
@@ -74,22 +102,9 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
 
       // run
       if (DEBUG_DECIMATOR)
-        console.log(` -> decimate: CALL, ${tCall >= holdUntil ? `${tCall - holdUntil}+` : `${tCall - holdUntil} FREE_PASS`}, at ${tCall - creationTime} ms`);
-      
-      // preserve 'this' context for sync calls
-      const result = fn.call(this, ...args);
-      
-      // compute next hold time
-      // NOTE: open loop by decision: tElapsed times only fn, not the React render its store set schedules in a microtask after it, so
-      // renders slower than intervalMs run back to back. If revisited: a MessageChannel probe after fn, hold = max(interval - cost, cost, 20)
-      const tStop = Date.now();
-      const tElapsed = tStop - tCall;
-      if (DEBUG_DECIMATOR)
-        if (tElapsed > intervalMs)
-          console.log(` - !decimate: WARNING, ${tElapsed - intervalMs}ms late (${tElapsed} > ${intervalMs})`);
-      holdUntil = Math.round(tStop + Math.max(intervalMs - tElapsed, DECIMATOR_MIN_IDLE_MS));
+        console.log(` -> decimate: CALL, ${isAllowed ? `${tCall - holdUntil}+` : 'FREE_PASS'}, at ${tCall - creationTime} ms`);
 
-      return Promise.resolve(result);
+      return Promise.resolve(runUpdate(tCall, this, args));
     }
 
     // DEADLINE CALL PATH: schedule for later
@@ -123,12 +138,9 @@ export function withDecimator<T extends (...args: any[]) => MaybePromise<void>>(
       deadlineArgs = null;
       deadlineContext = undefined;
 
-      // roll the holding time forward
-      holdUntil = Math.round(tTimer + intervalMs);
-
+      // a timer is a task of its own: no other update of this stream shares it, even one still counted in flight
       try {
-        // preserve 'this' context for deadline calls
-        await fn.call(contextToUse, ...argsToEmit);
+        await runUpdate(tTimer, contextToUse, argsToEmit);
       } catch (error) {
         // Log error with full context, but can't propagate to caller
         console.error(`${debugErrorPrefix} Error in deadline-scheduled function:`, error);
