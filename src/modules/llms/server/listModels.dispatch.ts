@@ -61,6 +61,7 @@ import { sakanaAIModelsToModelDescriptions } from './openai/models/sakanaai.mode
 import { sarvamHeuristic, sarvamModelsToModelDescriptions } from './openai/models/sarvam.models';
 import { perplexityHardcodedModelDescriptions, perplexityInjectVariants } from './openai/models/perplexity.models';
 import { togetherAIModelsToModelDescriptions } from './openai/models/together.models';
+import { uncensoredLabsHeuristic, uncensoredLabsModelsToModelDescriptions } from './openai/models/uncensoredlabs.models';
 import { xaiFetchModelDescriptions, xaiModelSort } from './openai/models/xai.models';
 import { zaiCuratedModelDescriptions, zaiDiscoverModels, zaiModelSort } from './openai/models/zai.models';
 
@@ -573,6 +574,10 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
               // [LLM API] OpenAI-compatible gateway with rich model metadata
               if (llmapiHeuristic(oaiUrl))
                 return llmapiModelsToModelDescriptions(openAIWireModelsResponse);
+
+              // [UncensoredLabs] OpenAI-compatible provider with rich model metadata and nano-USD pricing
+              if (uncensoredLabsHeuristic(oaiUrl))
+                return uncensoredLabsModelsToModelDescriptions(openAIWireModelsResponse);
 
               // [FastChat] make the best of the little info
               if (fastAPIHeuristic(maybeModels))

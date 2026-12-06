@@ -14,6 +14,7 @@ import { CloudflareIcon } from '~/common/components/icons/vendors/CloudflareIcon
 import { MiniMaxIcon } from '~/common/components/icons/vendors/MiniMaxIcon';
 import { NousResearchIcon } from '~/common/components/icons/vendors/NousResearchIcon';
 import { NovitaAIIcon } from '~/common/components/icons/vendors/NovitaAIIcon';
+import { UncensoredLabsIcon } from '~/common/components/icons/vendors/UncensoredLabsIcon';
 
 
 // Verified OpenAI-compatible providers that work with the 'openai' dialect
@@ -40,6 +41,7 @@ const OPENAI_COMPATIBLE_PROVIDERS: VerifiedProvider[] = [
   { id: 'nous', label: 'Nous Research', host: 'https://inference-api.nousresearch.com', hostMatch: 'nousresearch.com', category: 'Example Providers', description: 'Hermes models + Portal subscription gateway', docsUrl: 'https://portal.nousresearch.com/', icon: NousResearchIcon },
   { id: 'novita', label: 'Novita AI', host: 'https://api.novita.ai/openai', hostMatch: 'novita.ai', category: 'Example Providers', description: 'Budget open model inference', docsUrl: 'https://novita.ai/docs', icon: NovitaAIIcon },
   { id: 'sarvam', label: 'Sarvam AI', host: 'https://api.sarvam.ai/v2', hostMatch: 'sarvam.ai', category: 'Example Providers', description: 'Indic-language and open-weight models', docsUrl: 'https://docs.sarvam.ai/api/token-factory' },
+  { id: 'uncensoredlabs', label: 'UncensoredLabs', host: 'https://uncensoredlabs.dev', hostMatch: 'uncensoredlabs.dev', category: 'Example Providers', description: 'Abliterated and standard open-weight models', docsUrl: 'https://uncensoredlabs.dev/docs', icon: UncensoredLabsIcon },
   // Example Proxies
   { id: 'cloudflare', label: 'Cloudflare AI Gateway', host: 'https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/openai', hostMatch: 'gateway.ai.cloudflare.com', category: 'Example Proxies', description: 'Caching and analytics gateway', docsUrl: 'https://developers.cloudflare.com/ai-gateway/', icon: CloudflareIcon },
 ];

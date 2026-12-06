@@ -1,5 +1,5 @@
 ---
-description: Update/validate dynamic vendor model parsers (OpenRouter, TogetherAI, Azure, Baseten, Novita, Sarvam, ChutesAI, FireworksAI, LM Studio, LocalAI, FastAPI)
+description: Update/validate dynamic vendor model parsers (OpenRouter, TogetherAI, Azure, Baseten, Novita, Sarvam, UncensoredLabs, ChutesAI, FireworksAI, LM Studio, LocalAI, FastAPI)
 ---
 
 Validate that the dynamic (API-fetched) vendor model parsers are up to date and not silently broken.
@@ -44,6 +44,11 @@ These vendors do NOT have hardcoded model lists - they fetch models from APIs at
 - Known listing gap: `gemma4` is listed as not reasoning, but thinks when sent any effort level.
 - Probe with `SARVAM_API_KEY` (`.env.api-keys`): chat, each effort level, tools, image input and budgets were run live on 2026-11-17.
 - Hostname heuristic: `api.sarvam.ai`.
+
+**UncensoredLabs** - `src/modules/llms/server/openai/models/uncensoredlabs.models.ts`
+- OpenAI-compatible API on `https://uncensoredlabs.dev` (base URL `https://uncensoredlabs.dev/v1`). `GET /v1/models` is public and describes each model; the parser curates nothing.
+- Read: `name`, `owned_by`, `description`, `context_length`, `max_output_tokens`, `capabilities` (`text`, `tools`, `images`, `reasoning`), `reasoning_efforts` (mapped to `llmVndOaiEffort`), `pricing` (`*_nano_per_million` strings converted to USD/1M tokens), `status` (non-`available` hidden).
+- Hostname heuristic: `uncensoredlabs.dev` (exact hostname or subdomain).
 
 **ChutesAI** - `src/modules/llms/server/openai/models/chutesai.models.ts`
 - Custom `max_model_len` field for context window.
