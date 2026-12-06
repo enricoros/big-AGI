@@ -26,7 +26,7 @@ const DEBUG_FLOW = false; // logs client-side checkpoint/retry/continuation flow
 const GENERATED_IMAGES_CONVERT_TO_COMPRESSED = true; // converts PNG to WebP or JPEG to save IndexedDB space
 const GENERATED_IMAGES_COMPRESSION_QUALITY = 0.98;
 const ELLIPSIZE_DEV_ISSUE_MESSAGES = 4096; // for _appendWarnNotice
-const VP_PERSISTENCE_DELAY = 500; // persistence of vision for voidPlaceholders
+const VP_PERSISTENCE_DELAY = 300; // persistence of vision for voidPlaceholders: awaited in the particle chain, once per placeholder removed
 
 /** Placeholders the reassembler manages (progress, follow-ups, controls) - 'notice' placeholders are user-dismissed: never auto-removed or recycled */
 const _isTransientPlaceholder = (f: Parameters<typeof isVoidPlaceholderFragment>[0]) => isVoidPlaceholderFragment(f) && f.part.pType !== 'notice';
