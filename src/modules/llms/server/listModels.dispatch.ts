@@ -43,6 +43,7 @@ import { deepseekModelFilter, deepseekModelSort, deepseekModelToModelDescription
 import { fastAPIHeuristic, fastAPIModels } from './openai/models/fastapi.models';
 import { fireworksAIHeuristic, fireworksAIModelsToModelDescriptions } from './openai/models/fireworksai.models';
 import { groqModelFilter, groqModelSortFn, groqModelToModelDescription, groqValidateModelDefs_DEV } from './openai/models/groq.models';
+import { iteracomputeHeuristic, iteracomputeModelsToModelDescriptions } from './openai/models/iteracompute.models';
 import { llmapiHeuristic, llmapiModelsToModelDescriptions } from './openai/models/llmapi.models';
 import { llmsDeepseekWire, llmsIsNativeOpenAIHost } from '../shared/llm.isomorphic';
 import { minimaxHeuristic, minimaxModelsToModelDescriptions } from './openai/models/minimax.models';
@@ -573,6 +574,10 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
               // [LLM API] OpenAI-compatible gateway with rich model metadata
               if (llmapiHeuristic(oaiUrl))
                 return llmapiModelsToModelDescriptions(openAIWireModelsResponse);
+
+              // [IteraCompute] Multi-model gateway with per-model pricing, limits, and protocol metadata
+              if (iteracomputeHeuristic(oaiUrl))
+                return iteracomputeModelsToModelDescriptions(openAIWireModelsResponse);
 
               // [FastChat] make the best of the little info
               if (fastAPIHeuristic(maybeModels))
