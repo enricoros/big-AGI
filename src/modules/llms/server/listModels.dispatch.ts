@@ -42,6 +42,7 @@ import { cohereModelFilter, cohereModelSort, cohereModelToModelDescription } fro
 import { deepseekModelFilter, deepseekModelSort, deepseekModelToModelDescription } from './openai/models/deepseek.models';
 import { fastAPIHeuristic, fastAPIModels } from './openai/models/fastapi.models';
 import { fireworksAIHeuristic, fireworksAIModelsToModelDescriptions } from './openai/models/fireworksai.models';
+import { inferenceNetHeuristic, inferenceNetModelsToModelDescriptions } from './openai/models/inferencenet.models';
 import { groqModelFilter, groqModelSortFn, groqModelToModelDescription, groqValidateModelDefs_DEV } from './openai/models/groq.models';
 import { llmapiHeuristic, llmapiModelsToModelDescriptions } from './openai/models/llmapi.models';
 import { llmsDeepseekWire, llmsIsNativeOpenAIHost } from '../shared/llm.isomorphic';
@@ -553,6 +554,10 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
               // [FireworksAI] special case for model enumeration
               if (fireworksAIHeuristic(oaiUrl))
                 return fireworksAIModelsToModelDescriptions(maybeModels);
+
+              // [Inference.net] OpenAI-compatible catalog with pricing, modalities, and reasoning efforts
+              if (inferenceNetHeuristic(oaiUrl))
+                return inferenceNetModelsToModelDescriptions(openAIWireModelsResponse);
 
               // [MiniMax] curated table + 0-day arrivals from the live list
               if (minimaxHeuristic(oaiUrl))
