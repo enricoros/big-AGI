@@ -9,7 +9,7 @@
  *   a stream is queued        once: if it is in the queue already it keeps its place, and its update will show the
  *                             latest state
  *   the thread is free        (no update running, the rest over) the first stream in the queue whose own interval has
- *                             passed (15/12 Hz at most) updates: one stream, in a task of the pacer's own, so it shows
+ *                             passed (20/12 Hz at most) updates: one stream, in a task of the pacer's own, so it shows
  *                             the network chunk whole. That is a turn
  *   the turn's task ends      (its render done) the thread rests for as long as the turn took (8 ms to 1 s): updates
  *                             take half of the thread at most, whatever the replies cost and however many stream
@@ -40,8 +40,8 @@ import { Is } from '~/common/util/pwaUtils';
 
 
 // configuration
-// the pace of a stream on its own: 15/12 updates per second works well for 60Hz displays (every 4/5 frames)
-const PACER_STREAM_FPS = Is.Desktop ? 15 : 12; // fewer updates on mobile
+// the pace of a stream on its own: 20/12 updates per second, every 3/5 frames of a 60Hz display
+const PACER_STREAM_FPS = Is.Desktop ? 20 : 12; // fewer updates on mobile
 // after a turn the thread rests for this much of what the turn took: 1 leaves streaming updates half of the thread
 const PACER_REST_FACTOR = 1;
 // ...and for this long at least: the layout and paint of an update come after its task, and are not in the cost measured
@@ -86,8 +86,8 @@ export interface UpdatePacer {
    *
    * Held back, and for a second: every turn waits more than 250 ms past the moment its stream was queued and its own
    * pace allowed it (under about 4 updates per second for each stream), and half of that time or more went to turns
-   * that cost the floor of the rest (8 ms) or more, and to their rests. Six streams are behind from about 26 ms per
-   * update, sixteen from about 10 ms, forty or more from 8 ms. Not when the wait has another cause: many streams whose
+   * that cost the floor of the rest (8 ms) or more, and to their rests. Six streams are behind from about 25 ms per
+   * update, sixteen from about 9 ms, forty or more from 8 ms. Not when the wait has another cause: many streams whose
    * updates cost less than the floor, timers that fire late in a hidden tab, one slow task of the page.
    *
    * The cost of a turn is what the event loop took to reach the next task: the update and its render, and in Safari

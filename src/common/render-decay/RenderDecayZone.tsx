@@ -12,8 +12,8 @@ import { useLabsAdaptiveRendering } from '~/common/stores/store-ux-labs';
  *
  * Too costly is said of a parse, not of the parsing per second: the pacer of streaming updates (updatePacer) decides
  * how often a block is updated, and a higher pace must not turn the same reply lite sooner. Two cases:
- *  - a parse costs a third of the interval of a stream that updates 15 times a second: the block is then worth a third
- *    of the thread on its own
+ *  - a parse costs 22 ms: a block that updates 15 times a second is then worth a third of the thread on its own. The
+ *    value is a constant: it does not follow the pacer's pace
  *  - the pacer is behind: its streams get less than about 4 updates per second each, by what the updates cost. A
  *    smaller parse is then enough, as long as it is a third of what a turn costs: under that a lighter render would
  *    not help (in Safari a turn includes the layout and paint of the update, which on a large page outweigh the
@@ -25,7 +25,7 @@ import { useLabsAdaptiveRendering } from '~/common/stores/store-ux-labs';
 
 // configuration
 const RENDER_DECAY_ENABLED = true; // kill switch
-const DECAY_PARSE_MS = 1000 / 15 / 3; // decays once the parses of the zone average this: 22 ms
+const DECAY_PARSE_MS = 1000 / 15 / 3; // decays once the parses of the zone average this: 22 ms, whatever the pacer's pace
 const DECAY_BEHIND_PARSE_MS = 4; // ...or this, while the pacer is behind
 const DECAY_BEHIND_PARSE_SHARE = 1 / 3; // ...and this share of what a turn of the pacer costs: under it a lighter render barely shortens the turns
 const DECAY_PARSE_AVERAGE = 1 / 10; // the weight of one parse in that average: a single slow parse is not it

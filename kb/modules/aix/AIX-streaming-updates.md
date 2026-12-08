@@ -21,7 +21,7 @@ An update is a store write and the React render it causes, synchronous, in the s
 `src/common/util/updatePacer.ts`, one for the page (`streamingUpdatePacer`): its streams share one thread. The header of the file has the timeline of three streams.
 
 - **Queue.** A call of the paced callback queues its stream for an update. A stream is in the queue once: a later call keeps its place and replaces its arguments, so the update shows the latest state
-- **Turn.** When no update is running and the rest is over, the first stream in the queue whose own interval has passed updates: one stream, in a task of the pacer's own, so it shows a network chunk whole. The interval is 1/15 s on desktop and 1/12 s on mobile
+- **Turn.** When no update is running and the rest is over, the first stream in the queue whose own interval has passed updates: one stream, in a task of the pacer's own, so it shows a network chunk whole. The interval is 1/20 s on desktop and 1/12 s on mobile
 - **Rest.** A turn lasts until the event loop reaches the next task, so its render is in it. The thread then rests for as long as the turn took, 8 ms at least and 1 s at most: updates take half of the thread at most, whatever the replies cost and however many stream. In Safari a turn can include the layout and paint of its update (Results)
 - **Wake.** A turn starts from a call, when a stream in the queue is due, or from the pacer's one timer. Where timers are throttled (a hidden tab) the calls keep the streams updating
 
@@ -39,7 +39,7 @@ Tests: `updatePacer.test.ts` runs the pacer on a mocked clock with real tasks; `
 
 Too costly is said of a parse, not of the parsing per second: the pacer decides how often a block updates, and a higher pace does not turn the same reply lite sooner. A zone decays when the average of its recent parses reaches either:
 
-- 22 ms, a third of a stream's interval at 15 Hz
+- 22 ms: a block that updates 15 times a second is then worth a third of the thread. A constant: it does not follow the pacer's pace
 - 4 ms and a third of what a turn costs, while the pacer is behind (next section)
 
 The setting is Adaptive Rendering (`labsAdaptiveRendering`): 'auto' as above, 'on' always lite, 'off' never, 'debug' as 'auto' with the lite blocks highlighted and the zone's life in the console.
@@ -56,7 +56,7 @@ The signal is the page's, not a zone's. A zone compares its own parse with it: u
 ## Future improvements
 
 - **Several streams per turn.** Store writes in one task render in one React pass and one layout: more updates per second where a turn costs more than its update (Safari), and the rays of a Beam update together. Needs a budget per turn
-- **A pace that follows the cost of an update.** 30 Hz while updates are cheap, easing to 15 Hz as they get costly: smoother text in a single chat or a small Beam. The lite thresholds do not move with it
+- **A pace that follows the cost of an update.** 30 Hz while updates are cheap, easing back as they get costly: smoother text in a single chat or a small Beam. The lite thresholds do not move with it
 - **Final updates through the pacer.** A rest between the full renders of replies that complete together: no timer stall of seconds when the replies of a large Beam complete together (Results, fills). Needs a wake that is not a timer, for a hidden tab
 - **The Call app paced.** `Telephone.tsx` draws its stream and passes no `throttleParallelThreads`: with `aixThrottleUnits`, one render per turn instead of one per particle
 - **`throttleParallelThreads` as on or off.** The pacer reads 0 or not 0: `aixThrottleUnits` and its callers drop a count nothing reads

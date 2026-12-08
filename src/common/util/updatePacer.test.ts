@@ -13,7 +13,8 @@ import { createUpdatePacer, type PacedUpdate } from './updatePacer';
 
 
 // what the pacer promises on desktop: the pace of a stream on its own
-const INTERVAL = 1000 / 15;
+const FPS = 20;
+const INTERVAL = 1000 / FPS;
 
 /** The pacer on the clock these tests move */
 const pacerOnMockedClock = () => createUpdatePacer(() => Date.now());
@@ -80,8 +81,8 @@ describe('updatePacer', () => {
     await particles(1000, [show]);
     show.dispose();
 
-    // 15 per second, fewer by the renders
-    assert.ok(v.shown.length >= 12 && v.shown.length <= 16, `${v.shown.length} updates in 1 s`);
+    // the pace, fewer by the renders
+    assert.ok(v.shown.length >= FPS - 3 && v.shown.length <= FPS + 1, `${v.shown.length} updates in 1 s`);
     for (let i = 1; i < v.shown.length; i++)
       assert.ok(v.shown[i].at - v.shown[i - 1].at >= INTERVAL - 1, `an update came ${v.shown[i].at - v.shown[i - 1].at} ms after the previous one`);
   });
@@ -149,19 +150,19 @@ describe('updatePacer', () => {
     const first = pacer.pace('test', view('first', 2, shown).show);
     const second = pacer.pace('test', view('second', 2, shown).show);
     const t0 = Date.now();
-    first(1); // its next update: from t0 + 66.7
-    await quiet(40);
-    second(1); // its next update: from t0 + 106.7
-    await quiet(10);
+    first(1); // its next update: an interval from t0
+    await quiet(Math.round(0.6 * INTERVAL));
+    second(1); // its next update: 1.6 intervals from t0
+    await quiet(Math.round(0.15 * INTERVAL));
     assert.equal(shown.map(s => s.view).join(' '), 'first second');
 
     // the one that is due later is queued first: the timer is set for it. Then the other is queued
     second(2);
     await nextTask();
     first(2);
-    await quiet(60);
+    await quiet(Math.round(0.9 * INTERVAL));
     const again = shown.find(s => s.view === 'first' && s.value === 2);
-    assert.ok(again && again.at - t0 < 90, `the second update of the first stream came ${again ? again.at - t0 : 'never, in'} ms after its first`);
+    assert.ok(again && again.at - t0 < 1.35 * INTERVAL, `the second update of the first stream came ${again ? again.at - t0 : 'never, in'} ms after its first`);
     first.dispose();
     second.dispose();
   });
@@ -258,7 +259,7 @@ describe('updatePacer', () => {
   });
 
   it('says it is behind once the cost of the updates has held its streams back for a second', async () => {
-    // six streams of 30 ms: a round takes 360 ms, so from the second round on each turn waits 290 ms
+    // six streams of 30 ms: a round takes 360 ms, so from the second round on each turn waits 310 ms
     const pacer = pacerOnMockedClock();
     const shows = ['a', 'b', 'c', 'd', 'e', 'f'].map(name => pacer.pace('test', view(name, 30).show));
     await particles(1200, shows);
@@ -315,11 +316,11 @@ describe('updatePacer', () => {
     assert.equal(spiked.behindTurnMs() > 0, false, 'behind after one slow task');
     spikedShows.forEach(show => show.dispose());
 
-    // one stream alone, 150 ms per update: it waits out 150 ms before each turn, and still updates 3 times a second
+    // one stream alone, 140 ms per update: it waits out 140 ms before each turn, and still updates 3.5 times a second
     const lone = pacerOnMockedClock();
-    const loneShow = lone.pace('test', view('a', 150).show);
+    const loneShow = lone.pace('test', view('a', 140).show);
     await particles(2500, [loneShow]);
-    assert.equal(lone.behindTurnMs() > 0, false, 'behind with one stream of 150 ms per update');
+    assert.equal(lone.behindTurnMs() > 0, false, 'behind with one stream of 140 ms per update');
     loneShow.dispose();
 
     // six streams of 15 ms: a round takes 180 ms, each still updates 5 times a second
@@ -420,8 +421,8 @@ describe('updatePacer', () => {
     await particles(1000, [throws, rejects, works]);
     [throws, rejects, works].forEach(show => show.dispose());
 
-    assert.ok(thrown >= 10 && thrown <= 16, `${thrown} throwing updates in 1 s`);
-    assert.ok(rejected >= 10 && rejected <= 16, `${rejected} rejecting updates in 1 s`);
+    assert.ok(thrown >= FPS - 5 && thrown <= FPS + 1, `${thrown} throwing updates in 1 s`);
+    assert.ok(rejected >= FPS - 5 && rejected <= FPS + 1, `${rejected} rejecting updates in 1 s`);
     assert.ok(v.shown.length >= 10, `${v.shown.length} updates of the stream that works`);
     assert.equal(errors.mock.callCount(), thrown + rejected); // reported, none left unhandled
 

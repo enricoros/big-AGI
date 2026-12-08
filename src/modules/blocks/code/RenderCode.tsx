@@ -57,7 +57,7 @@ export const BLOCK_CODE_FALLBACK_TITLE = ''; // 'Code'
 const CONTEXT_HIGHLIGHT_START = '__AGI_MARK_START__' as const;
 const CONTEXT_HIGHLIGHT_END = '__AGI_MARK_END__' as const;
 
-// Perf: while streaming a large code block, throttle Prism re-highlighting (streaming updates come at up to ~15Hz -> capped here to ~7Hz).
+// Perf: while streaming a large code block, throttle Prism re-highlighting (streaming updates come at up to ~20Hz -> capped here to ~7Hz).
 // Set BYTES to 0 to disable the optimization entirely (zero runtime cost when disabled).
 const PARTIAL_HIGHLIGHT_THROTTLE_BYTES = 8 * 1024;
 const PARTIAL_HIGHLIGHT_THROTTLE_MS = 150;
