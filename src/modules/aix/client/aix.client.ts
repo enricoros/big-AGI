@@ -42,6 +42,9 @@ import { createClientAnthropicFileInlineTransform } from './aix.client.transform
 
 // configuration
 export const DEBUG_PARTICLES = false;
+// The vendors that get the images of the last assistant message whole (up to 3072px), not reduced: Gemini edits from the
+// image bytes it gets back, since its generated images return unsigned. Empty: reduced for every vendor, as before
+const VENDORS_SENT_LAST_IMAGES_WHOLE: readonly DLLM['vId'][] = ['googleai'];
 
 
 export function aixCreateChatGenerateContext(name: AixAPI_Context_ChatGenerate['name'], ref: string | '_DEV_'): AixAPI_Context_ChatGenerate {
@@ -338,7 +341,7 @@ export async function aixChatGenerateContent_DMessage_FromConversation(
     // Aix ChatGenerate Request
     const aixChatContentGenerateRequest: AixAPIChatGenerate_Request = {
       systemMessage: await aixCGR_SystemMessage_FromDMessageOrThrow(chatSystemInstruction),
-      chatSequence: await aixCGR_ChatSequence_FromDMessagesOrThrow(chatHistoryWithoutSystemMessages),
+      chatSequence: await aixCGR_ChatSequence_FromDMessagesOrThrow(chatHistoryWithoutSystemMessages, VENDORS_SENT_LAST_IMAGES_WHOLE.includes(findLLMOrThrow(llmId).vId) ? 'full' : 'reduced'),
       ...(clientOptions.tools?.length ? { tools: clientOptions.tools } : undefined),
       ...(clientOptions.toolsPolicy ? { toolsPolicy: clientOptions.toolsPolicy } : undefined),
     };

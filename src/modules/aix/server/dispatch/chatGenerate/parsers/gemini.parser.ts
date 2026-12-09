@@ -19,6 +19,10 @@ const ENABLE_RECITATIONS_AS_CITATIONS = false;
 // included (an effort is set) by Nano Banana 2.1, 2, 2 Lite and Pro, not by Nano Banana 3. It is reasoning, not content,
 // and reasoning here is text. Off: dropped. On: appended as content, and the chat shows every image twice
 const ENABLE_THOUGHT_IMAGES = false;
+// [Gemini, 2026-12-08] The thought signature of an image part is 1 to 5 MB: more than the image, stored with the chat and
+// sent back on every turn. Off: not kept, and a generated image goes back as a user part, unsigned
+// (SEND_MODEL_IMAGES_AS_USER_PARTS in the Gemini adapter). Text and function call parts keep theirs either way
+const KEEP_IMAGE_THOUGHT_SIGNATURES = false;
 const DEV_DEBUG_MISSING_IDS = Release.IsNodeDevBuild; // not in staging to reduce noise
 
 
@@ -351,7 +355,12 @@ export function createGeminiGenerateContentResponseParser(requestedModelName: st
         }
 
         // Set the thought signature if available
-        thoughtSignature && pt.sendSetVendorState({ p: 'svs', vendor: 'gemini', state: { thoughtSignature } });
+        if (thoughtSignature) {
+          if (!KEEP_IMAGE_THOUGHT_SIGNATURES && 'inlineData' in mPart && mPart.inlineData.mimeType.startsWith('image/'))
+            console.log(`[Gemini] image thought signature not kept (${Math.round(thoughtSignature.length / 1024)} KB)`);
+          else
+            pt.sendSetVendorState({ p: 'svs', vendor: 'gemini', state: { thoughtSignature } });
+        }
       }
 
       // -> Candidates[0] -> Safety Ratings

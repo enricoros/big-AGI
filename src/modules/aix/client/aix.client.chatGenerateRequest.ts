@@ -4,7 +4,7 @@ import { getImageAsset } from '~/common/stores/blob/dblobs-portability';
 
 import { DLLM, LLM_IF_ANT_PromptCaching, LLM_IF_HOTFIX_NoStream, LLM_IF_HOTFIX_NoWebP, LLM_IF_HOTFIX_StripImages, LLM_IF_HOTFIX_StripSys0, LLM_IF_HOTFIX_Sys0ToUsr0 } from '~/common/stores/llms/llms.types';
 import { DMessage, DMessageRole, DMetaReferenceItem, MESSAGE_FLAG_AIX_SKIP, MESSAGE_FLAG_VND_ANT_CACHE_AUTO, MESSAGE_FLAG_VND_ANT_CACHE_USER, messageHasUserFlag } from '~/common/stores/chat/chat.message';
-import { DMessageFragment, DMessageImageRefPart, DMessageZyncAssetReferencePart, hostedResourceMutedText, isContentOrAttachmentFragment, isToolResponseFunctionCallPart, isUnstampedFragment, isVoidThinkingFragment } from '~/common/stores/chat/chat.fragments';
+import { DMessageFragment, DMessageFragmentVendorState, DMessageImageRefPart, DMessageZyncAssetReferencePart, hostedResourceMutedText, isContentOrAttachmentFragment, isToolResponseFunctionCallPart, isUnstampedFragment, isVoidThinkingFragment } from '~/common/stores/chat/chat.fragments';
 import { Is } from '~/common/util/pwaUtils';
 import { convert_Base64WithMimeType_To_Blob, convert_Blob_To_Base64 } from '~/common/util/blobUtils';
 import { imageBlobConvertType, imageBlobResizeIfNeeded, LLMImageResizeMode } from '~/common/util/imageUtils';
@@ -23,6 +23,9 @@ const MODEL_IMAGE_RESCALE_QUALITY = 0.90;
 const AIX_WIRE_IMAGE_MIMETYPES: string[] = ['image/jpeg', 'image/png', 'image/webp']; // keep in sync with InlineImagePart_schema (aix.wiretypes.ts)
 const IGNORE_CGR_NO_IMAGE_DEREFERENCE = true; // set to false to raise an exception, otherwise the CGR will continue skipping the part
 const AUTO_SYSTEM_IMAGES_INDEX = true; // set to false to disable the small index of images (in system instruction)
+// The Gemini thought signature that earlier builds stored on a generated image, 1 to 5 MB each. Off: left out, and said so in the
+// console; Gemini edits from the image as a plain input (SEND_MODEL_IMAGES_AS_USER_PARTS in the Gemini adapter)
+const SEND_GEMINI_IMAGE_THOUGHT_SIGNATURES = false;
 
 
 // AIX <> Simple Text API helpers
@@ -267,6 +270,7 @@ export async function aixCGR_SystemMessage_FromDMessageOrThrow(
 
 export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
   messageSequenceWithoutSystem: Readonly<Pick<Immutable<DMessage>, 'role' | 'fragments' | 'metadata' | 'userFlags'>[]>, // Note: adding the "Pick" to show the low requirement from the DMessage type, as we'll move to simpler APIs soon
+  lastAssistantImages: 'reduced' | 'full' = 'reduced',
   // _assemblyMode: 'complete' = 'complete',
 ): Promise<AixAPIChatGenerate_Request['chatSequence']> {
 
@@ -274,6 +278,11 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
   messageSequenceWithoutSystem = messageSequenceWithoutSystem.filter(m => !messageHasUserFlag(m, MESSAGE_FLAG_AIX_SKIP));
 
   const lastAssistantMessageIndex = messageSequenceWithoutSystem.findLastIndex(m => m.role === 'assistant');
+
+  // the images of the last assistant message: reduced for reading (the default), or 'full' for a model that edits from the
+  // bytes it gets (Gemini: its images go back unsigned) - then only what exceeds 3072px is reduced
+  const lastImageResizeMode = (imageSize: number): LLMImageResizeMode | false =>
+    lastAssistantImages === 'full' ? 'google' : imageSize > 400_000 ? 'openai-high-res' : false;
 
   // reduce history
   // NOTE: we used to have a "systemMessage" here, but we're moving to a more strict API with separate processing of it;
@@ -490,10 +499,11 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
                         const legacyImageRefPart = refPart._legacyImageRefPart;
                         const imageSize = legacyImageRefPart && legacyImageRefPart.dataRef.reftype === 'dblob' ? legacyImageRefPart?.dataRef?.bytesSize ?? 0 : 0;
                         const isLastAssistantMessage = _index === lastAssistantMessageIndex;
-                        const resizeMode = !isLastAssistantMessage ? 'openai-low-res' : imageSize > 400_000 ? 'openai-high-res' : false;
+                        const resizeMode = !isLastAssistantMessage ? 'openai-low-res' : lastImageResizeMode(imageSize);
                         try {
                           const aixPart = await aixConvertZyncImageAssetRefToInlineImageOrThrow(refPart, resizeMode);
-                          modelMessage.parts.push(_vnd ? { ...aixPart, _vnd } : aixPart);
+                          const imageVnd = _withoutGeminiImageSignature(_vnd);
+                          modelMessage.parts.push(imageVnd ? { ...aixPart, _vnd: imageVnd } : aixPart);
                         } catch (error: any) {
                           if (IGNORE_CGR_NO_IMAGE_DEREFERENCE) console.warn(`Zync asset reference from the assistant missing in the chat generation request because: ${error?.message || error?.toString() || 'Unknown error'} - continuing without`);
                           else throw error;
@@ -535,10 +545,11 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
              */
             const imageSize = aPart.dataRef.reftype === 'dblob' ? aPart.dataRef?.bytesSize ?? 0 : 0;
             const isLastAssistantMessage = _index === lastAssistantMessageIndex;
-            const resizeMode = !isLastAssistantMessage ? 'openai-low-res' : imageSize > 400_000 ? 'openai-high-res' : false;
+            const resizeMode = !isLastAssistantMessage ? 'openai-low-res' : lastImageResizeMode(imageSize);
             try {
               const aixPart = await aixConvertImageRefToInlineImageOrThrow(aPart, resizeMode);
-              modelMessage.parts.push(_vnd ? { ...aixPart, _vnd } : aixPart);
+              const imageVnd = _withoutGeminiImageSignature(_vnd);
+              modelMessage.parts.push(imageVnd ? { ...aixPart, _vnd: imageVnd } : aixPart);
             } catch (error: any) {
               if (IGNORE_CGR_NO_IMAGE_DEREFERENCE) console.warn(`Image from the assistant missing in the chat generation request because: ${error?.message || error?.toString() || 'Unknown error'} - continuing without`);
               else throw error;
@@ -687,6 +698,15 @@ export async function aixConvertImageRefToInlineImageOrThrow(imageRefPart: Immut
   }
 
   return _clientCreateAixInlineImagePart(base64Data, mimeType);
+}
+
+/** The vendor state of a generated image, without its Gemini thought signature (SEND_GEMINI_IMAGE_THOUGHT_SIGNATURES). */
+function _withoutGeminiImageSignature<TVnd extends Immutable<DMessageFragmentVendorState>>(vnd: TVnd | undefined): Omit<TVnd, 'gemini'> | TVnd | undefined {
+  const signature = vnd?.gemini?.thoughtSignature;
+  if (SEND_GEMINI_IMAGE_THOUGHT_SIGNATURES || !vnd || !signature) return vnd;
+  console.log(`[AIX] Gemini image thought signature not sent (${Math.round(signature.length / 1024)} KB)`);
+  const { gemini: _dropped, ...others } = vnd;
+  return Object.keys(others).length ? others : undefined;
 }
 
 function _clientCreateAixInlineImagePart(base64: string, mimeType: string): AixParts_InlineImagePart {
