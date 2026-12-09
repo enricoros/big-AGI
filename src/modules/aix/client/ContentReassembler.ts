@@ -633,22 +633,18 @@ export class ContentReassembler {
       return;
     }
 
-    // if for some reason there's no ModelAuxVoidFragment, create one
+    // no ModelAuxVoidFragment to sign: create one - it ends the open text, as reasoning text does, so that text after it
+    // starts its own fragment after it instead of growing the one before
+    this.S._textFragmentIndex = null;
     const fragment = createModelAuxVoidFragment('reasoning', '', signature);
     this._pushFragment(fragment);
   }
 
   private onAddRedactedDataParcel({ _data }: Extract<AixWire_Particles.PartParticleOp, { p: 'trr_' }>): void {
 
-    // add to existing ModelAuxVoidFragment if possible
-    const currentFragment = this.S.fragments[this.S.fragments.length - 1];
-    if (currentFragment && isVoidFragment(currentFragment) && isModelAuxPart(currentFragment.part)) {
-      const appendedPart = { ...currentFragment.part, redactedData: [...(currentFragment.part.redactedData || []), _data] } satisfies DVoidModelAuxPart;
-      this._replaceFragmentAt(this.S.fragments.length - 1, { ...currentFragment, part: appendedPart });
-      return;
-    }
-
-    // create a new ModelAuxVoidFragment for redacted thinking
+    // one ModelAuxVoidFragment per redacted block, as the vendor sent it: never appended to the reasoning before it, so
+    // a stored fragment is one vendor block. It ends the open text, as reasoning text does
+    this.S._textFragmentIndex = null;
     const fragment = createModelAuxVoidFragment('reasoning', '', undefined, [_data]);
     this._pushFragment(fragment);
   }
