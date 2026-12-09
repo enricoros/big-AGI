@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it, mock } from 'node:test';
 
-// relative imports: the root tsconfig excludes tests, so the IDE's inferred project has no '~' paths (tsx and tools/tsconfig do)
 import { AixWire_Particles } from '../../api/aix.wiretypes';
 import { aixIssue, type DAixIssue } from '../../../shared/aix.issues';
 

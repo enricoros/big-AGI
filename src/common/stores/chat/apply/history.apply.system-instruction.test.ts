@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-// relative imports: the root tsconfig excludes tests, so the IDE's inferred project has no '~' paths (tsx and tools/tsconfig do)
 import type { Immutable } from '../../../types/immutable.types';
 
 import { createDMessageTextContent, DMessage, messageFragmentsReduceText } from '../chat.message';

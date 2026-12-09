@@ -6,7 +6,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, test } from 'node:test';
 
-// relative imports: the root tsconfig excludes tests, so the IDE's inferred project has no '~' paths (tsx and tools/tsconfig do)
 import type { DMessageGenerator } from '../../../common/stores/chat/chat.message';
 
 import type { AixAPI_Access, AixAPI_Model, AixAPIChatGenerate_Request, AixWire_Particles } from '../server/api/aix.wiretypes';

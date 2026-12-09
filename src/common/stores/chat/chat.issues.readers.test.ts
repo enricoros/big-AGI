@@ -5,7 +5,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-// relative imports: the root tsconfig excludes tests, so the IDE's inferred project has no '~' paths (tsx and tools/tsconfig do)
 import type { DLLM } from '../llms/llms.types';
 import { aixIssue, aixIssuePlainText, DAixIssue } from '../../../modules/aix/shared/aix.issues';
 import { aixIssueReplayText } from '../../../modules/aix/shared/aix.issues.policy';

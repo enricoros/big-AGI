@@ -7,7 +7,6 @@ import { after, before, describe, it, mock } from 'node:test';
 
 import { TRPCClientError } from '@trpc/client';
 
-// relative imports: the root tsconfig excludes tests, so the IDE's inferred project has no '~' paths (tsx and tools/tsconfig do)
 import type { DMessageGenerator } from '../../../common/stores/chat/chat.message';
 import { createAixIssueContentFragment, createTextContentFragment, DMessageContentFragment } from '../../../common/stores/chat/chat.fragments';
 import { TRPCClientFetchError } from '../../../common/util/fetchFailures';
