@@ -795,8 +795,9 @@ export namespace GeminiWire_API_Generate_Content {
   const groundingMetadata_Segment_schema = z.object({
     partIndex: z.number().int().optional(),
     startIndex: z.number().int().optional(),
-    endIndex: z.number().int(),
-    text: z.string(),
+    // [Gemini, 2026-12-09] a support of an empty text part arrives as `"segment": {}` (gemini-4-carbon with search): zero and empty values are left out
+    endIndex: z.number().int().optional(),
+    text: z.string().optional(),
   });
 
   const UrlRetrievalStatus_enum = z.enum([

@@ -51,7 +51,6 @@ Tests: `.../chatGenerate/chatGenerate.replay.test.ts` holds the captures to the 
 ### Parse: Gemini (`P/gemini.parser.ts`, `P/gemini.interactions.parser.ts`)
 
 - [ ] **P24** (urgent) `toolCall`/`toolResponse` (hosted search, URL context) become `vp`, args cut to 512 chars, never stored (70/70 signed parts lost); their signatures land on the previous fragment. The next turn re-searches or cites URLs absent from the wire
-- [ ] **P67** (high) A grounding support with an empty `segment` fails the event schema (`endIndex` and `text` are required), and the stream ends there with a `dispatch-parse` issue: the rest of the reply is lost (Gemini 4 Carbon with search, 1/4 runs, 2026-12-09)
 - [ ] **P44** (medium) Audio rewrapped as WAV: Gemini TTS already returns WAV, so the inner header and C2PA chunk become samples (audible click, provenance lost); Chat Completions PCM16 wrap is lossless
 - [ ] **P26** (medium) Non-media `inlineData` downloaded, bytes not stored; the breadcrumb replays as model text
 - [ ] **P25** (medium) Grounding becomes message-wide citations; `groundingSupports`, `searchEntryPoint`, `citationMetadata`, `retrievalMetadata` dropped; a chunk without `web` fails the parse
