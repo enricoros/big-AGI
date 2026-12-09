@@ -23,7 +23,9 @@ notes on earlier checks, no defense, no summary of the diff.
 The definition and the reply text are in the triage prompt (`claude-issue-triage.yml`, step 0). For a pull request,
 count the author's pull requests with `gh search prs --author <login>`. One that adds or promotes a product (a provider,
 a preset, a docs mention) counts toward a campaign even when its code is written for this repository: an agent writes
-that at no cost. One that fixes a defect here is judged as a fix, under Paid and affiliated work.
+that at no cost. One that only fixes a defect here, adding and promoting nothing, is judged as a fix, under Paid and affiliated work;
+a fix that also adds or promotes the product counts toward the campaign. A provider pull request that meets the
+first rule under Providers is judged as a provider, not closed.
 
 A campaign is the only case the check closes on its own, and it adds the `campaign` label, which groups campaigns
 across issues and pull requests. Every other verdict waits for the owner.
@@ -32,6 +34,9 @@ across issues and pull requests. Every other verdict waits for the owner.
 
 A pull request that adds a provider, as a host preset or a dynamic backend:
 
+- Reviewed once the provider's own website, docs or GitHub present big-AGI as a supported client, with setup steps
+  (host, key, a model), and the pull request links that page: it shows the provider uses and maintains the
+  integration on its side. Until then, `FIX FIRST`
 - `DECLINE` a new registered vendor for an OpenAI-compatible API; rule and reasons in [LLM-vendor-integration.md](../modules/LLM-vendor-integration.md)
 - `ACCEPT` needs proof, all of it in the pull request:
   - the dynamic backend path of that guide
@@ -42,7 +47,7 @@ A pull request that adds a provider, as a host preset or a dynamic backend:
 ### Paid and affiliated work
 
 - `DECLINE` a pull request the author is paid for on merge (bounties, pay-per-merge programs)
-- An author who works for, or is paid by, the product a change touches says so in the pull request; undisclosed is `DECLINE`
+- An author who works for, or is paid by, the product a change touches says so in the pull request; when it is missing, the check asks for it (`FIX FIRST`)
 - Disclosed and a real fix: judged as any fix. Promotional text for the product comes out first (`FIX FIRST`); naming it as one option among alternatives is fine
 
 ### Code
