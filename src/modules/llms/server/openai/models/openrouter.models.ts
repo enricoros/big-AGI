@@ -243,8 +243,9 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
   if (model.architecture?.input_modalities?.includes('video') && model.id.includes('gemini'))
     interfaces.push(LLM_IF_Inputs_Video);
 
-  // output: image
-  if (model.architecture?.output_modalities?.includes('image'))
+  // output: image - not for the `openrouter/*` routers: the catalog lists `["text","image"]` for Auto, but asking
+  // for `modalities: [..., "image"]` is a 404 "No endpoints found" (measured 2026-12-09); without it they route freely
+  if (model.architecture?.output_modalities?.includes('image') && !model.id.startsWith('openrouter/'))
     interfaces.push(LLM_IF_Outputs_Image);
   // output: audio
   if (model.architecture?.output_modalities?.includes('audio'))
