@@ -13,7 +13,7 @@ export function minimaxHeuristic(urlOrHost: string | undefined): boolean {
   return !!urlOrHost && (urlOrHost.includes('minimax.io') || minimaxIsMainland(urlOrHost));
 }
 
-/** Mainland China API hosts: api.minimax.cn and api.minimaxi.com. */
+/** Mainland China API hosts: api.minimax.cn and api.minimaxi.com. They bill in CNY, so the curated USD prices do not apply. */
 export function minimaxIsMainland(urlOrHost: string | undefined): boolean {
   return !!urlOrHost && (urlOrHost.includes('minimax.cn') || urlOrHost.includes('minimaxi.com'));
 }
@@ -194,7 +194,7 @@ const _minimaxUnlistedIds: string[] = ['MiniMax-M1'] satisfies LlmsMiniMaxModelI
  * NVIDIA NIM convention): the app shows it at once, and the registry sync records and announces it without publishing it.
  * An empty list (the dispatch tolerates a failed or refused /v1/models) yields exactly the curated table.
  */
-export function minimaxModelsToModelDescriptions(maybeModels: { id?: unknown }[]): ModelDescriptionSchema[] {
+export function minimaxModelsToModelDescriptions(maybeModels: { id?: unknown }[], mainland: boolean): ModelDescriptionSchema[] {
   const apiIds = maybeModels.map(m => m.id).filter((id): id is string => typeof id === 'string');
   const knownIds = new Set<string>(_knownMiniMaxModels.map(m => m.id));
 
@@ -212,6 +212,9 @@ export function minimaxModelsToModelDescriptions(maybeModels: { id?: unknown }[]
       interfaces: [LLM_IF_OAI_Chat],
     }));
 
+  // mainland: no price rather than a converted one, which would drift with the exchange rate
+  const curated = mainland ? _knownMiniMaxModels.map(({ chatPrice, ...model }) => model) : _knownMiniMaxModels;
+
   // table order is the display order; 0-day arrivals sort last
-  return [..._knownMiniMaxModels, ...arrivals];
+  return [...curated, ...arrivals];
 }

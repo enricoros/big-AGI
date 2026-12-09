@@ -45,7 +45,7 @@ import { fireworksAIHeuristic, fireworksAIModelsToModelDescriptions } from './op
 import { groqModelFilter, groqModelSortFn, groqModelToModelDescription, groqValidateModelDefs_DEV } from './openai/models/groq.models';
 import { llmapiHeuristic, llmapiModelsToModelDescriptions } from './openai/models/llmapi.models';
 import { llmsDeepseekWire, llmsIsNativeOpenAIHost } from '../shared/llm.isomorphic';
-import { minimaxHeuristic, minimaxModelsToModelDescriptions } from './openai/models/minimax.models';
+import { minimaxHeuristic, minimaxIsMainland, minimaxModelsToModelDescriptions } from './openai/models/minimax.models';
 import { nousResearchHeuristic, nousResearchModelsToModelDescriptions } from './openai/models/nousresearch.models';
 import { novitaHeuristic, novitaModelsToModelDescriptions } from './openai/models/novita.models';
 import { nvidiaNIMHeuristic, nvidiaNIMModelsToModelDescriptions } from './openai/models/nvidianim.models';
@@ -556,7 +556,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
 
               // [MiniMax] curated table + 0-day arrivals from the live list
               if (minimaxHeuristic(oaiUrl))
-                return minimaxModelsToModelDescriptions(maybeModels);
+                return minimaxModelsToModelDescriptions(maybeModels, minimaxIsMainland(oaiUrl));
 
               // [Nous Research] Nous Portal gateway - OpenRouter-style catalog, reuses the OpenRouter mapper
               if (nousResearchHeuristic(oaiUrl))
