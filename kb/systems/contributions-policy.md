@@ -1,0 +1,52 @@
+# Contributions policy
+
+What `@claude policy check` applies to an issue or pull request from outside the project, and the shape of its reply.
+The check runs when the owner asks for it; issue triage runs on its own (`.github/workflows/claude-issue-triage.yml`).
+
+## Reply
+
+First line, one of:
+
+- `ACCEPT` - meets every rule below
+- `FIX FIRST` - acceptable once the listed items change
+- `DECLINE` - a rule below excludes it
+- `CLOSED` - a campaign, closed by the check
+
+Then at most six bullets: the rule that decided, what to change, what was not verified. No defense, no argument, no
+summary of the diff.
+
+## Rules
+
+### Campaigns
+
+The definition and the reply text are in the triage prompt (`claude-issue-triage.yml`, step 0). They apply to pull
+requests the same way; count the author's pull requests with `gh search prs --author <login>`.
+
+A campaign is the only case the check closes on its own. Every other verdict waits for the owner.
+
+### Providers
+
+A pull request that adds a provider, as a host preset or a dynamic backend:
+
+- `DECLINE` a new registered vendor for an OpenAI-compatible API; rule and reasons in [LLM-vendor-integration.md](../modules/LLM-vendor-integration.md)
+- `ACCEPT` needs proof, all of it in the pull request:
+  - the dynamic backend path of that guide
+  - a description that matches the provider's own pages: no privacy, hosting or performance claim those pages do not make
+  - a model list, a chat completion and a streamed reply, run through big-AGI against the provider
+- Any OpenAI-compatible host already works without a preset (Models > OpenAI, custom host): a preset adds discovery only
+
+### Paid and affiliated work
+
+- `DECLINE` a pull request the author is paid for on merge (bounties, pay-per-merge programs)
+- An author who works for, or is paid by, the product a change touches says so in the pull request; undisclosed is `DECLINE`
+- Disclosed and a real fix: judged as any fix. Promotional text for the product comes out first (`FIX FIRST`); naming it as one option among alternatives is fine
+
+### Code
+
+- The rules of `CLAUDE.md`, and the KB document of the area touched
+- `main` takes the open-source app; hosted features are out of scope
+- The check cannot run code from an outside pull request: it lists what it did not run (type check, lint, tests) and does not repeat the author's numbers as verified
+
+## Limits
+
+The check never merges and never approves.

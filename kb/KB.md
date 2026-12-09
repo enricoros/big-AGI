@@ -64,6 +64,9 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[LLM-parameters-system.md](systems/LLM-parameters-system.md)** - Language model parameter flow across the system
 - **[LLM-vendor-integration.md](modules/LLM-vendor-integration.md)** - Adding new LLM providers
 
+#### Contributions
+- **[contributions-policy.md](systems/contributions-policy.md)** - what `@claude policy check` applies to outside issues and pull requests: verdict line (ACCEPT, FIX FIRST, DECLINE, CLOSED), campaigns, providers, paid and affiliated work, code
+
 ### KB Guidelines
 
 #### Writing Style
