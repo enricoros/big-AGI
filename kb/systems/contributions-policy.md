@@ -5,15 +5,16 @@ The check runs when the owner asks for it; issue triage runs on its own (`.githu
 
 ## Reply
 
-First line, one of:
+Brief: the author reads it, and its agent works through every line. First line, one of:
 
 - `ACCEPT` - meets every rule below
 - `FIX FIRST` - acceptable once the listed items change
 - `DECLINE` - a rule below excludes it
 - `CLOSED` - a campaign, closed by the check
 
-Then at most six bullets: the rule that decided, what to change, what was not verified. No defense, no argument, no
-summary of the diff.
+Then at most three bullets, one line each: the rule that decided, and each change to make. For `CLOSED`, one line:
+the repository count and the policy link. Nothing else: no evidence, no file excerpts, no list of what was not run, no
+notes on earlier checks, no defense, no summary of the diff.
 
 ## Rules
 
@@ -48,7 +49,7 @@ A pull request that adds a provider, as a host preset or a dynamic backend:
 
 - The rules of `CLAUDE.md`, and the KB document of the area touched
 - `main` takes the open-source app; hosted features are out of scope
-- The check cannot run code from an outside pull request: it lists what it did not run (type check, lint, tests) and does not repeat the author's numbers as verified
+- The check cannot run code from an outside pull request, and never repeats the author's test results as verified
 
 ## Limits
 
