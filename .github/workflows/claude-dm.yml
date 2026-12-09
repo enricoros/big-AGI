@@ -66,6 +66,7 @@ jobs:
             --model claude-fable-5-2
             --max-turns 300
             --permission-mode acceptEdits
+            --append-system-prompt "A policy check applies kb/systems/contributions-policy.md. A pull request from a fork keeps its own older kb/, which can lack that file: then read it from https://raw.githubusercontent.com/enricoros/big-AGI/main/kb/systems/contributions-policy.md"
             --allowedTools "Read,Grep,Glob,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)"
 
       # The action skips some events (e.g. fork PRs without allow_fork_prs) with a warning and a green step: make that red
