@@ -1,7 +1,6 @@
 import { LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 import { Release } from '~/common/app.release';
 
-import { llmsHostnameMatches } from '../../../shared/llm.isomorphic';
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../../models.mappings';
 
@@ -9,9 +8,14 @@ import { llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../
 export type LlmsMiniMaxModelId = typeof _knownMiniMaxModels[number]['id'];
 
 
-// [MiniMax] URL/host heuristic for OpenAI-compatible detection
+// [MiniMax] URL/host heuristic for OpenAI-compatible detection: international (minimax.io) and mainland hosts
 export function minimaxHeuristic(urlOrHost: string | undefined): boolean {
-  return llmsHostnameMatches(urlOrHost, 'api.minimax.io') || llmsHostnameMatches(urlOrHost, 'api.minimax.cn');
+  return !!urlOrHost && (urlOrHost.includes('minimax.io') || minimaxIsMainland(urlOrHost));
+}
+
+/** Mainland China API hosts: api.minimax.cn and api.minimaxi.com. */
+export function minimaxIsMainland(urlOrHost: string | undefined): boolean {
+  return !!urlOrHost && (urlOrHost.includes('minimax.cn') || urlOrHost.includes('minimaxi.com'));
 }
 
 

@@ -108,7 +108,6 @@ export const LLMS_DEFS_EXTRA_BUCKETS = {
   // untracked here (owner decision: lookalike hosts do not roll on those - bump `epoch` for a roll).
   _openaiCompat: {
     files: [
-      '../shared/llm.isomorphic.ts',
       'openai/models/arceeai.models.ts',
       'openai/models/baseten.models.ts',
       'openai/models/chutesai.models.ts',
