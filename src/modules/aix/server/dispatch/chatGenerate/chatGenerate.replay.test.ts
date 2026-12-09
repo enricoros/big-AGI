@@ -2096,6 +2096,30 @@ describe('Bedrock Converse', () => {
   ];
   const USAGE = event('metadata', { usage: { inputTokens: 12, outputTokens: 4, totalTokens: 16 }, metrics: { latencyMs: 100 } });
 
+  // in development such a kind fails the parse (see the top of this file): the row after this one
+  test('a delta or a block of a kind that is not listed is skipped in production: the text around it arrives, the reply completes', async () => {
+    const stream = await demuxed([
+      ...START_AND_TEXT,
+      event('contentBlockDelta', { contentBlockIndex: 0, delta: { citation: { title: 'A page', sourceContent: [{ text: 'half' }] } } }),
+      event('contentBlockDelta', { contentBlockIndex: 0, delta: { text: ' and the second.' } }),
+      event('contentBlockStop', { contentBlockIndex: 0 }),
+      event('messageStop', { stopReason: 'end_turn' }),
+      USAGE,
+    ]);
+    const body = JSON.stringify({
+      output: { message: { role: 'assistant', content: [{ text: 'The first half and the second.' }, { guardContent: { text: { text: 'checked' } } }] } },
+      stopReason: 'end_turn', usage: { inputTokens: 12, outputTokens: 4, totalTokens: 16 },
+    });
+
+    for (const [response, streaming, createParser] of [[stream, true, createBedrockConverseStreamParser], [body, false, createBedrockConverseParserNS]] as const) {
+      Object.assign(process.env, { NODE_ENV: 'production' });
+      const { particles } = await replay([response], streaming, createParser).finally(() => Object.assign(process.env, { NODE_ENV: 'development' }));
+      assert.equal(particles.filter(isText).map(op => op.t).join(''), 'The first half and the second.');
+      assert.deepEqual(issueTexts(particles), []);
+      assert.equal(theEnd(particles).tokenStopReason, 'ok');
+    }
+  });
+
   test('an exception frame fails the reply in the vendor\'s words, its type as the code, and keeps what came before', async () => {
     const exception = awsFrame({ ':exception-type': 'modelStreamErrorException', ':content-type': 'application/json', ':message-type': 'exception' },
       JSON.stringify({ message: 'The model stream failed.', originalStatusCode: 424, originalMessage: 'Upstream model error' }));

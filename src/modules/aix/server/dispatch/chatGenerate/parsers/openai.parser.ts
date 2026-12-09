@@ -375,10 +375,10 @@ export function createOpenAIChatCompletionsChunkParser(ortFetchCountable = false
       if (delta.annotations !== undefined) {
 
         if (Array.isArray(delta.annotations)) {
-          for (const { type: annotationType, url_citation: urlCitation } of delta.annotations) {
-            if (annotationType !== 'url_citation')
-              throw new Error(`unexpected annotation type: ${annotationType}`);
-            pt.appendUrlCitation(urlCitation.title, urlCitation.url, undefined, urlCitation.start_index, urlCitation.end_index, undefined, undefined);
+          for (const annotation of delta.annotations) {
+            if (!annotation) continue; // not a url citation
+            const urlCitation = annotation.url_citation;
+            pt.appendUrlCitation(urlCitation.title || urlCitation.url, urlCitation.url, undefined, urlCitation.start_index, urlCitation.end_index, undefined, undefined);
           }
         } else {
           // we don't abort for this issue - for our users
@@ -603,10 +603,10 @@ export function createOpenAIChatCompletionsParserNS(ortFetchCountable = false): 
       if (message.annotations !== undefined) {
 
         if (Array.isArray(message.annotations)) {
-          for (const { type: annotationType, url_citation: urlCitation } of message.annotations) {
-            if (annotationType !== 'url_citation')
-              throw new Error(`unexpected annotation type: ${annotationType}`);
-            pt.appendUrlCitation(urlCitation.title, urlCitation.url, undefined, urlCitation.start_index, urlCitation.end_index, undefined, undefined);
+          for (const annotation of message.annotations) {
+            if (!annotation) continue; // not a url citation
+            const urlCitation = annotation.url_citation;
+            pt.appendUrlCitation(urlCitation.title || urlCitation.url, urlCitation.url, undefined, urlCitation.start_index, urlCitation.end_index, undefined, undefined);
           }
         } else {
           // we don't abort for this issue

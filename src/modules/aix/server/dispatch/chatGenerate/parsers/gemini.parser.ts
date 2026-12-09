@@ -260,11 +260,16 @@ export function createGeminiGenerateContentResponseParser(requestedModelName: st
             if (DEV_DEBUG_MISSING_IDS && !fcId)
               console.log('[DEV] Gemini functionCall missing id for:', fcName);
 
-            // Validate the function call arguments - we expect a JSON object, not just any JSON value
-            if (!fcArgs || typeof fcArgs !== 'object')
-              console.warn(`[Gemini] Invalid function call arguments: ${JSON.stringify(fcArgs)} for ${fcName}`);
-            else
-              pt.startFunctionCallInvocation(fcId ?? null, fcName, 'json_object', fcArgs);
+            // The arguments are a JSON object. None at all is a call without arguments: the wire leaves empty values out
+            if (fcArgs === undefined || fcArgs === null)
+              fcArgs = {};
+            // Any other JSON value is not a call that can be made: skipped whole, signature included, which without its
+            // call would be stored on the fragment before it
+            if (typeof fcArgs !== 'object') {
+              aixResilientUnknownValue('Gemini', 'functionCallArgs', { name: fcName, args: fcArgs });
+              continue;
+            }
+            pt.startFunctionCallInvocation(fcId ?? null, fcName, 'json_object', fcArgs);
             pt.endMessagePart();
             break;
 

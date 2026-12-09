@@ -307,7 +307,7 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
             : delta.type === 'input_json_delta' ? `json_len=${delta.partial_json.length}`
               : delta.type === 'thinking_delta' ? `len=${delta.thinking.length}`
                 : delta.type === 'signature_delta' ? `sig=${delta.signature}`
-                  : delta.type === 'citations_delta' ? `citation_type=${delta.citation.type}`
+                  : delta.type === 'citations_delta' ? `citation_type=${(delta.citation as { type?: unknown } | null)?.type}`
                     : (delta as any)?.type;
           console.log(`ant content_block_delta[${index}]: type=${delta.type}, ${debugInfo}`);
         }
@@ -355,13 +355,13 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
           case 'citations_delta':
             // Citations arrive incrementally during streaming - add to current text block
             if (contentBlock.type === 'text') {
-              const citation = delta.citation;
+              const citation = AnthropicWire_Blocks._TextBlockCitations_schema.safeParse(delta.citation).data; // undefined: a type this build does not read
               // Keep the citation on the accumulated block: a pause_turn continuation echoes this block, and the
               // preserved-thinking check binds every later thinking block to the turn's content as generated -
               // a cited text block replayed without its citations reads as an edit and drops all thinking after it
               // (verified 2026-09-23: 'prefix_binding_mismatch' on the next thinking block; clean with citations kept)
-              (contentBlock.citations ??= []).push(citation);
-              if (citation.type === 'web_search_result_location') {
+              (contentBlock.citations ??= []).push(delta.citation);
+              if (citation?.type === 'web_search_result_location') {
                 // Web search citation from server-side search
                 pt.appendUrlCitation(
                   citation.title || citation.url,
@@ -586,8 +586,9 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
           pt.appendText(contentBlock.text);
           // Handle citations if present (non-streaming mode has all citations attached)
           if (contentBlock.citations && Array.isArray(contentBlock.citations)) {
-            for (const citation of contentBlock.citations) {
-              if (citation.type === 'web_search_result_location') {
+            for (const sentCitation of contentBlock.citations) {
+              const citation = AnthropicWire_Blocks._TextBlockCitations_schema.safeParse(sentCitation).data; // undefined: a type this build does not read
+              if (citation?.type === 'web_search_result_location') {
                 pt.appendUrlCitation(
                   citation.title || citation.url,
                   citation.url,

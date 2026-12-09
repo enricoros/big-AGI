@@ -1,7 +1,8 @@
+import { aixResilientUnknownValue } from '../../../api/aix.resilience';
 import type { ChatGenerateParseFunction } from '../chatGenerate.dispatch';
 import type { IParticleTransmitter, ParticleDialectIssue } from './IParticleTransmitter';
 
-import { BedrockConverseWire_API } from '../../wiretypes/bedrock-converse.wiretypes';
+import { BedrockConverseWire_API, BedrockConverseWire_Blocks } from '../../wiretypes/bedrock-converse.wiretypes';
 
 
 /**
@@ -51,7 +52,13 @@ export function createBedrockConverseStreamParser(): ChatGenerateParseFunction {
       }
 
       case 'contentBlockDelta': {
-        const { contentBlockIndex: _, delta } = BedrockConverseWire_API.event_ContentBlockDelta_schema.parse(parsed);
+        // a delta of a kind that is not listed (citations, ..) is skipped: failing here would cut the reply at this event
+        const event = BedrockConverseWire_API.event_ContentBlockDelta_schema.safeParse(parsed);
+        if (!event.success) {
+          aixResilientUnknownValue('Bedrock.Converse', 'contentBlockDelta', parsed);
+          break;
+        }
+        const { delta } = event.data;
         if ('text' in delta) {
           // Text delta
           pt.appendText(delta.text);
@@ -130,7 +137,13 @@ export function createBedrockConverseParserNS(): ChatGenerateParseFunction {
 
     // Process content blocks
     const contentBlocks = response.output.message.content;
-    for (const block of contentBlocks) {
+    for (const sentBlock of contentBlocks) {
+      // each block is read by itself: one of a kind that is not listed (guard content, ..) is skipped
+      const { data: block } = BedrockConverseWire_Blocks.ContentBlock_schema.safeParse(sentBlock);
+      if (!block) {
+        aixResilientUnknownValue('Bedrock.Converse-NS', 'contentBlock', sentBlock);
+        continue;
+      }
       if ('text' in block) {
         pt.appendText(block.text);
       } else if ('toolUse' in block) {

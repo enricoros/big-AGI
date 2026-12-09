@@ -130,9 +130,15 @@ export namespace OpenAIWire_ContentParts {
     url_citation: z.object({
       start_index: z.number().optional(),
       end_index: z.number().optional(),
-      title: z.string(),
+      title: z.string().nullish(), // absent on some hosts: the parser falls back to the url
       url: z.string(),
     }),
+  });
+
+  /** In a response: an annotation that is not this one (file_citation, ..) is null, to be ignored, where it would fail the whole reply */
+  export const OpenAI_AnnotationObjectOrNull_schema = OpenAI_AnnotationObject_schema.nullable().catch((ctx) => {
+    console.log('[DEV] AIX: OpenAI: unknown annotation, ignoring:', (ctx.value as any)?.type);
+    return null;
   });
 
   // [OpenRouter, 2025-01-20] Reasoning details - structured reasoning output
@@ -667,7 +673,7 @@ export namespace OpenAIWire_API_Chat_Completions {
      * [OpenAI, 2025-03-11] Annotations
      * This is a full assistant message, which is parsed by the non-streaming parser.
      */
-    annotations: z.array(OpenAIWire_ContentParts.OpenAI_AnnotationObject_schema).nullable().optional(),
+    annotations: z.array(OpenAIWire_ContentParts.OpenAI_AnnotationObjectOrNull_schema).nullable().optional(),
 
     /**
      * [OpenAI, 2024-10-17] Audio output (non-streaming only)
@@ -826,7 +832,7 @@ export namespace OpenAIWire_API_Chat_Completions {
      * [OpenAI, 2025-03-11] Annotations
      * not documented yet in the API guide; shall improve this once defined
      */
-    annotations: z.array(OpenAIWire_ContentParts.OpenAI_AnnotationObject_schema).optional(),
+    annotations: z.array(OpenAIWire_ContentParts.OpenAI_AnnotationObjectOrNull_schema).optional(),
     /**
      * [OpenAI, 2024-10-17] Audio streaming
      * NOTE: this has been observed from the stream on 2025-10-13 - seems the same as the NS version

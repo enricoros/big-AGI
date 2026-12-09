@@ -210,7 +210,9 @@ export namespace AnthropicWire_Blocks {
   export const TextBlock_schema = _CommonBlock_schema.extend({
     type: z.literal('text'),
     text: z.string(), // minLength is 1 for requests, 0 for responses. max for responses is 5000000 - we keep this forward compatible
-    citations: z.array(_TextBlockCitations_schema).nullish(), // nullish is okay for I/O
+    // Kept as sent, of any type: a cited block is echoed back with its citations, and one the vendor adds must not fail
+    // the block. Read a citation through _TextBlockCitations_schema
+    citations: z.array(z.unknown()).nullish(), // nullish is okay for I/O
   });
 
   export const ThinkingBlock_schema = z.object({
@@ -746,7 +748,7 @@ export namespace AnthropicWire_Skills {
     /** Skills that were loaded in the container */
     skills: z.array(z.object({
       skill_id: z.string(),
-      type: z.enum(['anthropic', 'custom']),
+      type: z.enum(['anthropic', 'custom']).or(z.string()),
       version: z.string(), // loaded version
     })).nullish(),
   });
@@ -1279,10 +1281,10 @@ export namespace AnthropicWire_API_Message_Create {
         web_search_requests: z.number(),
         tool_search_requests: z.number().optional(), // [Anthropic, 2025-11-24] Tool Search Tool usage
       }).nullish(),
-      service_tier: z.enum(['standard', 'priority', 'batch']).nullish(),
+      service_tier: z.enum(['standard', 'priority', 'batch']).or(z.string()).nullish(), // .or(string): a tier added by the vendor must not fail the event
       // [Anthropic, fast-mode-2026-02-01] actual speed used - on every first-party response, 'standard' when the request had no `speed`
       // (Opus 4.6 reports 'standard' on its silent fast->standard fallback); absent on Bedrock, which never takes `speed`
-      speed: z.enum(['fast', 'standard']).nullish(),
+      speed: z.enum(['fast', 'standard']).or(z.string()).nullish(),
       inference_geo: z.string().nullish(),
     }),
 
@@ -1382,7 +1384,7 @@ export namespace AnthropicWire_API_Message_Create {
     z.object({
       // created by the hosted web_search tool, at least, in which case the citation is: Extract<typeof _TextBlockCitations_schema, { type: 'web_search_result_location' }>
       type: z.literal('citations_delta'),
-      citation: AnthropicWire_Blocks._TextBlockCitations_schema,
+      citation: z.unknown(), // kept as sent: see TextBlock_schema.citations
     }),
   ]);
 

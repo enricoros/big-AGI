@@ -141,7 +141,11 @@ export namespace BedrockConverseWire_API {
   export type Response = z.infer<typeof Response_schema>;
   export const Response_schema = z.object({
     output: z.object({
-      message: BedrockConverseWire_Messages.Message_schema,
+      message: BedrockConverseWire_Messages.Message_schema.extend({
+        // kept as sent: the parser reads each block by itself (ContentBlock_schema), so that a kind AWS adds (guard content,
+        // citations) is one block skipped, not the whole response failing to parse
+        content: z.array(z.unknown()),
+      }),
     }),
     stopReason: z.enum(['end_turn', 'tool_use', 'max_tokens', 'stop_sequence', 'guardrail_intervened', 'content_filtered']).or(z.string()),
     usage: _ResponseUsage_schema,
