@@ -63,7 +63,11 @@ export function llmsServerKeyForHost(clientHost: string | null | undefined, serv
   return clientBase && serverHosts.some(host => _hostNormalizedBase(host) === clientBase) ? serverKey : '';
 }
 
-/** `origin + path` (one trailing slash dropped, as llmsFixupHost does), or null for anything that could alter the request URL. */
+/**
+ * `origin + path` (one trailing slash dropped, as llmsFixupHost does), or null for anything that could alter the request URL.
+ * A trailing API version is dropped too: llmsApiUrl sends 'https://h/openai/v1' and 'https://h/openai' to the same URLs, and
+ * vendor docs give the versioned form.
+ */
 function _hostNormalizedBase(host: string): string | null {
   // only printable ASCII, and no '?', '#', '@', '\\', '%': those would change how `host + apiPath` resolves
   if (/[^\x21-\x7e]|[?#@\\%]/.test(host)) return null;
@@ -72,7 +76,8 @@ function _hostNormalizedBase(host: string): string | null {
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
     if (url.username || url.password || url.search || url.hash) return null;
     const path = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname;
-    return url.origin + path;
+    const base = url.origin + path;
+    return _HOST_VERSION_RE.exec(base)?.[1] ?? base;
   } catch {
     return null;
   }
