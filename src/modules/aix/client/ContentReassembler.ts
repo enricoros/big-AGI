@@ -7,7 +7,7 @@ import { convert_Base64WithMimeType_To_Blob } from '~/common/util/blobUtils';
 import { create_CodeExecutionInvocation_ContentFragment, create_CodeExecutionResponse_ContentFragment, create_FunctionCallInvocation_ContentFragment, createAixIssueContentFragment, createAnnotationsVoidFragment, createDMessageDataRefDBlob, createDVoidWebCitation, createHostedResourceContentFragment, createModelAuxVoidFragment, createPlaceholderVoidFragment, createTextContentFragment, createZyncAssetReferenceContentFragment, DVoidModelAuxPart, DVoidPlaceholderMOp, isAixIssuePart, isContentFragment, isModelAuxPart, isTextContentFragment, isVoidAnnotationsFragment, isVoidFragment, isVoidPlaceholderFragment } from '~/common/stores/chat/chat.fragments';
 import { downloadBlob } from '~/common/util/downloadUtils';
 import { ellipsizeMiddle } from '~/common/util/textUtils';
-import { imageBlobTransform, PLATFORM_IMAGE_MIMETYPE } from '~/common/util/imageUtils';
+import { imageBlobTransform, imagePngBlobHasTransparency, PLATFORM_IMAGE_MIMETYPE } from '~/common/util/imageUtils';
 import { metricsChatGenerateLgToMd, metricsFinishChatGenerateLg, metricsPendChatGenerateLg } from '~/common/stores/metrics/metrics.chatgenerate';
 import { nanoidToUuidV4 } from '~/common/util/idUtils';
 
@@ -25,6 +25,9 @@ import { aixClassifyReassemblyError } from './aix.client.errors';
 const DEBUG_FLOW = false; // logs client-side checkpoint/retry/continuation flow control
 const GENERATED_IMAGES_CONVERT_TO_COMPRESSED = true; // converts PNG to WebP or JPEG to save IndexedDB space
 const GENERATED_IMAGES_COMPRESSION_QUALITY = 0.98;
+// a PNG that shows transparency is an asset, kept exact: lossless WebP (quality 1: a 1K image is 555-630 KB against 2 MB as received,
+// pixel-exact in Firefox 160 and Chrome 158) - or the PNG itself where the target is JPEG, which has no alpha (Safari)
+const GENERATED_IMAGES_KEEP_TRANSPARENT_EXACT = true;
 const ELLIPSIZE_DEV_ISSUE_MESSAGES = 4096; // for _appendWarnNotice
 const VP_PERSISTENCE_DELAY = 300; // persistence of vision for voidPlaceholders: awaited in the particle chain, once per placeholder removed
 
@@ -796,10 +799,12 @@ export class ContentReassembler {
       let inputImage = await convert_Base64WithMimeType_To_Blob(inputBase64, inputType, 'ContentReassembler.onAppendInlineImage');
 
       // perform resize/type conversion if desired, and find the image dimensions
-      const shallConvert = GENERATED_IMAGES_CONVERT_TO_COMPRESSED && !this.skipImageCompression && !hintSkipResize && inputType === 'image/png';
+      const isTransparent = GENERATED_IMAGES_KEEP_TRANSPARENT_EXACT && inputType === 'image/png' && await imagePngBlobHasTransparency(inputImage);
+      const shallConvert = GENERATED_IMAGES_CONVERT_TO_COMPRESSED && !this.skipImageCompression && !hintSkipResize && inputType === 'image/png'
+        && !(isTransparent && PLATFORM_IMAGE_MIMETYPE === 'image/jpeg');
       const { blob: imageBlob, height: imageHeight, width: imageWidth } = await imageBlobTransform(inputImage, {
         convertToMimeType: shallConvert ? PLATFORM_IMAGE_MIMETYPE : undefined,
-        convertToLossyQuality: GENERATED_IMAGES_COMPRESSION_QUALITY,
+        convertToLossyQuality: isTransparent ? 1 : GENERATED_IMAGES_COMPRESSION_QUALITY,
         throwOnTypeConversionError: true,
         debugConversionLabel: `ContentReassembler(ii)`,
       });
