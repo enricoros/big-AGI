@@ -1974,6 +1974,31 @@ describe('OpenAI-compatible Chat Completions', () => {
   const finishing = (finish_reason: string) =>
     sse([chunk({ role: 'assistant', content: 'Partial' }, null), chunk({ content: '' }, finish_reason)]) + 'data: [DONE]\n\n';
 
+  const storedShape = (fragments: readonly DMessageFragment[]) => fragments.map(fragment =>
+    fragment.ft !== 'content' ? fragment.ft
+      : fragment.part.pt === 'text' ? `text:${fragment.part.text}`
+        : fragment.part.pt === 'tool_invocation' && fragment.part.invocation.type === 'function_call' ? `call:${fragment.part.invocation.name}(${fragment.part.invocation.args})`
+          : fragment.part.pt);
+
+  test('[Alibaba, Baseten, Fireworks] empty deltas between a tool call and its arguments send nothing: the arguments are stored whole', async () => {
+    const toolCall = (index: number, more: object) => ({ tool_calls: [{ index, ...more }] });
+    const stream = sse([
+      chunk({ role: 'assistant', content: 'Checking.' }, null),
+      chunk(toolCall(0, { id: 'call_a', type: 'function', function: { name: 'get_weather', arguments: '' } }), null),
+      chunk({ content: '' }, null),
+      chunk({ reasoning_content: '' }, null),
+      chunk(toolCall(0, { function: { arguments: '{"city": ' } }), null),
+      chunk({ content: '', reasoning_content: '' }, null),
+      chunk(toolCall(0, { function: { arguments: '"Tokyo"}' } }), null),
+      chunk({ content: '' }, 'tool_calls'),
+    ]) + 'data: [DONE]\n\n';
+    const { particles } = await replay([stream], true, () => createOpenAIChatCompletionsChunkParser());
+    const { fragments, outcome } = await storeGeneration(particles);
+
+    assert.deepEqual(storedShape(fragments), ['text:Checking.', 'call:get_weather({"city": "Tokyo"})']);
+    assert.equal(outcome, 'completed');
+  });
+
   test('finish_reason content_filter is explained once, by the filter, with the vendor\'s finish reason', async () => {
     const { particles } = await replay([finishing('content_filter')], true, () => createOpenAIChatCompletionsChunkParser());
 

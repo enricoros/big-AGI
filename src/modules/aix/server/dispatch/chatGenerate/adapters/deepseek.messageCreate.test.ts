@@ -104,6 +104,9 @@ const HISTORIES: Record<string, AixMessages_ChatMessage[]> = {
   'a tool loop from Claude (signed and redacted reasoning)': [ASK, model({ ...reasoning('Paris first.'), textSignature: 'EqQBCkYIBBgCKkD-a-claude-signature', redactedData: ['opaque-redacted-data'] }, text('Checking.'), call('toolu_01A', 'Paris')), model(result('toolu_01A', '18 C'))],
   'a tool loop from a model that does not think': [ASK, model(call('call_a', 'Paris')), model(result('call_a', '18 C'))],
   'two calls in one step': [ASK, model(reasoning('Both at once.'), call('call_a', 'Paris'), call('call_b', 'Tokyo')), model(result('call_a', '18 C'), result('call_b', '22 C'))],
+  // as the Chat Completions wire stored a step until 2026-12: its trailing `content:""` kept as an empty text. Sent back as its own
+  // assistant message it parted the calls from their results, a 400 there
+  'two calls in one step, stored with an empty text after them': [ASK, model(text('Checking.'), call('call_a', 'Paris'), call('call_b', 'Tokyo'), text('')), model(result('call_a', '18 C'), result('call_b', '22 C'))],
   'two steps in one message': [ASK, model(reasoning('Paris first.'), call('call_a', 'Paris'), result('call_a', '18 C'), reasoning('Now Tokyo.'), call('call_b', 'Tokyo'), result('call_b', '22 C'), text('18 C and 22 C.')), user('And tomorrow?')],
   'a turn that is reasoning only (stopped before answering)': [user('Hi'), model(reasoning('Thinking about it.')), ASK],
   'a spoken reply': [user('Hi'), model({ pt: 'inline_audio', mimeType: 'audio/wav', base64: 'UklGRg==' }, text('Hello.')), ASK],
@@ -277,7 +280,7 @@ describe('DeepSeek Messages request: the Chat Completions wire sends the same re
 
   // one step per message, as the app stores them. Two steps in one message is where the old wire loses the first step's
   // reasoning (AIX-ingestion Q9), and is checked on the new wire alone, above.
-  const SHARED = ['a first message', 'a reply with reasoning, no tools', 'a tool loop from the Chat Completions wire (unsigned reasoning)', 'a tool loop from a model that does not think', 'two calls in one step'];
+  const SHARED = ['a first message', 'a reply with reasoning, no tools', 'a tool loop from the Chat Completions wire (unsigned reasoning)', 'a tool loop from a model that does not think', 'two calls in one step', 'two calls in one step, stored with an empty text after them'];
 
   for (const name of SHARED)
     test(name, () => {
