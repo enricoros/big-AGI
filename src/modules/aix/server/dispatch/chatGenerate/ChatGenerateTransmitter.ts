@@ -32,12 +32,11 @@ function _redactUrlSecrets(url: string): string {
 }
 
 /**
- * This is enabled by default because probabilistically unlikely -- however there will be false positives/negatives.
- *
- * To activate, one needs a text message with the full `<think>` tag at the beginning of the session. It's likely to
- * happen if the tokenizer has been trained for it, but for general tokenizers (and for now) this escapes.
+ * Text that opens with a `<think>` tag is split into reasoning and answer (appendAutoText_weak). On by default: an answer
+ * that itself opens with the tag is unlikely, and is the one false positive.
  */
 const LLM_HOTFIX_TRANSFORM_THINKING = true;
+const _THINK_OPEN = '<think>', _THINK_CLOSE = '</think>';
 
 
 /**
@@ -65,6 +64,7 @@ export class ChatGenerateTransmitter implements IParticleTransmitter {
   // State machinery
   private lastFunctionCallParticle: Extract<AixWire_Particles.PartParticleOp, { p: 'fci' }> | null = null;
   private isThinkingText: boolean | undefined = !LLM_HOTFIX_TRANSFORM_THINKING ? false : undefined;
+  private autoTextHeld: string = ''; // appendAutoText_weak: the tail not sent yet, as it can still become a <think> or </think> tag
 
   // Termination
   private terminationReason: AixWire_Particles.CGEndReason | null /* if reset (not impl.) */ | undefined = undefined;
@@ -114,9 +114,11 @@ export class ChatGenerateTransmitter implements IParticleTransmitter {
       return;
     }
 
-    // Termination, 1/2: the issues only the end can tell, before the final metrics
-    if (this.terminationReason)
+    // Termination, 1/2: the text still held, then the issues only the end can tell, before the final metrics
+    if (this.terminationReason) {
+      this._flushAutoTextHeld();
       this._queueEndIssues();
+    }
 
     // Metrics: emit at the beginning and the end -- if there's data to transmit
     if (!this.sentMetrics && this.freshMetrics && this.accMetrics) {
@@ -249,6 +251,8 @@ export class ChatGenerateTransmitter implements IParticleTransmitter {
 
   /** Closes the current part, also flushing it out */
   endMessagePart() {
+    // what the auto-text splitter holds belongs before whatever comes next
+    this._flushAutoTextHeld();
     // signals that the part has ended and should be transmitted
     this._queueParticleS();
     // the following are set above
@@ -307,8 +311,10 @@ export class ChatGenerateTransmitter implements IParticleTransmitter {
   }
 
   /**
-   * Support function to extract potential reasoning text in between <think> and </think> tags,
-   * if and only if it's the very first text in the whole session.
+   * Splits the reasoning a model writes between <think> and </think> at the very start of its text from the answer
+   * after it. Chunks cut anywhere: the first characters are held while they can still become the opening tag (leading
+   * whitespace included, dropped with the tag), and inside the reasoning a tail that can still become the closing tag.
+   * What is held goes out as soon as it is decided, at the latest before the next part or the end.
    */
   appendAutoText_weak(textChunk: string) {
     // fast-path
@@ -317,34 +323,57 @@ export class ChatGenerateTransmitter implements IParticleTransmitter {
       return;
     }
 
+    let remaining = this.autoTextHeld + textChunk;
+    this.autoTextHeld = '';
+
     // inspect only at the very beginning
-    let remaining = textChunk;
     if (this.isThinkingText === undefined) {
       const trimmed = remaining.trimStart();
-      if (trimmed.startsWith('<think>')) {
+      if (trimmed.startsWith(_THINK_OPEN)) {
         this.isThinkingText = true;
-        remaining = trimmed.substring('<think>'.length);
+        remaining = trimmed.substring(_THINK_OPEN.length);
+      } else if (_THINK_OPEN.startsWith(trimmed)) {
+        this.autoTextHeld = remaining; // whitespace so far, or the tag cut across chunks
+        return;
       } else
         this.isThinkingText = false;  // or never use thinking extraction
     }
 
     while (remaining.length > 0) {
       if (this.isThinkingText) {
-        const closingIdx = remaining.indexOf('</think>');
+        const closingIdx = remaining.indexOf(_THINK_CLOSE);
         if (closingIdx >= 0) {
-          const reasoningText = remaining.substring(0, closingIdx);
-          this.appendReasoningText(reasoningText, { weak: 'tag' });
+          if (closingIdx > 0)
+            this.appendReasoningText(remaining.substring(0, closingIdx), { weak: 'tag' });
           this.isThinkingText = false;
-          remaining = remaining.substring(closingIdx + '</think>'.length);
+          remaining = remaining.substring(closingIdx + _THINK_CLOSE.length);
           // this is the only branch that can still loop
         } else {
-          this.appendReasoningText(remaining, { weak: 'tag' });
+          // the longest tail that is the start of the closing tag is held
+          let held = Math.min(_THINK_CLOSE.length - 1, remaining.length);
+          while (held > 0 && !remaining.endsWith(_THINK_CLOSE.substring(0, held))) held--;
+          if (remaining.length > held)
+            this.appendReasoningText(remaining.substring(0, remaining.length - held), { weak: 'tag' });
+          this.autoTextHeld = remaining.substring(remaining.length - held);
           return;
         }
       } else {
         this.appendText(remaining);
         return;
       }
+    }
+  }
+
+  /** Sends what appendAutoText_weak holds, as what it is by now: a tag that did not complete is text, or reasoning inside the tags */
+  private _flushAutoTextHeld() {
+    if (!this.autoTextHeld) return;
+    const held = this.autoTextHeld;
+    this.autoTextHeld = '';
+    if (this.isThinkingText)
+      this.appendReasoningText(held, { weak: 'tag' });
+    else {
+      this.isThinkingText = false; // the first text was not the opening tag
+      this.appendText(held);
     }
   }
 

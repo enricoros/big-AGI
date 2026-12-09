@@ -153,6 +153,46 @@ describe('ChatGenerateTransmitter: issues', () => {
 
 // The rules the client relies on, over call sequences no table lists: a parser and the executor calling in any legal
 // order, drained as the executor drains it. Seeded: a failure names its seed, and the same seed replays it.
+describe('ChatGenerateTransmitter: <think> tags at the start of the text', () => {
+
+  /** The reasoning and the text that go out for the chunks of a stream, then its end */
+  function split(...chunks: string[]) {
+    const tx = new ChatGenerateTransmitter('Test');
+    const ops: Op[] = [];
+    for (const chunk of chunks) {
+      tx.appendAutoText_weak(chunk);
+      ops.push(...tx.emitParticles());
+    }
+    tx.setDialectEnded('done-dialect');
+    ops.push(...flush(tx));
+    endOf(ops);
+    return {
+      reasoning: ops.flatMap(op => 'p' in op && op.p === 'tr_' ? [op._t] : []).join(''),
+      text: ops.flatMap(op => 't' in op ? [op.t] : []).join(''),
+    };
+  }
+
+  it('the tags are found after empty or whitespace chunks and cut across chunks; a look-alike of the closing tag stays in the reasoning', () => {
+    for (const chunks of [['\n', '<think>a</think>b'], ['\n\n<think>', 'a</think>b'], ['<th', 'ink>a</think>b'], ['<think>a</th', 'ink>b'], [...'<think>a</think>b']])
+      assert.deepEqual(split(...chunks), { reasoning: 'a', text: 'b' }, JSON.stringify(chunks));
+    assert.deepEqual(split('<think>a < b </', 'thin', 'g c</think>d'), { reasoning: 'a < b </thing c', text: 'd' });
+  });
+
+  it('text that only starts like the tag is text, whole; what is still held goes out before the next part and before the end', () => {
+    for (const chunks of [['<', 'b>x'], ['\n\n', 'Hello'], ['<thinking> is not the tag'], ['<'], [' \n']])
+      assert.deepEqual(split(...chunks), { reasoning: '', text: chunks.join('') }, JSON.stringify(chunks));
+    assert.deepEqual(split('<think>cut off</thi'), { reasoning: 'cut off</thi', text: '' });
+
+    const tx = new ChatGenerateTransmitter('Test');
+    tx.appendAutoText_weak('<thi');
+    tx.startFunctionCallInvocation('call_1', 'lookup', 'incr_str', '{}');
+    tx.setDialectEnded('done-dialect');
+    assert.deepEqual(flush(tx).flatMap(op => 't' in op ? ['text'] : 'p' in op && op.p === 'fci' ? ['call'] : []), ['text', 'call']);
+  });
+
+});
+
+
 describe('ChatGenerateTransmitter: what holds for any legal call sequence', () => {
 
   const STOPS: AixWire_Particles.GCTokenStopReason[] = ['ok', 'ok-tool_invocations', 'out-of-tokens', 'cg-issue', 'filter-content', 'filter-recitation', 'filter-refusal'];
