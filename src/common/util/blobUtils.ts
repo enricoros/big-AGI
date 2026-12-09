@@ -341,6 +341,31 @@ export function getImageInformationFromBytes(arrayBuffer: ArrayBuffer): { width:
 }
 
 
+// Head sizes tried by getImageInformationFromBase64. A PNG says its size in its first 24 bytes; a JPEG says it in a
+// frame header that sits after its metadata, and content credentials (C2PA) put that at 15-70 KB in Gemini's images
+const _IMAGE_HEAD_BYTES = [4 * 1024, 128 * 1024, 1024 * 1024, Infinity];
+
+/**
+ * Type and dimensions of a base64 image, read from its head: only as much base64 is decoded as the answer needs.
+ * Decoding all of an 8K image for it took 46 MB of copies.
+ * @throws for a format other than PNG and JPEG, or an image without its size
+ */
+export function getImageInformationFromBase64(base64Data: string, debugCaller: string): { width: number; height: number; mimeType: string } {
+  for (const headBytes of _IMAGE_HEAD_BYTES) {
+    const headChars = Math.ceil(headBytes / 3) * 4; // whole base64 quanta
+    const isWhole = headChars >= base64Data.length;
+    const bytes = convert_Base64_To_UInt8Array(isWhole ? base64Data : base64Data.slice(0, headChars), debugCaller);
+    try {
+      return getImageInformationFromBytes(bytes.buffer as ArrayBuffer);
+    } catch (error) {
+      // only a JPEG's frame header can be further down: anything else has said all it will
+      const isJpeg = bytes[0] === 0xFF && bytes[1] === 0xD8;
+      if (isWhole || !isJpeg) throw error;
+    }
+  }
+  throw new Error('Unsupported image format');
+}
+
 /**
  * Low-level function to extract the dimensions of a PNG image from its bytes.
  */
