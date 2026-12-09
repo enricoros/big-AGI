@@ -61,8 +61,16 @@ jobs:
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/cli-reference for available options
           # acceptEdits keeps --allowedTools a strict list: the action's default (auto) lets a safety review pass calls outside it
+          # Edit and Write are not listed: the mode allows edits inside the checkout, listing them allows writes anywhere on the runner
           claude_args: |
             --model claude-fable-5-2
             --max-turns 300
             --permission-mode acceptEdits
-            --allowedTools "Edit,Read,Grep,Glob,Write,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(cp:*),Bash(find:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)"
+            --allowedTools "Read,Grep,Glob,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)"
+
+      # The action skips some events (e.g. fork PRs without allow_fork_prs) with a warning and a green step: make that red
+      - name: Fail if Claude did not run
+        if: steps.claude.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Claude did not run (conclusion: '${{ steps.claude.outputs.conclusion }}'). See the warning in the step above."
+          exit 1
