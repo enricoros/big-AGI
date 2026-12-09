@@ -89,9 +89,10 @@ export interface DT2IProfileGPTImage {
  * aspect ratio / size support come from the Gemini model definitions. Unsupported picks are dropped per request.
  */
 export interface DT2IProfileGemini {
-  model?: string; // vendor model id (e.g. 'models/gemini-nano-banana-2.1'); Auto = the service's first image model
+  model?: string; // vendor model id (e.g. 'models/gemini-nano-banana-3'); Auto = the service's first image model
   aspectRatio?: GeminiImageAspectRatio; // Auto = the model decides
   imageSize?: GeminiImageSize;           // Auto = the model default (1K)
+  background?: GeminiImageBackground;    // Auto = the model decides; 'transparent' returns a PNG with alpha
 }
 
 export interface DT2IProfileOpenRouter {
@@ -106,6 +107,7 @@ export interface DT2IProfileLocalAI {
 
 export type GeminiImageAspectRatio = DModelParameterValue<'llmVndGeminiAspectRatio'>;
 export type GeminiImageSize = DModelParameterValue<'llmVndGeminiImageSize'>;
+export type GeminiImageBackground = 'transparent' | 'opaque'; // an image engine setting only: in chat, the prompt asks for it
 
 
 // GPT Image family - DALL·E 2/3 left the OpenAI API on 2026-05-12 (Azure and OpenRouter too)

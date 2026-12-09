@@ -12,7 +12,7 @@ export const T2IVendorGemini: IT2IVendor<'t2i-googleai'> = {
   priority: 35, // below direct OpenAI configs, above OpenRouter
 
   capabilities: {
-    imageEditing: true, // reference images are sent with the prompt (up to 14 on Nano Banana 2.1)
+    imageEditing: true, // reference images are sent with the prompt (up to 14 on Nano Banana 3 and 2.1)
     multiImage: false,  // one image per request - the client fans out instead
   },
 

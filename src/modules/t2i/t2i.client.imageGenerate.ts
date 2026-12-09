@@ -120,7 +120,7 @@ export function t2iImageGenerateRequests(
 
       // resolve the model and the profile options it accepts; Gemini lists its image models from the linked service, when there is one
       const serviceId = engine.credentials.type === 'llms-service' ? engine.credentials.serviceId : null;
-      const { model, aspectRatio, imageSize } = geminiImageResolve(serviceId, engine.profile);
+      const { model, aspectRatio, imageSize, background } = geminiImageResolve(serviceId, engine.profile);
 
       // [special] Profile pic generation mode: square, smallest size the model offers (we're rescaling to 256x256 anyway)
       const generationConfig = {
@@ -132,6 +132,7 @@ export function t2iImageGenerateRequests(
         } : {
           ...(aspectRatio && { aspectRatio }),
           ...(imageSize && { imageSize }),
+          ...(background && { background }),
         }),
       };
 

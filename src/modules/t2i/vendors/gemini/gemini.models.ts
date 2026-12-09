@@ -6,23 +6,30 @@ import { DLLM, isLLMVisible, LLM_IF_Outputs_Image } from '~/common/stores/llms/l
 import { DModelParameterRegistry, DModelParameterSpec } from '~/common/stores/llms/llms.parameters';
 import { llmsStoreState, useModelsStore } from '~/common/stores/llms/store-llms';
 
-import type { DT2IProfileGemini, GeminiImageAspectRatio, GeminiImageSize } from '../../t2i.types';
+import type { DT2IProfileGemini, GeminiImageAspectRatio, GeminiImageBackground, GeminiImageSize } from '../../t2i.types';
 
+
+// Nano Banana 3 alone takes a background (the others 400): an image engine feature, so it is kept here and not in
+// its chat definition
+const GEMINI_NB3_MODEL_REF = 'models/gemini-nano-banana-3' satisfies LlmsGeminiModelId;
+const GEMINI_NB3_BACKGROUNDS: readonly GeminiImageBackground[] = ['transparent', 'opaque'];
 
 // fallback when the linked service has no image-output models loaded
 const GEMINI_IMAGE_FALLBACK: GeminiImageModel = {
-  modelRef: 'models/gemini-nano-banana-2.1' satisfies LlmsGeminiModelId,
-  label: 'Nano Banana 2.1',
+  modelRef: GEMINI_NB3_MODEL_REF,
+  label: 'Nano Banana 3',
   aspectRatios: DModelParameterRegistry.llmVndGeminiAspectRatio.values,
   imageSizes: ['1K', '2K', '4K'],
+  backgrounds: GEMINI_NB3_BACKGROUNDS,
 };
 
-/** An image-output model of a Gemini service, with the aspect ratios and sizes its definition allows. */
+/** An image-output model of a Gemini service, with the options its definition allows. An empty list: the model does not take that option. */
 export interface GeminiImageModel {
-  modelRef: string; // vendor model id, e.g. 'models/gemini-nano-banana-2.1'
+  modelRef: string; // vendor model id, e.g. 'models/gemini-nano-banana-3'
   label: string;
   aspectRatios: readonly GeminiImageAspectRatio[];
-  imageSizes: readonly GeminiImageSize[]; // empty: fixed size, the model takes no image size
+  imageSizes: readonly GeminiImageSize[]; // empty: fixed size
+  backgrounds: readonly GeminiImageBackground[]; // empty: no transparency
 }
 
 
@@ -46,6 +53,7 @@ function _geminiImageModels(llms: readonly DLLM[], serviceId: DModelsServiceId |
       label: llm.label,
       aspectRatios: !arSpec ? [] : arSpec.enumValues ?? DModelParameterRegistry.llmVndGeminiAspectRatio.values,
       imageSizes: !sizeSpec ? [] : sizeSpec.enumValues ?? DModelParameterRegistry.llmVndGeminiImageSize.values,
+      backgrounds: modelRef === GEMINI_NB3_MODEL_REF ? GEMINI_NB3_BACKGROUNDS : [],
     });
   }
   return models;
@@ -63,6 +71,7 @@ export function geminiImageResolve(serviceId: DModelsServiceId | null, profile: 
     model,
     aspectRatio: profile.aspectRatio && model.aspectRatios.includes(profile.aspectRatio) ? profile.aspectRatio : undefined,
     imageSize: profile.imageSize && model.imageSizes.includes(profile.imageSize) ? profile.imageSize : undefined,
+    background: profile.background && model.backgrounds.includes(profile.background) ? profile.background : undefined,
   };
 }
 

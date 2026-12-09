@@ -7,9 +7,8 @@ import { geminiAccess } from '~/modules/llms/server/gemini/gemini.access';
 import { geminiSafetySettings } from '~/modules/aix/server/dispatch/chatGenerate/adapters/gemini.generateContent';
 import { heartbeatsWhileAwaiting } from '~/modules/aix/server/dispatch/heartbeatsWhileAwaiting';
 
-import { convert_Base64_To_UInt8Array, getImageInformationFromBytes } from '~/common/util/blobUtils';
-
 import type { T2ICreateImageAsyncStreamOp, T2IWire_ImageGenerate_Gemini } from './imageGenerate.wiretypes';
+import { imageGenerateImageInfo } from './imageGenerate.imageInfo';
 
 
 /**
@@ -34,10 +33,11 @@ export async function* imageGenerateGemini(input: T2IWire_ImageGenerate_Gemini, 
     safetySettings: geminiSafetySettings(access.minSafetyLevel),
     generationConfig: {
       responseModalities: ['TEXT', 'IMAGE'],
-      ...((config.aspectRatio || config.imageSize) && {
+      ...((config.aspectRatio || config.imageSize || config.background) && {
         imageConfig: {
           ...(config.aspectRatio && { aspectRatio: config.aspectRatio }),
           ...(config.imageSize && { imageSize: config.imageSize }),
+          ...(config.background && { background: config.background === 'transparent' ? 'TRANSPARENT' as const : 'OPAQUE' as const }),
         },
       }),
     },
@@ -67,13 +67,7 @@ export async function* imageGenerateGemini(input: T2IWire_ImageGenerate_Gemini, 
     if (!('inlineData' in part) || part.thought || !part.inlineData.mimeType.startsWith('image/'))
       continue;
 
-    let { mimeType } = part.inlineData;
-    let width = 0, height = 0;
-    try {
-      ({ mimeType, width, height } = getImageInformationFromBytes(convert_Base64_To_UInt8Array(part.inlineData.data, 't2i.images.gemini').buffer));
-    } catch (error) {
-      console.warn(`t2i.images.gemini: could not sniff image (${mimeType})`, error);
-    }
+    const { mimeType, width, height } = imageGenerateImageInfo(part.inlineData.data, part.inlineData.mimeType, 't2i.images.gemini');
 
     // -> createImage
     imageCount++;
@@ -92,6 +86,7 @@ export async function* imageGenerateGemini(input: T2IWire_ImageGenerate_Gemini, 
           model: config.model,
           ...(config.aspectRatio && { aspectRatio: config.aspectRatio }),
           ...(config.imageSize && { imageSize: config.imageSize }),
+          ...(config.background && { background: config.background }),
         },
         generatedAt: new Date().toISOString(),
       },

@@ -6,9 +6,8 @@ import { heartbeatsWhileAwaiting } from '~/modules/aix/server/dispatch/heartbeat
 import { openAIAccess, OPENROUTER_API_PATHS } from '~/modules/llms/server/openai/openai.access';
 import { WireOpenRouterCreateImagesRequest, wireOpenRouterCreateImagesResponseSchema } from '~/modules/llms/server/openai/wiretypes/openrouter.wiretypes';
 
-import { convert_Base64_To_UInt8Array, getImageInformationFromBytes } from '~/common/util/blobUtils';
-
 import type { T2ICreateImageAsyncStreamOp, T2IWire_ImageGenerate_OpenRouter } from './imageGenerate.wiretypes';
+import { imageGenerateImageInfo } from './imageGenerate.imageInfo';
 
 
 /**
@@ -58,16 +57,8 @@ export async function* imageGenerateOpenRouter(input: T2IWire_ImageGenerate_Open
   const { data: images, usage } = wireOpenRouterCreateImagesResponseSchema.parse(wireResponse);
   for (const image of images) {
 
-    // b64_json is raw base64 and media_type may be absent - sniff the mime type and dimensions from the bytes
-    let mimeType = image.media_type || 'image/png';
-    let width = 0;
-    let height = 0;
-    try {
-      ({ mimeType, width, height } = getImageInformationFromBytes(convert_Base64_To_UInt8Array(image.b64_json, 't2i.images.openrouter').buffer));
-    } catch (error) {
-      // unsupported format (e.g. WebP) - keep the media_type (or default) and unknown dimensions
-      console.warn(`t2i.images.openrouter: could not sniff image (${mimeType})`, error);
-    }
+    // b64_json is raw base64 and media_type may be absent
+    const { mimeType, width, height } = imageGenerateImageInfo(image.b64_json, image.media_type || 'image/png', 't2i.images.openrouter');
 
     // -> createImage
     yield {

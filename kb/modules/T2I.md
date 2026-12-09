@@ -34,10 +34,14 @@ The module layout, engines, their settings, the image protocol and the saved dat
 ## Settings
 
 - Typed by the engine's vendor, with no tag of their own. Every field is optional: unset is Auto, filled in per
-  request (`GPT_IMAGE_AUTO`, `LOCALAI_IMAGE_AUTO`; Gemini: the service's first image model, with ratio and size left
-  to the model; OpenRouter: the first curated model).
+  request (`GPT_IMAGE_AUTO`, `LOCALAI_IMAGE_AUTO`; Gemini: the service's first image model, with ratio, size and
+  background left to the model; OpenRouter: the first curated model).
 - A saved profile holds only real picks: a pick set back to Auto leaves no key, and Reset stores `{}`.
 - A model pick that its vendor's catalog no longer lists resolves as Auto (`GPT_IMAGE_MODELS`, per vendor).
+- Gemini options follow the model: the engine reads each image model's aspect ratios and sizes from its model
+  definition, shows only what the resolved model takes, and drops a saved pick the model lacks at request time.
+  Background (transparent, opaque) is Nano Banana 3 only and an engine setting only: the other models 400 on it, and
+  in chat a prompt that asks for a transparent background gets one without it.
 
 ## Image protocol
 
@@ -69,6 +73,10 @@ The module layout, engines, their settings, the image protocol and the saved dat
 
 ## Gaps
 
+- Nano Banana 3 also upscales, makes layers, layered SVG and masked edits; none has a control. Layers work from a
+  prompt alone. SVG has no home: stored images are PNG, JPEG or WebP. Upscale (`imageConfig.task: 'UPSCALE'`, the
+  image alone in, 2K/4K/8K out; measured 2026-12-08) would have to go direct: an 8K answer is 33-49 MB, past what the
+  server route carries.
 - LocalAI's model is free text; the server's model gallery is not listed.
 - Azure engines are linked only.
 - An own-key engine cannot go through the server: for a host only the server can reach, or one that refuses
