@@ -153,6 +153,18 @@ function _upstreamErrorCode(error: any): string | undefined {
   ].find((code): code is string => typeof code === 'string');
 }
 
+/**
+ * The text quoted from an upstream error body: all of it, but for [OpenRouter] its own 402. That is a credit refusal,
+ * whose metadata is the message again: as a remedy with the same link, or once per endpoint tried (`previous_errors`),
+ * with or without the limit that tripped. Quoted too, it would cut the message short. The message alone is whole.
+ * A 402 that relays a provider's own error (`raw`) is not one: there the metadata is the only cause, and stays.
+ */
+function _upstreamErrorText(status: number, payload: any): string | null {
+  const error = payload?.error;
+  const creditRefusal = status === 402 && !!error?.metadata && error.metadata.raw === undefined && typeof error.message === 'string' && !!error.message;
+  return creditRefusal ? error.message : safeErrorString(payload);
+}
+
 /** The error class of an upstream error body. Kept apart from the code: the retrier reads that, and a class must not change which failures are retried */
 function _upstreamErrorType(error: any): string | undefined {
   return [
@@ -341,7 +353,7 @@ async function _fetchFromTRPC<TBody extends object | undefined | FormData, TOut>
 
     // [logging - HTTP error] candidate for the logging system
     const s: number = response.status;
-    let payloadString = safeErrorString(notOkayPayload);
+    let payloadString = _upstreamErrorText(s, notOkayPayload);
     let bodyText: string | undefined; // the body text before our framing
     if (payloadString) {
       // [Gemini] some 403 bodies quote the caller's API key: keep it out of logs and messages
