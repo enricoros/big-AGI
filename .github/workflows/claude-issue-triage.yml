@@ -20,8 +20,9 @@ jobs:
     timeout-minutes: 30
 
     env:
-      # Authors whose issues get the target label and no triage comment: the owner answers these directly
-      LABEL_ONLY: ${{ contains(fromJSON('["enricoros", "Slava-256"]'), github.event.issue.user.login) }}
+      # Public repo only: authors whose issues get the target label and no triage comment (the owner answers them).
+      # On the private repo triage writes code, and these authors' issues want that
+      LABEL_ONLY: ${{ !github.event.repository.private && contains(fromJSON('["enricoros", "Slava-256"]'), github.event.issue.user.login) }}
 
     permissions:
       contents: read
