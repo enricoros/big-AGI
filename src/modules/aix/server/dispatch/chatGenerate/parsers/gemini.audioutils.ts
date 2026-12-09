@@ -14,6 +14,40 @@ interface ConvertedAudio {
 }
 
 
+/**
+ * Gemini audio as the app stores and plays it: raw PCM (`audio/L16;codec=pcm;rate=24000`) is wrapped as WAV, any other
+ * type is passed through as sent. The speech models answer `audio/wav`: a second header would play the vendor's own
+ * header and its provenance chunk (C2PA) as samples.
+ */
+export function geminiAudioToPlayable(mimeType: string, base64Data: string): ConvertedAudio {
+  const mime = mimeType.toLowerCase();
+  if (mime.startsWith('audio/l16') || mime.includes('codec=pcm'))
+    return geminiConvertPCM2WAV(mimeType, base64Data);
+  return { mimeType, base64Data, durationMs: _wavDurationMs(base64Data) };
+}
+
+/** Duration of a WAV file from its `fmt ` and `data` chunk headers, 0 when the bytes are not a WAV or the headers are past the first 4 KB */
+function _wavDurationMs(base64Data: string): number {
+  try {
+    const head = convert_Base64_To_UInt8Array(base64Data.slice(0, 5464 /* 4,098 bytes, a multiple of 4 chars */), 'gemini.audioutils');
+    const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
+    const tagAt = (offset: number) => String.fromCharCode(head[offset], head[offset + 1], head[offset + 2], head[offset + 3]);
+    if (head.length < 12 || tagAt(0) !== 'RIFF' || tagAt(8) !== 'WAVE') return 0;
+    let byteRate = 0;
+    for (let offset = 12; offset + 8 <= head.length;) {
+      const tag = tagAt(offset), size = view.getUint32(offset + 4, true);
+      if (tag === 'fmt ' && offset + 20 <= head.length)
+        byteRate = view.getUint32(offset + 16, true);
+      else if (tag === 'data')
+        return byteRate ? Math.round(size / byteRate * 1000) : 0;
+      offset += 8 + size + (size & 1); // chunks are word-aligned
+    }
+  } catch {
+    // not decodable: no duration, the audio is still passed through
+  }
+  return 0;
+}
+
 /** Convert Gemini PCM audio to WAV format */
 export function geminiConvertPCM2WAV(mimeType: string, base64PCMData: string): ConvertedAudio {
   const format = parseGeminiAudioMimeType(mimeType);

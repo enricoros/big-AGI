@@ -9,7 +9,7 @@ import { aixIssueCodeShaped } from '../../../../shared/aix.issues';
 import type { GeminiWire_ContentParts } from '../../wiretypes/gemini.wiretypes';
 import { GeminiWire_API_Generate_Content, GeminiWire_Safety } from '../../wiretypes/gemini.wiretypes';
 
-import { geminiConvertPCM2WAV } from './gemini.audioutils';
+import { geminiAudioToPlayable } from './gemini.audioutils';
 
 
 // configuration
@@ -221,11 +221,11 @@ export function createGeminiGenerateContentResponseParser(requestedModelName: st
               );
             } else if (mPart.inlineData.mimeType.startsWith('audio/')) {
               try {
-                // Convert the API response from PCM to WAV: {
+                // Raw PCM is wrapped as WAV, a container is stored as sent (the speech models answer audio/wav): {
                 //   "mimeType": "audio/L16;codec=pcm;rate=24000",
                 //   "data": "7P/z/wQACg...==" (57,024 bytes)
                 // }
-                const convertedAudio = geminiConvertPCM2WAV(mPart.inlineData.mimeType, mPart.inlineData.data);
+                const convertedAudio = geminiAudioToPlayable(mPart.inlineData.mimeType, mPart.inlineData.data);
                 pt.appendAudioInline(
                   convertedAudio.mimeType,
                   convertedAudio.base64Data,

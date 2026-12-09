@@ -6,7 +6,7 @@ import type { IParticleTransmitter, ParticleDialectIssue } from './IParticleTran
 
 import { GeminiInteractionsWire_API_Interactions } from '../../wiretypes/gemini.interactions.wiretypes';
 import { aixIssueCodeShaped } from '../../../../shared/aix.issues';
-import { geminiConvertPCM2WAV } from './gemini.audioutils';
+import { geminiAudioToPlayable } from './gemini.audioutils';
 
 
 // Kill-switch: drop url_citation annotations - Deep Research ships opaque grounding-redirect URLs with no titles, and the text already contains a numbered source list.
@@ -631,17 +631,11 @@ function _emitVideo(pt: IParticleTransmitter, mimeType: string | undefined, base
 }
 
 function _emitAudio(pt: IParticleTransmitter, mimeType: string, base64Data: string, errPrefix: string): void {
-  const mime = mimeType.toLowerCase();
-  const isPCM = mime.startsWith('audio/l16') || mime.includes('codec=pcm');
-  if (isPCM) {
-    try {
-      const wav = geminiConvertPCM2WAV(mimeType, base64Data);
-      pt.appendAudioInline(wav.mimeType, wav.base64Data, 'Gemini Generated Audio', 'Gemini', wav.durationMs);
-    } catch (error) {
-      console.warn(errPrefix, error);
-    }
-  } else {
-    pt.appendAudioInline(mimeType, base64Data, 'Gemini Generated Audio', 'Gemini', 0);
+  try {
+    const audio = geminiAudioToPlayable(mimeType, base64Data);
+    pt.appendAudioInline(audio.mimeType, audio.base64Data, 'Gemini Generated Audio', 'Gemini', audio.durationMs);
+  } catch (error) {
+    console.warn(errPrefix, error);
   }
 }
 
