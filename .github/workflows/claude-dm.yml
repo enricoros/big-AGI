@@ -45,6 +45,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
+          # Fork PRs: off by default in the action, which then skips with a warning and a green step.
+          # On: the fork's head is checked out, repo-code commands (npm, node, shells) stay denied
+          # (restrict_untrusted_prs), and pushes go to a `pr-N` branch in this repo, not to the fork.
+          allow_fork_prs: "true"
+
           # Security: Only users with write access can trigger (DMs allow code execution)
           # Note: contents:write permission enables code creation and commits
 
