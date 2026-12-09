@@ -19,8 +19,10 @@ summary of the diff.
 
 ### Campaigns
 
-The definition and the reply text are in the triage prompt (`claude-issue-triage.yml`, step 0). They apply to pull
-requests the same way; count the author's pull requests with `gh search prs --author <login>`.
+The definition and the reply text are in the triage prompt (`claude-issue-triage.yml`, step 0). For a pull request,
+count the author's pull requests with `gh search prs --author <login>`. One that adds or promotes a product (a provider,
+a preset, a docs mention) counts toward a campaign even when its code is written for this repository: an agent writes
+that at no cost. One that fixes a defect here is judged as a fix, under Paid and affiliated work.
 
 A campaign is the only case the check closes on its own. Every other verdict waits for the owner.
 
