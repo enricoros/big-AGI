@@ -15,6 +15,10 @@ import { geminiConvertPCM2WAV } from './gemini.audioutils';
 // configuration
 const COLLAPSE_EMPTY_TEXT_PARTS = true;
 const ENABLE_RECITATIONS_AS_CITATIONS = false;
+// [Gemini, 2026-12-08] A thought image is the draft of the image that follows, at the same size: sent when thoughts are
+// included (an effort is set) by Nano Banana 2.1, 2, 2 Lite and Pro, not by Nano Banana 3. It is reasoning, not content,
+// and reasoning here is text. Off: dropped. On: appended as content, and the chat shows every image twice
+const ENABLE_THOUGHT_IMAGES = false;
 const DEV_DEBUG_MISSING_IDS = Release.IsNodeDevBuild; // not in staging to reduce noise
 
 
@@ -205,6 +209,7 @@ export function createGeminiGenerateContentResponseParser(requestedModelName: st
           // <- InlineDataPart
           case 'inlineData' in mPart:
             if (!mPart.inlineData.data) break; // 0-byte code-execution file: no bytes to deliver
+            if (!ENABLE_THOUGHT_IMAGES && mPart.thought && mPart.inlineData.mimeType.startsWith('image/')) break; // a draft, not content
             // [Gemini, 2025-03-14] Experimental Image generation: Response
             if (mPart.inlineData.mimeType.startsWith('image/')) {
               pt.appendImageInline(
