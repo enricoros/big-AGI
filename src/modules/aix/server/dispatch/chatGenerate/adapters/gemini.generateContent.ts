@@ -8,12 +8,6 @@ import { AIX_MISSING_TOOL_RESULT_TEXT, aixSpillSystemToUser, approxDocPart_To_St
 
 // configuration
 const hotFixReplaceEmptyMessagesWithEmptyTextPart = true;
-// [Gemini, 2026-12-08] An image the model made goes back in 'user' content, without a thought signature: as a fresh image
-// input, the way Google's image docs re-upload earlier outputs. Every Gemini image model then edits from it (Nano Banana 3,
-// 2.1, 2, 2 Lite, Pro). Off: in the model's own content, with the signature stored on it, 1 to 5 MB per image - unsigned
-// there, Nano Banana 2.1 and 2 Lite do not read the image (0 image tokens) and Pro loses the picture. Goes with
-// KEEP_IMAGE_THOUGHT_SIGNATURES (Gemini parser) and SEND_GEMINI_IMAGE_THOUGHT_SIGNATURES (aix.client.chatGenerateRequest)
-const SEND_MODEL_IMAGES_AS_USER_PARTS = true;
 
 // [Gemini 3, 2025-11-20] Bypass dummy thoughtSignature for Gemini 3+ validation
 // https://ai.google.dev/gemini-api/docs/thought-signatures
@@ -397,7 +391,9 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
     // but tool_invocation (FunctionCall/ExecutableCode) in 'model' Content. For model messages
     // that contain both (multi-turn tool loop), we emit separate Content objects at each role
     // boundary to preserve part ordering and thought signature positional context.
-    // An image the model made also goes in 'user' Content, unsigned (SEND_MODEL_IMAGES_AS_USER_PARTS).
+    // [Gemini, 2026-12-08] An image of a model message that comes without a thought signature (made by another model, or its
+    // signature was left out by the request builder) also goes in 'user' Content, as a plain image input: in 'model' Content
+    // with the bypass signature, Nano Banana 2.1 and 2 Lite do not read it (0 image tokens) and Pro loses the picture.
     let currentRole: GeminiWire_Messages.Content['role'] = baseRole;
     let parts: GeminiWire_ContentParts.ContentPart[] = [];
 
@@ -416,9 +412,9 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
     }
 
     for (const part of messageParts) {
-      // Determine the target Gemini role for this part: tool_response and the model's own images -> 'user', everything else -> baseRole
-      const isModelImage = SEND_MODEL_IMAGES_AS_USER_PARTS && isModelMessage && part.pt === 'inline_image';
-      const partRole: GeminiWire_Messages.Content['role'] = (isModelMessage && (part.pt === 'tool_response' || isModelImage)) ? 'user' : baseRole;
+      // Determine the target Gemini role for this part: tool_response and the model's unsigned images -> 'user', everything else -> baseRole
+      const isUnsignedModelImage = isModelMessage && part.pt === 'inline_image' && !part._vnd?.gemini?.thoughtSignature;
+      const partRole: GeminiWire_Messages.Content['role'] = (isModelMessage && (part.pt === 'tool_response' || isUnsignedModelImage)) ? 'user' : baseRole;
 
       // Flush on role boundary to preserve ordering
       if (partRole !== currentRole) {
@@ -440,7 +436,7 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
         case 'inline_audio':
         case 'inline_image':
           parts.push(GeminiWire_ContentParts.InlineDataPart(part.mimeType, part.base64));
-          if (apiRequiresSignatures && !isModelImage)
+          if (apiRequiresSignatures && !isUnsignedModelImage)
             partRequiresSignature = true;
           break;
 
@@ -544,11 +540,8 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
       if (parts.length) {
         const tsTarget = parts[parts.length - 1];
 
-        // apply thoughtSignature to the last part if applicable - never to the model's own images (see the role note above)
-        if (isModelImage) {
-          if (part._vnd?.gemini?.thoughtSignature)
-            console.log(`[Gemini] stored image thought signature not sent (${Math.round(part._vnd.gemini.thoughtSignature.length / 1024)} KB)`);
-        } else if ('_vnd' in part && part._vnd?.gemini?.thoughtSignature) {
+        // apply thoughtSignature to the last part if applicable
+        if ('_vnd' in part && part._vnd?.gemini?.thoughtSignature) {
           tsTarget.thoughtSignature = part._vnd.gemini.thoughtSignature;
         }
         // if not applied yet, and required for this part type, apply bypass dummy and warn

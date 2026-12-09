@@ -34,7 +34,7 @@ import { aixIssue, aixIssuePlainText } from '../shared/aix.issues';
 
 import { AixStreamRetry } from './aix.client.retry';
 import { ReassemblerParticleTransforms, ContentReassembler } from './ContentReassembler';
-import { aixCGR_ChatSequence_FromDMessagesOrThrow, aixCGR_FromSimpleText, aixCGR_SystemMessage_FromDMessageOrThrow, AixChatGenerate_TextMessages, clientHotFixGenerateRequest_ApplyAll } from './aix.client.chatGenerateRequest';
+import { type AixCGR_AssistantImages, aixCGR_ChatSequence_FromDMessagesOrThrow, aixCGR_FromSimpleText, aixCGR_SystemMessage_FromDMessageOrThrow, AixChatGenerate_TextMessages, clientHotFixGenerateRequest_ApplyAll } from './aix.client.chatGenerateRequest';
 import { aixClassifyStreamingError, AixIssueThrow } from './aix.client.errors';
 import { aixClientDebuggerGetRBO, getAixDebuggerNoStreaming } from './debugger/memstore-aix-client-debugger';
 import { createClientAnthropicFileInlineTransform } from './aix.client.transform-antFileInline';
@@ -42,9 +42,12 @@ import { createClientAnthropicFileInlineTransform } from './aix.client.transform
 
 // configuration
 export const DEBUG_PARTICLES = false;
-// The vendors that get the images of the last assistant message whole (up to 3072px), not reduced: Gemini edits from the
-// image bytes it gets back, since its generated images return unsigned. Empty: reduced for every vendor, as before
-const VENDORS_SENT_LAST_IMAGES_WHOLE: readonly DLLM['vId'][] = ['googleai'];
+
+
+/** A Gemini image model continues from its own latest image answer; any other model gets the assistant's images plain. */
+function _assistantImagesFor(llm: DLLM): AixCGR_AssistantImages {
+  return llm.vId === 'googleai' && llm.interfaces.includes(LLM_IF_Outputs_Image) ? 'gemini-latest-signed' : 'plain';
+}
 
 
 export function aixCreateChatGenerateContext(name: AixAPI_Context_ChatGenerate['name'], ref: string | '_DEV_'): AixAPI_Context_ChatGenerate {
@@ -341,7 +344,7 @@ export async function aixChatGenerateContent_DMessage_FromConversation(
     // Aix ChatGenerate Request
     const aixChatContentGenerateRequest: AixAPIChatGenerate_Request = {
       systemMessage: await aixCGR_SystemMessage_FromDMessageOrThrow(chatSystemInstruction),
-      chatSequence: await aixCGR_ChatSequence_FromDMessagesOrThrow(chatHistoryWithoutSystemMessages, VENDORS_SENT_LAST_IMAGES_WHOLE.includes(findLLMOrThrow(llmId).vId) ? 'full' : 'reduced'),
+      chatSequence: await aixCGR_ChatSequence_FromDMessagesOrThrow(chatHistoryWithoutSystemMessages, _assistantImagesFor(findLLMOrThrow(llmId))),
       ...(clientOptions.tools?.length ? { tools: clientOptions.tools } : undefined),
       ...(clientOptions.toolsPolicy ? { toolsPolicy: clientOptions.toolsPolicy } : undefined),
     };
