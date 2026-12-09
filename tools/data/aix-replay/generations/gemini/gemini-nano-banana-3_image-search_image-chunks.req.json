@@ -1,0 +1,28 @@
+{
+  "contents": [
+    {
+      "role": "user",
+      "parts": [
+        {
+          "text": "Use image search to find the official Python programming language logo, then describe it in two sentences. Answer in text only: do not generate an image."
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "googleSearch": {
+        "searchTypes": {
+          "webSearch": {},
+          "imageSearch": {}
+        }
+      }
+    }
+  ],
+  "generationConfig": {
+    "responseModalities": [
+      "TEXT",
+      "IMAGE"
+    ]
+  }
+}

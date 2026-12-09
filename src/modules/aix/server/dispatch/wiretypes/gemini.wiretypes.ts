@@ -403,6 +403,11 @@ export namespace GeminiWire_ToolDeclarations {
   });
 
   const Tool_GoogleSearch_schema = z.object({
+    // [Gemini, 2026-12-08] Which searches may run; absent = web only. imageSearch 400s on the models without it ("Image search as tool is not enabled")
+    searchTypes: z.object({
+      webSearch: z.object({}).optional(),
+      imageSearch: z.object({}).optional(),
+    }).optional(),
     // Optional time range filter for Google Search results
     timeRangeFilter: z.object({
       /** Start time in ISO 8601 format (e.g., "2024-01-01T00:00:00Z") */
@@ -825,22 +830,32 @@ export namespace GeminiWire_API_Generate_Content {
 
   const GroundingMetadata_schema = z.object({
     /** supporting references retrieved from specified grounding source */
-    groundingChunks: z.array(/*z.union([*/z.object({
+    groundingChunks: z.array(z.object({
       web: z.object({
         uri: z.string(),
         title: z.string(),
-      }),
+      }).optional(),
+      /** [Gemini, 2026-12-08] an image search result (googleSearch.searchTypes.imageSearch): the page it is on, and the image */
+      image: z.object({
+        sourceUri: z.string().optional(),
+        imageUri: z.string().optional(),
+        title: z.string().optional(), // comes with <b> tags
+        domain: z.string().optional(),
+      }).optional(),
     })).optional(),
 
     /** List of grounding support: segment + arrays of chunks + arrays of probabilities  */
     groundingSupports: z.array(z.object({
       groundingChunkIndices: z.array(z.number().int()), // citations associated with the claim, indices into ../groundingChunks[]
       confidenceScores: z.array(z.number()).optional(), // 0..1 - optional: not always returned by Gemini API
-      segment: groundingMetadata_Segment_schema,
+      segment: groundingMetadata_Segment_schema.optional(), // absent on the supports of image search results
     })).optional(),
 
     /** Web search queries for the following-up web search. */
     webSearchQueries: z.array(z.string()).optional(),
+
+    /** Image search queries (googleSearch.searchTypes.imageSearch). */
+    imageSearchQueries: z.array(z.string()).optional(),
 
     /** Optional. Google search entry for the following-up web searches. */
     searchEntryPoint: z.object({

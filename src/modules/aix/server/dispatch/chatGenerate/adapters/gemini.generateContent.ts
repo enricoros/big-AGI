@@ -23,6 +23,10 @@ const MODELS_REQUIRING_THOUGHT_SIGNATURE = [
 // supported for this model')
 const MODELS_WITHOUT_MAX_OUTPUT_TOKENS = ['gemini-nano-banana-3'] as const;
 
+// [Gemini, 2026-12-08] Models whose Google Search also searches images; any other 400s on it ('Image search as tool is not enabled'):
+// Nano Banana 3, 2.1 and 2 take it, Nano Banana Pro, 2 Lite and the chat models do not
+const MODELS_WITH_IMAGE_SEARCH = ['gemini-nano-banana-', 'gemini-3.1-flash-image'] as const;
+
 
 export function aixToGeminiGenerateContent(model: AixAPI_Model, _chatGenerate: AixAPIChatGenerate_Request, geminiSafetyThreshold: GeminiWire_Safety.HarmBlockThreshold, jsonOutput: boolean, _streaming: boolean): TRequest {
 
@@ -229,7 +233,10 @@ export function aixToGeminiGenerateContent(model: AixAPI_Model, _chatGenerate: A
 
     // Build the Google Search tool configuration
     const googleSearchTool: NonNullable<TRequest['tools']>[number] = {
-      googleSearch: _buildGoogleSearchConfig(model.vndGeminiGoogleSearch),
+      googleSearch: {
+        ..._buildGoogleSearchConfig(model.vndGeminiGoogleSearch),
+        ...(MODELS_WITH_IMAGE_SEARCH.some(m => model.id.includes(m)) ? { searchTypes: { webSearch: {}, imageSearch: {} } } : {}),
+      },
     };
 
     // Add to tools array

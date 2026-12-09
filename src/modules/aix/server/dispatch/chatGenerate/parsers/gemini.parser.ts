@@ -372,8 +372,13 @@ export function createGeminiGenerateContentResponseParser(requestedModelName: st
          * - follow up Google Search queries (.webSearchQueries)
          * - follow up Google Search queries (.webSearchQueries) for suggested refinements
          */
-        for (const { web } of candidate0.groundingMetadata.groundingChunks)
-          pt.appendUrlCitation(web.title, web.uri, _citationRefNumber(groundingRefNumbers, web.uri), undefined, undefined, undefined, undefined);
+        for (const { web, image } of candidate0.groundingMetadata.groundingChunks) {
+          if (web)
+            pt.appendUrlCitation(web.title, web.uri, _citationRefNumber(groundingRefNumbers, web.uri), undefined, undefined, undefined, undefined);
+          // [Gemini, 2026-12-08] an image search result cites the page the image is on
+          else if (image?.sourceUri)
+            pt.appendUrlCitation((image.title || image.domain || '').replace(/<\/?b>/g, ''), image.sourceUri, _citationRefNumber(groundingRefNumbers, image.sourceUri), undefined, undefined, undefined, undefined);
+        }
       }
 
       // -> Candidates[0] -> URL Context Metadata
