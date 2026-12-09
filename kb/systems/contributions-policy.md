@@ -24,7 +24,8 @@ count the author's pull requests with `gh search prs --author <login>`. One that
 a preset, a docs mention) counts toward a campaign even when its code is written for this repository: an agent writes
 that at no cost. One that fixes a defect here is judged as a fix, under Paid and affiliated work.
 
-A campaign is the only case the check closes on its own. Every other verdict waits for the owner.
+A campaign is the only case the check closes on its own, and it adds the `campaign` label, which groups campaigns
+across issues and pull requests. Every other verdict waits for the owner.
 
 ### Providers
 
