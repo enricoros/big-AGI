@@ -101,7 +101,7 @@ Client:
 | `fragmentFailureText`, `messageFailureText` (`aixChatGenerateText_Simple`, gather and caption errors, Beam rays, probes, cleaner) | `aixIssueFails` |
 | single-function-call helper | ignores issues that did not fail |
 | Beam mergeable content, `skipVoid` copies, attach as document | skipped |
-| load repair | a transient placeholder followed only by issues that did not fail becomes an error, unless a failed issue is held |
+| load repair | a transient placeholder followed only by issues that did not fail becomes an error, unless a failed issue is held or the user stopped the message (stop reason `client-abort`) |
 
 ## Presentation
 

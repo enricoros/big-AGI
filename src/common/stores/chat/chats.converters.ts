@@ -74,7 +74,9 @@ export namespace V4ToHeadConverters {
       const isLastFragment = (i === m.fragments.length - 1) || m.fragments.slice(i + 1).every(f => f?.ft === 'content' && f.part?.pt === 'aix.issue' && !(aixIssueIsWellFormed(f.part.issue) && aixIssueFails(f.part.issue))); // issues that did not fail arrived live, before the cut; later fragments are not cleaned yet (a malformed one is removed above)
       if (isLastFragment && isVoidPlaceholderFragment(fragment) && fragment.part.pType !== 'notice' // [PH-LIFECYCLE] - notices are user-dismissed, not incomplete
         // a message that holds the issue that failed it is explained and settled: its last placeholder stays as it was shown, no second error on reload
-        && !m.fragments.some(f => f?.ft === 'content' && f.part?.pt === 'aix.issue' && aixIssueIsWellFormed(f.part.issue) && aixIssueFails(f.part.issue)))
+        && !m.fragments.some(f => f?.ft === 'content' && f.part?.pt === 'aix.issue' && aixIssueIsWellFormed(f.part.issue) && aixIssueFails(f.part.issue))
+        // so is a message the user stopped: nothing failed, and the error would be sent to the model as its own words on the next turn, from the reload on
+        && m.generator?.tokenStopReason !== 'client-abort')
         m.fragments[i] = createErrorContentFragment(
           'opLog' in fragment.part ? '(message incomplete)'
             : fragment.part.pText ? `(did not complete: ${fragment.part.pText})`

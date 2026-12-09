@@ -111,15 +111,15 @@ describe('the outcome of a message', () => {
 
 
 /** The real load pass over a conversation of one message: the message as it is after the pass, undefined when the pass dropped it */
-function loaded(fragments: DMessageFragment[]): DMessage | undefined {
-  const message = { id: 'm', role: 'assistant', fragments, created: 0, updated: null } as unknown as DMessage;
+function loaded(fragments: DMessageFragment[], tokenStopReason?: DMessageGenerator['tokenStopReason']): DMessage | undefined {
+  const message = { id: 'm', role: 'assistant', fragments, created: 0, updated: null, ...(tokenStopReason && { generator: { tokenStopReason } }) } as unknown as DMessage;
   const conversation = { id: 'c', messages: [message] } as unknown as DConversation;
   V4ToHeadConverters.inMemHeadCleanDConversations([conversation]);
   return conversation.messages[0];
 }
 
-const repaired = (fragments: DMessageFragment[]) =>
-  loaded(fragments)?.fragments.map(f => f.ft === 'content' ? f.part.pt : f.ft === 'void' ? `void:${f.part.pt}` : f.ft);
+const repaired = (fragments: DMessageFragment[], tokenStopReason?: DMessageGenerator['tokenStopReason']) =>
+  loaded(fragments, tokenStopReason)?.fragments.map(f => f.ft === 'content' ? f.part.pt : f.ft === 'void' ? `void:${f.part.pt}` : f.ft);
 
 
 describe('the load repair', () => {
@@ -143,6 +143,11 @@ describe('the load repair', () => {
     // a message that holds its failure is settled: a placeholder a parser still sent after it stays as it was shown
     assert.deepEqual(repaired([text(), issue(FAILED), placeholder()]), ['text', 'aix.issue', 'void:ph']);
     assert.deepEqual(repaired([issue(FAILED), placeholder(), issue(NOTICE)]), ['aix.issue', 'void:ph', 'aix.issue']);
+  });
+
+  it('leaves the placeholder of a message the user stopped: a reload adds no error for the next turn to send', () => {
+    assert.deepEqual(repaired([text(), placeholder()], 'client-abort'), ['text', 'void:ph']);
+    assert.deepEqual(repaired([placeholder(), issue(NOTICE)], 'client-abort'), ['void:ph', 'aix.issue']);
   });
 
   it('[Aix.Issue Malformed Guard] removes a damaged issue part and keeps the message with its other fragments', () => {
