@@ -19,6 +19,10 @@ const MODELS_REQUIRING_THOUGHT_SIGNATURE = [
   'gemini-3.1-flash-image',
 ] as const;
 
+// [Gemini, 2026-12-08] Models that refuse an output limit: Nano Banana 3 400s on maxOutputTokens ('max_output_tokens is not
+// supported for this model')
+const MODELS_WITHOUT_MAX_OUTPUT_TOKENS = ['gemini-nano-banana-3'] as const;
+
 
 export function aixToGeminiGenerateContent(model: AixAPI_Model, _chatGenerate: AixAPIChatGenerate_Request, geminiSafetyThreshold: GeminiWire_Safety.HarmBlockThreshold, jsonOutput: boolean, _streaming: boolean): TRequest {
 
@@ -176,6 +180,8 @@ export function aixToGeminiGenerateContent(model: AixAPI_Model, _chatGenerate: A
   // [Gemini, 2025-03-14] Experimental Image generation: Request
   else if (model.acceptsOutputs.includes('image')) {
     payload.generationConfig!.responseModalities = noTextOutput ? ['IMAGE'] : ['TEXT', 'IMAGE'];
+    if (MODELS_WITHOUT_MAX_OUTPUT_TOKENS.some(m => model.id.includes(m)))
+      delete payload.generationConfig!.maxOutputTokens;
     // 2025-03-14: both APIs v1alpha and v1beta do not support specifying the resolution
     // payload.generationConfig!.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
   }

@@ -155,12 +155,14 @@ const gemini31FlashLitePricing: ModelDescriptionSchema['chatPrice'] = {
   tools: GEM_PRICE_TOOLS,
 };
 
-const geminiNanoBanana21Pricing: ModelDescriptionSchema['chatPrice'] = {
-  input: 1.50, // text/image input - 3x Nano Banana 2
-  output: 7.50, // text/thinking output
+// Nano Banana 3 and 2.1: one rate card (pricing page, 2026-12-08)
+const geminiNanoBananaPricing: ModelDescriptionSchema['chatPrice'] = {
+  input: 1.50, // text/image/video input
+  output: 7.50, // text and thinking output
   tools: GEM_PRICE_TOOLS,
-  // NOTE: Additional image-specific pricing (not yet supported in schema) - half the Nano Banana 2 rate:
-  // - Image output: $30.00/MTok ($0.0336/image 1K, $0.0504/image 2K, $0.113/image 4K)
+  // FUTURE (kb/modules/LLM-pricing-direction.md, disjoint output classes): image output is $30.00/MTok, and this shape has one
+  // output rate - so a generated image is costed at the text rate, 4x under. Per image, by size:
+  // - 1K $0.0336 [1120 tok], 2K $0.0504 [1680 tok], 4K $0.113 [3780 tok], 8K $0.3402 [11340 tok] (8K: Nano Banana 3 only, by upscale)
 };
 
 const gemini31FlashImagePricing: ModelDescriptionSchema['chatPrice'] = {
@@ -540,6 +542,28 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     benchmark: { cbaElo: 1487 - 1 }, // -1 (deprio this variant) + gemini-3.1-pro-preview
   },
 
+  // Nano Banana 3 (GA) - Released December 8, 2026; paid tier only. Nano Banana 2.1 stays, no shutdown date announced
+  // Verified live 2026-12-08: thinkingLevel ['minimal','medium','high'] ('low' 400s; default 'medium'), all 14 aspect ratios,
+  // sizes 1K/2K/4K, system instruction + function calling OK (the model page says no), Google Search with web and image search,
+  // URL context and JSON mode 400, maxOutputTokens 400 ('max_output_tokens is not supported for this model')
+  // Also takes size 8K and '<width>x<height>', not offered: an 8K answer is 33-49 MB, over what the Edge server route holds (128 MB)
+  // Only this model takes imageConfig.background and imageConfig.task (UPSCALE, SVG_LAYERING), and mask parts: the others 400.
+  // A prompt that asks for a transparent background gets an RGBA PNG without the field (3 of 3)
+  {
+    id: 'models/gemini-nano-banana-3',
+    labelOverride: 'Nano Banana 3',
+    pubDate: '20261208',
+    chatPrice: geminiNanoBananaPricing,
+    interfaces: IF_30,
+    parameterSpecs: [
+      { paramId: 'llmVndGemEffort', enumValues: ['minimal', 'medium', 'high'] },
+      { paramId: 'llmVndGeminiGoogleSearch' },
+      { paramId: 'llmVndGeminiAspectRatio' },
+      { paramId: 'llmVndGeminiImageSize' },
+    ],
+    benchmark: undefined, // Non-benchmarkable because generates images
+  },
+
   // Nano Banana 2.1 (GA) - Released October 6, 2026; successor to Nano Banana 2 (gemini-3.1-flash-image)
   // Verified live 2026-10-06: thinkingLevel ['minimal','medium','high'] ('low' 400s; default 'medium', thinks by default),
   // all 14 aspect ratios, sizes 1K/2K/4K ('512' 400s), system instruction + Google Search + function calling OK, code execution 400s
@@ -547,7 +571,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     id: 'models/gemini-nano-banana-2.1',
     labelOverride: 'Nano Banana 2.1',
     pubDate: '20261006',
-    chatPrice: geminiNanoBanana21Pricing,
+    chatPrice: geminiNanoBananaPricing,
     interfaces: IF_30,
     parameterSpecs: [
       { paramId: 'llmVndGemEffort', enumValues: ['minimal', 'medium', 'high'] },
@@ -1300,6 +1324,7 @@ const _sortOderIdPrefix: string[] = [
   'models/gemini-omni-1.2-flash',
   'models/gemini-omni-1.1-flash',
   'models/gemini-omni-flash-preview',
+  'models/gemini-nano-banana-3',
   'models/gemini-nano-banana-2.1',
   'models/gemini-nano-banana-',
   'models/gemini-3.1-flash-image',

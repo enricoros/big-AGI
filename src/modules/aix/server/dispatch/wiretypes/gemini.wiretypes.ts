@@ -246,6 +246,7 @@ export namespace GeminiWire_ContentParts {
     'URL_CONTEXT',
     'GOOGLE_MAPS',
     'FILE_SEARCH',
+    'MEDIA_PROCESSING', // [Gemini, 2026-12-08] Nano Banana 3: image steps (layers, SVG, cutouts) - no args, no response
   ]);
 
   /** [Gemini, 2026-03] Server-initiated tool invocation - shows what hosted tools are being called */
@@ -637,9 +638,11 @@ export namespace GeminiWire_API_Generate_Content {
     ]).optional(),
   });
 
-  /** [Gemini] Image generation: the API-wide sets (2026-10-06) - each model accepts a subset, see gemini.models.ts */
+  /** [Gemini] Image generation: the API-wide sets (2026-12-08) - each model accepts a subset, see gemini.models.ts */
   export const ImageAspectRatio_enum = z.enum(['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1', '1:8', '8:1']);
-  export const ImageSize_enum = z.enum(['1K', '2K', '4K']);
+  export const ImageSize_enum = z.enum(['1K', '2K', '4K', '8K']); // 8K: Nano Banana 3 only, sent by the upscale task alone. The API also takes '<width>x<height>' there - not modeled
+  /** [Gemini, 2026-12-08] Nano Banana 3 only, the others 400. The API also takes the lowercase names, and 'AUTO' (same as unset). */
+  export const ImageBackground_enum = z.enum(['TRANSPARENT', 'OPAQUE']);
 
   const GenerationConfig_schema = z.object({
     /**
@@ -702,11 +705,12 @@ export namespace GeminiWire_API_Generate_Content {
       aspectRatio: ImageAspectRatio_enum.optional(),
       /** [Gemini, 2025-11-20] Controls output resolution */
       imageSize: ImageSize_enum.optional(),
-      /** [Gemini, 2026-03] 4 new fields - Unused yet */
-      personGeneration: z.enum(['DONT_ALLOW', 'ALLOW_ADULT', 'ALLOW_ALL']).optional(),
-      prominentPeople: z.enum(['PROMINENT_PEOPLE_UNSPECIFIED', 'ALLOW_PROMINENT_PEOPLE', 'BLOCK_PROMINENT_PEOPLE']).optional(),
-      outputMimeType: z.string().optional(), // e.g. 'image/jpeg', 'image/png'
-      outputCompressionQuality: z.number().int().optional(), // JPEG compression quality, 0-100
+      /** [Gemini, 2026-12-08] TRANSPARENT returns an RGBA PNG; unset, an opaque image comes back as JPEG */
+      background: ImageBackground_enum.optional(),
+      /** [Gemini, 2026-12-08] Nano Banana 3 only. UPSCALE: image-only input, imageSize 2K/4K/8K. The API also has SVG_LAYERING, not sent. */
+      task: z.enum(['UPSCALE']).optional(),
+      // REMOVED: personGeneration, prominentPeople, outputMimeType, outputCompressionQuality - never sent, and v1beta has none of them
+      // ('Unknown name ... Cannot find field' on Nano Banana 3 and Pro, 2026-12-08); the output format is responseFormat.image.mimeType
     }).optional(),
 
     // Added on 2025-01-10 - Low-level - not requested/used yet but added

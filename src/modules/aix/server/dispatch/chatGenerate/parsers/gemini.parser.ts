@@ -553,7 +553,7 @@ function _geminiHarmProbabilitySortFunction(a: { probability: string }, b: { pro
 // Adding a value to _ServerToolType_enum in gemini.wiretypes.ts without updating this map is a compile error.
 
 type _GeminiServerToolConfig = {
-  mot: 'search-web' | 'code-exec',
+  mot: 'search-web' | 'gen-image' | 'code-exec',
   callLabel: string,
   doneLabel: string,
   parseArgs?: (args: unknown) => { text: string, iTexts?: string[] },
@@ -622,6 +622,11 @@ const _geminiServerToolConfigs: Record<GeminiWire_ContentParts.ServerToolType, _
     callLabel: 'Searching files...',
     doneLabel: 'File search completed',
     parseArgs: _geminiParseQueryArgs('Searching files...', 'Search query'),
+  },
+  'MEDIA_PROCESSING': {
+    mot: 'gen-image',
+    callLabel: 'Processing image...',
+    doneLabel: 'Image processed',
   },
 };
 
