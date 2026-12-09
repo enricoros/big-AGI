@@ -40,6 +40,7 @@ export function ViewImageRefPartModal(props: {
   imageRefPart: DMessageImageRefPart,
   onClose: () => void,
   onDeleteFragment?: () => void,
+  onInsertFragmentAfter?: (newFragment: DMessageContentFragment) => void,
   onReplaceFragment?: (newFragment: DMessageContentFragment) => void,
 }) {
 

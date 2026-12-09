@@ -20,6 +20,7 @@ type CMFragmentsReplace = (messageId: DMessageId, fragments: DMessageFragment[])
 /** Single-fragment calls for view-mode operations, derived from the one write. */
 interface CMFragmentCalls {
   onMessageFragmentDelete: (messageId: DMessageId, fragmentId: DMessageFragmentId) => void;
+  onMessageFragmentInsertAfter: (messageId: DMessageId, fragmentId: DMessageFragmentId, newFragment: DMessageFragment) => void;
   onMessageFragmentReplace: (messageId: DMessageId, fragmentId: DMessageFragmentId, newFragment: DMessageFragment) => void;
 }
 
@@ -186,6 +187,7 @@ export function useCMHostFragmentCalls(messageRef: { readonly current: Immutable
     };
     return {
       onMessageFragmentDelete: (messageId, fragmentId) => write(messageId, fragments => fragments.filter(f => f.fId !== fragmentId)),
+      onMessageFragmentInsertAfter: (messageId, fragmentId, newFragment) => write(messageId, fragments => fragments.flatMap(f => f.fId === fragmentId ? [f, newFragment] : [f])),
       onMessageFragmentReplace: (messageId, fragmentId, newFragment) => write(messageId, fragments => fragments.map(f => f.fId === fragmentId ? newFragment : f)),
     };
   }, [messageRef, onMessageFragmentsReplace]);

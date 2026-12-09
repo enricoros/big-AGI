@@ -367,6 +367,7 @@ export function CMRenderTreeNodes(props: {
 
   onFragmentAddText?: () => void,
   onFragmentDelete?: FragmentDeleteHandler,
+  onFragmentInsertAfter?: FragmentReplaceHandler, // adds a fragment after the named one (an upscaled image after its source)
   onFragmentReplace?: FragmentReplaceHandler,
   onFragmentsReorder?: FragmentsReorderHandler,
   onMessageDelete?: () => void,
@@ -441,6 +442,7 @@ export function CMRenderTreeNodes(props: {
                   fragmentId={node.fragment.fId}
                   contentScaling={props.contentScaling}
                   onFragmentDelete={props.onFragmentDelete}
+                  onFragmentInsertAfter={props.onFragmentInsertAfter}
                   onFragmentReplace={props.onFragmentReplace}
                 />
               );
@@ -648,6 +650,7 @@ export function CMRenderTreeNodes(props: {
             fragmentId={node.fragment.fId}
             contentScaling={props.contentScaling}
             onFragmentDelete={props.onFragmentDelete}
+            onFragmentInsertAfter={props.onFragmentInsertAfter}
             onFragmentReplace={props.onFragmentReplace}
           />
         );

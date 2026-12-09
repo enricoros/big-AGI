@@ -417,7 +417,7 @@ export function ChatMessage(props: {
 
   // Text editing state (handlers below): a working copy of the fragments, shown by the render tree in edit mode
   const { onMessageFragmentsReplace } = props;
-  const { onMessageFragmentDelete, onMessageFragmentReplace } = useCMHostFragmentCalls(messageRef, onMessageFragmentsReplace);
+  const { onMessageFragmentDelete, onMessageFragmentInsertAfter, onMessageFragmentReplace } = useCMHostFragmentCalls(messageRef, onMessageFragmentsReplace);
   const { editable: editableFragments, editedFragmentIds, drafts: editDrafts, draftsBusy, update: editFragments, apply: editApply, begin: editBegin, cancel: handleEditsCancel } =
     useCMEditSession(messageId, messageFragments, !!messagePendingIncomplete, onMessageFragmentsReplace);
   const [editFocus, setEditFocus] = React.useState<{ fragmentId: DMessageFragmentId, seq: number } | null>(null);
@@ -480,6 +480,11 @@ export function ChatMessage(props: {
     if (isEditingText) editFragments(fragments => fragments.filter(fragment => fragment.fId !== fragmentId));
     else onMessageFragmentDelete?.(messageId, fragmentId);
   }, [editFragments, isEditingText, messageId, onMessageFragmentDelete]);
+
+  const handleFragmentInsertAfter = React.useCallback((fragmentId: DMessageFragmentId, newFragment: DMessageFragment) => {
+    if (isEditingText) editFragments(fragments => fragments.flatMap(fragment => fragment.fId === fragmentId ? [fragment, newFragment] : [fragment]));
+    else onMessageFragmentInsertAfter?.(messageId, fragmentId, newFragment);
+  }, [editFragments, isEditingText, messageId, onMessageFragmentInsertAfter]);
 
   const handleFragmentReplace = React.useCallback((fragmentId: DMessageFragmentId, newFragment: DMessageFragment) => {
     if (isEditingText) editFragments(fragments => fragments.map(fragment => fragment.fId !== fragmentId ? fragment : newFragment.fId === fragmentId ? newFragment : { ...newFragment, fId: fragmentId }));
@@ -1019,6 +1024,7 @@ export function ChatMessage(props: {
 
             onFragmentAddText={!onMessageFragmentsReplace ? undefined : handleFragmentNew}
             onFragmentDelete={!onMessageFragmentsReplace ? undefined : handleFragmentDelete}
+            onFragmentInsertAfter={!onMessageFragmentsReplace ? undefined : handleFragmentInsertAfter}
             onFragmentReplace={!onMessageFragmentsReplace ? undefined : handleFragmentReplace}
             onFragmentsReorder={!onMessageFragmentsReplace ? undefined : handleFragmentsReorder}
             onMessageDelete={!onMessageDelete ? undefined : handleMessageDelete}
