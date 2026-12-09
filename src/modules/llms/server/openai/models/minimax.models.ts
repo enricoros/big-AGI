@@ -1,6 +1,7 @@
 import { LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 import { Release } from '~/common/app.release';
 
+import { llmsHostnameMatches } from '../../../shared/llm.isomorphic';
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../../models.mappings';
 
@@ -10,7 +11,7 @@ export type LlmsMiniMaxModelId = typeof _knownMiniMaxModels[number]['id'];
 
 // [MiniMax] URL/host heuristic for OpenAI-compatible detection
 export function minimaxHeuristic(urlOrHost: string | undefined): boolean {
-  return !!urlOrHost && urlOrHost.includes('minimax.io');
+  return llmsHostnameMatches(urlOrHost, 'api.minimax.io') || llmsHostnameMatches(urlOrHost, 'api.minimax.cn');
 }
 
 
