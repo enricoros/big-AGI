@@ -43,7 +43,7 @@ function _iteracomputeLabel(id: string): string {
   if (id === 'Auto')
     return 'IteraCompute Auto';
   const slash = id.indexOf('/');
-  const raw = slash >= 0 ? id.slice(slash + 1) : id;
+  const raw = (slash >= 0 ? id.slice(slash + 1) : id).replace(/(?<=\d)-(?=\d)/g, '.');
   return raw
     .split('-')
     .map(part => {
@@ -110,7 +110,7 @@ export function iteracomputeModelsToModelDescriptions(wireModels: unknown): Mode
       const chatPrice = _iteracomputeChatPrice(model);
       const vendor = model.model_disclosure?.vendor;
       const description = model.id === 'Auto'
-        ? 'IteraCompute automatic router across leading models.'
+        ? 'Automatic model router via IteraCompute.'
         : vendor ? `${vendor} model via IteraCompute.` : 'Model served via IteraCompute.';
 
       return {

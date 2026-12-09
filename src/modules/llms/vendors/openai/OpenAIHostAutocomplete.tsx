@@ -10,8 +10,8 @@ import { ArceeAIIcon } from '~/common/components/icons/vendors/ArceeAIIcon';
 import { BasetenIcon } from '~/common/components/icons/vendors/BasetenIcon';
 import { ChutesAIIcon } from '~/common/components/icons/vendors/ChutesAIIcon';
 import { FireworksAIIcon } from '~/common/components/icons/vendors/FireworksAIIcon';
-import { IteraComputeIcon } from '~/common/components/icons/vendors/IteraComputeIcon';
 import { CloudflareIcon } from '~/common/components/icons/vendors/CloudflareIcon';
+import { IteraComputeIcon } from '~/common/components/icons/vendors/IteraComputeIcon';
 import { MiniMaxIcon } from '~/common/components/icons/vendors/MiniMaxIcon';
 import { NousResearchIcon } from '~/common/components/icons/vendors/NousResearchIcon';
 import { NovitaAIIcon } from '~/common/components/icons/vendors/NovitaAIIcon';
@@ -36,7 +36,7 @@ const OPENAI_COMPATIBLE_PROVIDERS: VerifiedProvider[] = [
   { id: 'chutes', label: 'Chutes AI', host: 'https://llm.chutes.ai', hostMatch: '.chutes.ai', category: 'Example Providers', description: 'Serverless open model inference', docsUrl: 'https://chutes.ai/docs', icon: ChutesAIIcon },
   { id: 'empiriolabs', label: 'EmpirioLabs AI', host: 'https://api.empiriolabs.ai', hostMatch: 'empiriolabs.ai', category: 'Example Providers', description: 'Multi-model API platform', docsUrl: 'https://docs.empiriolabs.ai' },
   { id: 'fireworks', label: 'Fireworks AI', host: 'https://api.fireworks.ai/inference', hostMatch: 'fireworks.ai', category: 'Example Providers', description: 'Fast open model inference', docsUrl: 'https://docs.fireworks.ai/getting-started/quickstart', icon: FireworksAIIcon },
-  { id: 'iteracompute', label: 'IteraCompute', host: 'https://api.iteracompute.com', hostMatch: 'iteracompute.com', category: 'Example Providers', description: 'Multi-model AI gateway (Claude, GPT, Gemini, DeepSeek, Qwen, GLM)', docsUrl: 'https://iteracompute.com/docs.html', icon: IteraComputeIcon },
+  { id: 'iteracompute', label: 'IteraCompute', host: 'https://api.iteracompute.com', hostMatch: 'iteracompute.com', category: 'Example Providers', description: 'Multi-provider AI gateway', docsUrl: 'https://iteracompute.com/docs.html', icon: IteraComputeIcon },
   { id: 'llmapi', label: 'LLM API', host: 'https://api.llmapi.ai', hostMatch: 'llmapi.ai', category: 'Example Providers', description: 'Multi-provider API gateway', docsUrl: 'https://llmapi.ai' },
   { id: 'minimax', label: 'MiniMax', host: 'https://api.minimax.io', hostMatch: 'minimax.io', category: 'Example Providers', description: 'Proprietary reasoning models', docsUrl: 'https://platform.minimax.io/docs', icon: MiniMaxIcon },
   { id: 'nous', label: 'Nous Research', host: 'https://inference-api.nousresearch.com', hostMatch: 'nousresearch.com', category: 'Example Providers', description: 'Hermes models + Portal subscription gateway', docsUrl: 'https://portal.nousresearch.com/', icon: NousResearchIcon },

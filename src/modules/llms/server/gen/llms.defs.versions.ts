@@ -8,8 +8,8 @@ import type { ModelVendorId } from '../../vendors/vendors.registry';
 export type LlmsDefsVersions = Readonly<Record<ModelVendorId | '_shared' | '_openaiCompat', string>>;
 
 export const LLMS_DEFS_VERSIONS = {
-  _openaiCompat: '77f6a61a84de',
-  _shared: '782e5516014e',
+  _openaiCompat: 'fd0109bd01be',
+  _shared: '2f3086c7e0b0',
   alibaba: '60fa3ddfa03b',
   anthropic: '15725edef589',
   azure: '4d5cd793a9be',

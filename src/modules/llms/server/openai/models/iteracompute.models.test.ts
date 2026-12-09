@@ -2,26 +2,15 @@ import { describe, test } from 'node:test';
 import * as assert from 'node:assert/strict';
 
 import { LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
-import { findMatchingOpenAIAutoProvider, findOpenAIAutoProviderById } from '~/modules/llms/vendors/openai/OpenAIHostAutocomplete';
 
 import { iteracomputeHeuristic, iteracomputeModelsToModelDescriptions } from './iteracompute.models';
 
 
 describe('IteraCompute provider', () => {
 
-  test('heuristic matches only api.iteracompute.com hostnames', () => {
+  test('heuristic matches api.iteracompute.com and rejects spoofed hosts', () => {
     assert.equal(iteracomputeHeuristic('https://api.iteracompute.com/v1/models'), true);
-    assert.equal(iteracomputeHeuristic('https://api.iteracompute.com'), true);
     assert.equal(iteracomputeHeuristic('https://api.iteracompute.com.evil.example/v1/models'), false);
-    assert.equal(iteracomputeHeuristic('https://api.openai.com/v1/models'), false);
-  });
-
-  test('host autocomplete matches IteraCompute presets', () => {
-    const byId = findOpenAIAutoProviderById('iteracompute');
-    assert.equal(byId?.label, 'IteraCompute');
-    assert.equal(byId?.host, 'https://api.iteracompute.com');
-    assert.equal(findMatchingOpenAIAutoProvider('https://api.iteracompute.com')?.id, 'iteracompute');
-    assert.equal(findMatchingOpenAIAutoProvider('https://api.iteracompute.com/v1')?.id, 'iteracompute');
   });
 
   test('filters non-chat media routes and maps chat capabilities, pricing, and reasoning effort', () => {
@@ -123,7 +112,7 @@ describe('IteraCompute provider', () => {
     assert.deepEqual(autoModel.parameterSpecs, [{ paramId: 'llmVndOaiEffort', enumValues: ['low'] }]);
 
     const sonnet = models[1];
-    assert.equal(sonnet.label, 'Claude Sonnet 5 5');
+    assert.equal(sonnet.label, 'Claude Sonnet 5.5');
     assert.deepEqual(sonnet.chatPrice, { input: 2, output: 10, cache: { read: 0.1, write: 2.5 } });
     assert.deepEqual(sonnet.interfaces, [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning]);
 

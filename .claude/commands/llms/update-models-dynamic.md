@@ -45,6 +45,12 @@ These vendors do NOT have hardcoded model lists - they fetch models from APIs at
 - Probe with `SARVAM_API_KEY` (`.env.api-keys`): chat, each effort level, tools, image input and budgets were run live on 2026-11-17.
 - Hostname heuristic: `api.sarvam.ai`.
 
+**IteraCompute** - `src/modules/llms/server/openai/models/iteracompute.models.ts`
+- OpenAI-compatible gateway on `https://api.iteracompute.com/v1`. `GET /v1/models` is public (unauthenticated) and returns `context_window`, `max_output_tokens`, `is_free`, string USD/M `pricing` (`input`, `cached_input`, `cache_write`, `output`), `reasoning.supported_efforts` + `supports_enable_disable`, and `model_disclosure.request_contract.gateway_endpoints`.
+- Entries whose `gateway_endpoints` exclude `/v1/chat/completions` or whose `features.streaming === false` (video, image, speech, realtime) are filtered out of chat pickers.
+- Hostname heuristic: exact `llmsHostnameMatches(hostname, 'api.iteracompute.com')`.
+- Probing note: `/v1/models` schema verified live (`2026-12-09`, 70 models); live authenticated chat/effort ablation requires `ITERACOMPUTE_API_KEY`.
+
 **ChutesAI** - `src/modules/llms/server/openai/models/chutesai.models.ts`
 - Custom `max_model_len` field for context window.
 - Assumes all models support Vision + Functions (aggressive).
