@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import type { DMessageId } from '~/common/stores/chat/chat.message';
 import { copyToClipboard } from '~/common/util/clipboardUtils';
-import { createTextContentFragment, DMessageContentFragment, DMessageFragment, DMessageFragmentId, isTextContentFragment } from '~/common/stores/chat/chat.fragments';
+import { DMessageContentFragment, DMessageFragment, DMessageFragmentId, isTextContentFragment, updateFragmentWithEditedText } from '~/common/stores/chat/chat.fragments';
 
 import { wrapWithMarkdownSyntax } from '~/modules/blocks/markdown/markdown.wrapper';
 
@@ -195,8 +195,10 @@ export function useSelHighlighterMemo(
                 : fragmentText.includes(reconstructed) ? fragmentText.replace(reconstructed, () => sourceText) // toggles selection
                   : fragmentText.replace(sourceText, () => reconstructed);
 
-            // Replace the whole fragment within the message
-            onMessageFragmentReplace(messageId, fragment.fId, createTextContentFragment(newFragmentText));
+            // Replace the fragment's text as an edit does: its identity and vendor state are kept
+            const editedFragment = updateFragmentWithEditedText(fragment, newFragmentText);
+            if (editedFragment)
+              onMessageFragmentReplace(messageId, fragment.fId, editedFragment);
 
           };
         }

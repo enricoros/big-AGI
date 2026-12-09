@@ -983,8 +983,10 @@ export function updateFragmentWithEditedText(
   // }
 
   if (isContentFragment(fragment)) {
-    const { fId, part, originId } = fragment;
-    const preserveId = { fId, ...(originId && { originId }) } as const;
+    const { fId, part, originId, vendorState } = fragment;
+    // An edit keeps the fragment's identity and its vendor state. A Gemini signature kept on edited text or on an edited
+    // call is accepted (measured 2026-12-09), and a call that lost its signature is a 400 while its turn is open
+    const preserveId = { fId, ...(originId && { originId }), ...(vendorState && { vendorState }) } as const;
 
     const pt = part.pt;
     switch (pt) {
