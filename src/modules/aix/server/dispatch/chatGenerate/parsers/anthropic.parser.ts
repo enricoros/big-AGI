@@ -19,12 +19,6 @@ const ANTHROPIC_DEBUG_EVENT_SEQUENCE = false; // true: shows the sequence of eve
 // NOTE: 2026-03-23: disabled, not useful any longer
 const ANTHROPIC_FIX_REUSED_BLOCK_INDEX = false; // [Anthropic, 2026-01-12] Block Start Index issue workaround
 
-/**
- * This was needed because tools and text were too close together
- * FIXME: check if this is still needed with 4.6
- */
-const hotFixAntInjectToolsTextSpacer = true;
-
 
 /**
  * Anthropic Streaming Completions - Messages Architecture
@@ -101,7 +95,6 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
   let messageStartTime: number | undefined = undefined;
   let chatInTokens: number | undefined = undefined;
   let lastUsage: Parameters<typeof _fromAnthropicUsage>[0] | undefined = undefined; // the request's final usage, for the pause divider
-  let needsTextSeparator = false; // insert text separator when text follows server tool
 
   return function(pt: IParticleTransmitter, eventData: string, eventName?: string, context?: ChatGenerateParseContext): void {
 
@@ -205,9 +198,7 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
 
         switch (contentBlock.type) { // .content_block_start.type
           case 'text':
-            // add separator when text follows server tool execution
-            pt.appendText(!needsTextSeparator ? contentBlock.text : '\n\n' + contentBlock.text);
-            needsTextSeparator = false;
+            pt.appendText(contentBlock.text);
             // Note: In streaming mode, citations arrive via citations_delta events, not on content_block_start
             break;
 
@@ -287,10 +278,6 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
             aixResilientUnknownValue('Anthropic', 'contentBlockType', (contentBlock as any)?.type);
             break;
         }
-
-        // set separator flag when server tools complete (text after tools needs visual separation)
-        if (contentBlock.type.includes('tool_use') || contentBlock.type.includes('tool_result'))
-          needsTextSeparator = hotFixAntInjectToolsTextSpacer;
 
         break;
       }
@@ -550,7 +537,6 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
 
 export function createAnthropicMessageParserNS(thinkingOrigins?: () => AnthropicThinkingOrigins, plugin?: AnthropicParserPlugin): ChatGenerateParseFunction {
   const parserCreationTimestamp = Date.now();
-  let needsTextSeparator = false; // insert text separator when text follows server tool
 
   return function(pt: IParticleTransmitter, fullData: string /*, eventName?: string, context?: ChatGenerateParseContext */): void {
 
@@ -597,9 +583,7 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
 
       switch (contentBlock.type) { // .content_block (non-streaming)
         case 'text':
-          // add separator when text follows server tool execution
-          pt.appendText(!needsTextSeparator ? contentBlock.text : '\n\n' + contentBlock.text);
-          needsTextSeparator = false;
+          pt.appendText(contentBlock.text);
           // Handle citations if present (non-streaming mode has all citations attached)
           if (contentBlock.citations && Array.isArray(contentBlock.citations)) {
             for (const citation of contentBlock.citations) {
@@ -684,10 +668,6 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
           aixResilientUnknownValue('Anthropic-NS', 'contentBlockType', (contentBlock as any)?.type);
           break;
       }
-
-      // set separator flag when server tools complete (text after tools needs visual separation)
-      if (contentBlock.type.includes('tool_use') || contentBlock.type.includes('tool_result'))
-        needsTextSeparator = hotFixAntInjectToolsTextSpacer;
     }
 
     // -> Stats: timing always (measured locally); token/cache fields only when the usage block is present (#1149)

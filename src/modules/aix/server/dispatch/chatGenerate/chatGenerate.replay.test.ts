@@ -699,6 +699,8 @@ describe('all captures: invariants', () => {
 
   test('the answer text the vendor sent reaches the client', { skip }, () => overCaptures(except(GEMINI_2X_EARLY_STOP), answerArrives));
 
+  test('the answer text is delivered exactly as sent, with nothing inserted', { skip }, () => overCaptures(except(GEMINI_2X_EARLY_STOP), answerIsExact));
+
   test('the reasoning text the vendor sent reaches the client', { skip }, () => overCaptures(all, g => {
     const sent = squash(g.payloads.map(payload => g.vendor.reasoningText(payload, g.streaming)).join(''));
     const received = squash(g.particles.filter(isPart('tr_')).map(op => op._t).join(''));
@@ -725,10 +727,6 @@ describe('all captures: invariants', () => {
   test('the token totals reported are the vendor\'s', { skip }, () => overCaptures(except(GEMINI_2X_EARLY_STOP, OPENROUTER_USAGE_AFTER_ERROR, TOKENS_NOT_COMPARED), tokenTotalsAreTheVendors));
 
   // known exceptions to the rules above
-
-  test('the answer text is delivered exactly as sent, with nothing inserted', { skip }, unlessNotYet(
-    'AIX-ingestion.md P1: the Anthropic parser inserts a blank line after a hosted or tool block',
-    () => overCaptures(except(GEMINI_2X_EARLY_STOP), answerIsExact)));
 
   test('Gemini 2.x streams with code execution deliver the whole answer and its usage', { skip: missing(...GEMINI_2X_EARLY_STOP) }, unlessNotYet(
     'the first of the intermediate STOPs ends the generation: the rest of the answer and the final usage are dropped (2.5 Flash Lite delivers none of its 77 characters)',

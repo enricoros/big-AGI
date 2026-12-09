@@ -969,6 +969,10 @@ export class ContentReassembler {
 
     // This operation does not require removal of existing VoidPlaceholder fragments, as it recycles the last one if any
 
+    // A hosted operation ends the open text unit: text after it is the vendor's next text unit, so it starts its own
+    // fragment - render places the gap between the two, and a replay keeps the vendor's text boundaries
+    this.S._textFragmentIndex = null;
+
     // destructure
     const { text, mot, opId, state, parentOpId, iTexts, oTexts } = os;
 
@@ -1006,10 +1010,6 @@ export class ContentReassembler {
 
       // New placeholder with initial opLog entry (root level = 0)
       this._pushFragment(createPlaceholderVoidFragment(text, undefined, undefined, [newEntry]));
-
-      // Placeholders don't affect text fragment indexing (push to end doesn't shift existing indices)
-      // NOTE: we could have placeholders breaking text accumulation into new fragments with `this.S._textFragmentIndex = null;`, however
-      // since placeholders are used a lot with hosted tool calls, this could lead to way too many fragments being created
       return;
     }
 
