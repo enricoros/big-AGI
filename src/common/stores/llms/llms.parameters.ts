@@ -16,13 +16,22 @@
 import type { Immutable } from '~/common/types/immutable.types';
 
 /**
- * Implicit common parameters always supported by all models, not listed in parameterSpecs.
- * Must be preserved during model refresh operations.
+ * Implicit common parameters a user can set: always supported by all models, not listed in parameterSpecs.
+ * Must be preserved during model refresh operations - despite a refresh usually removing user-set values that are not in specs anymore.
+ */
+export const LLMImplicitParameterIds: readonly DModelParameterId[] = [
+  'llmResponseTokens',
+  'llmTemperature', // [2026-12-03, NoDefaultTemp]
+];
+
+/**
+ * What an implicit parameter resolves to when neither the model nor the user sets it.
+ * TODO: remove this, as in 2026 both Temperature and Response Tokens deafults are probably okay, no need to require a fallback
  */
 export const LLMImplicitParametersRuntimeFallback = {
   // llmRef: '' // disabled: we know this can't have a fallback value in the registry
   llmResponseTokens: 8192,
-  llmTemperature: 0.5,
+  // llmTemperature: none, // [2026-12-03, NoDefaultTemp] when unset it is not sent, and the vendor's default applies
   // llmTopP: 1.0,
 } as const satisfies DModelParameterValues;
 
@@ -70,8 +79,8 @@ interface _BooleanParamDef extends _ParamDefBase<boolean> {
 interface _EnumParamDef<V extends string = string> extends _ParamDefBase<NoInfer<V>> {
   readonly type: 'enum';
   readonly values: readonly V[];
-  /** Per-value pricing multiplier. When the parameter is set to a value listed here, model pricing is multiplied. */
-  readonly enumPriceMultiplier?: { readonly [k in NoInfer<V>]?: number };
+  /** Per-value pricing multiplier, the rate on every model. When the parameter is set to a value listed here, model pricing is multiplied. A model's spec can layer its own rates over it (`enumOverlayXPrice`). */
+  readonly enumXPrice?: { readonly [k in NoInfer<V>]?: number };
 }
 
 /** Zero-cost identity function - TS infers V from `values` only: NoInfer constrains fallback/initial. */
@@ -108,10 +117,11 @@ export const DModelParameterRegistry = {
     type: 'float',
     description: 'Controls randomness in the output',
     range: [0.0, 2.0],
+    // null is stored with LLM_IF_NoTemperature: the interface is what locks the control and drops a value from the request
     nullable: {
-      meaning: 'Explicitly avoid sending temperature to upstream API',
+      meaning: 'The model takes no temperature: none is sent'
     },
-    // due to implicit, when undefined we apply the runtime fallback
+    // implicit, with no runtime fallback: when undefined it is not sent, and the vendor's default applies
   },
 
   // -- Extended parameters, specific to certain models/vendors --
@@ -159,9 +169,9 @@ export const DModelParameterRegistry = {
   llmVndGemEffort: _enumDef({
     label: 'Thinking Level',
     type: 'enum',
-    description: 'Controls internal reasoning depth. When unset, the model decides dynamically.',
-    values: ['minimal', 'low', 'medium', 'high'],
-    // undefined means dynamic (model decides)
+    description: 'Controls internal reasoning depth. When unset, uses the model default.',
+    values: ['minimal', 'low', 'medium', 'high', 'xhigh'],
+    // undefined means the model's default level
   }),
 
   llmVndOaiEffort: _enumDef({
@@ -184,12 +194,7 @@ export const DModelParameterRegistry = {
 
   // Anthropic-specific
 
-  llmVndAnt1MContext: {
-    label: '1M Context Window (Beta)',
-    type: 'boolean',
-    description: 'Enable 1M token context window with premium pricing for >200K input tokens',
-    // undefined means off (e.g. default 200K context window)
-  },
+  // REMOVED: llmVndAnt1MContext: boolean; it's GA and not used anymore. data at rest left untouched and fully bw/fw comp between servers and clients.
 
   llmVndAntCodeSandbox: _enumDef({
     label: 'Code Sandbox',
@@ -207,7 +212,7 @@ export const DModelParameterRegistry = {
     // The wire always sends speed:'fast'; the value encodes the per-model PRICE TIER (the cost multiplier differs by model).
     // Each model exposes exactly one tier via its parameterSpec `enumValues`. 'fast' is the legacy alias (=6x) for params stored before tiers existed.
     values: ['fast_2x', 'fast_6x', 'fast'],
-    enumPriceMultiplier: { fast_2x: 2, fast_6x: 6, fast: 6 },
+    enumXPrice: { fast_2x: 2, fast_6x: 6, fast: 6 },
     // undefined means standard speed (omitted from request)
   }),
 
@@ -310,6 +315,26 @@ export const DModelParameterRegistry = {
     description: 'Bedrock invocation API for this model',
     values: ['converse', 'invoke-anthropic', 'mantle', 'mantle-responses'],
     // undefined is not accepted when this parameter is used
+  }),
+
+
+  // DeepSeek-specific
+  // The web tools of the Messages wire, on deepseek-flash: one parameter per tool - kb/modules/LLM-deepseek-messages.md
+
+  llmVndDeepseekReadUrl: _enumDef({ // implies: LLM_IF_Tools_WebSearch
+    label: 'Read URL',
+    type: 'enum',
+    description: 'Read the pages linked in the message',
+    values: ['auto', 'off'],
+    // undefined means off (same as 'off')
+  }),
+
+  llmVndDeepseekWebSearch: _enumDef({ // implies: LLM_IF_Tools_WebSearch
+    label: 'Web Search',
+    type: 'enum',
+    description: 'Search the web and cite sources; with thinking on, search, open pages and check over several steps',
+    values: ['auto', 'off'],
+    // undefined means off (same as 'off')
   }),
 
 
@@ -434,7 +459,7 @@ export const DModelParameterRegistry = {
     type: 'enum',
     description: 'Flex: slower at half price. Fast: faster at double price. Ultrafast: fastest at 6x price. Downgrades bill at standard rates.',
     values: ['flex', 'fast', 'ultrafast'],
-    enumPriceMultiplier: { flex: 0.5, fast: 2, ultrafast: 6 },
+    enumXPrice: { flex: 0.5, fast: 2, ultrafast: 6 },
     // undefined means standard processing (omitted from the request)
   }),
 
@@ -641,6 +666,12 @@ export interface DModelParameterSpec<T extends DModelParameterId> {
    * Example: llmVndOaiEffort registry has 6 values, but a specific model may only support ['low', 'medium', 'high'].
    */
   enumValues?: readonly DModelParameterValue<T>[];
+  /**
+   * (optional, rare) For enum params whose registry definition has an `enumXPrice` (the rate on every model): this
+   * model's own rates for some values, layered over the definition's. Values not listed keep the definition's rate.
+   * Example: OpenAI's `fast` is 2x on most models, `{ fast: 2.5 }` on GPT-5.5 (its `flex` stays at the definition's 0.5).
+   */
+  enumOverlayXPrice?: { readonly [value: string]: number };
 }
 
 
@@ -651,22 +682,22 @@ export function duplicateDModelParameterValues(values: Immutable<DModelParameter
   return { ...values };
 }
 
-export function applyModelParameterSpecsInitialValues(destValues: DModelParameterValues, modelParameterSpecs: DModelParameterSpecAny[], overwriteExisting: boolean): void {
+export function applyModelParameterSpecsInitialValues(destValues: DModelParameterValues, modelParameterSpecs: DModelParameterSpecAny[], overwriteExisting: boolean = false): void {
   for (const parameterSpec of modelParameterSpecs) {
     const paramId = parameterSpec.paramId;
 
-    // skip if already present
-    // NOTE: for the currently only caller, the destValues already has llmRef, llmTemperature, llmResponseTokens
+    // skip if already present (default)
+    // NOTE: for the currently only caller, the destValues already has llmRef, llmResponseTokens, and a null llmTemperature when the model takes none
     if (!overwriteExisting && paramId in destValues)
       continue;
 
-    // 1. (if present) apply Spec.initialValue
+    // 1. (if present) apply the Spec instance's initialValue
     if (parameterSpec.initialValue !== undefined) {
       destValues[paramId] = parameterSpec.initialValue as DModelParameterValue<typeof paramId>;
       continue;
     }
 
-    // 2. (if present) apply Registry[paramId].writeFactoryValue
+    // 2. (if present) apply global Registry[paramId].writeFactoryValue
     const registryDef = DModelParameterRegistry[paramId];
     if (registryDef) {
       if ('writeFactoryValue' in registryDef && registryDef.writeFactoryValue !== undefined)
@@ -684,37 +715,10 @@ export function getAllModelParameterValues(initialParameters: undefined | DModel
     ...userParameters,
   };
 
-  // legacy persisted values - the stores never validate enum values against the registry, so migrate here (feeds both the UI and the AIX request)
+  // LEGACY persisted values: the store drops unknown enum strings only when the service is re-listed, and keeps non-strings and persona/chat values; migrate here (feeds both the UI and the AIX request)
   const imageGeneration: unknown = values.llmVndOaiImageGeneration;
   if (imageGeneration === true) values.llmVndOaiImageGeneration = 'mq'; // pre-enum boolean
   else if (imageGeneration === 'hq_edit' || imageGeneration === 'hq_png') values.llmVndOaiImageGeneration = 'hq'; // dropped 2026-09-09: input_fidelity is rejected by gpt-image-2+, uncompressed PNG saving never landed
 
   return values;
-}
-
-
-/**
- * NOTE: this is actually only used for `llmResponseTokens` from the Composer for now (!)
- */
-export function getModelParameterValueWithFallback<T extends DModelParameterId>(
-  paramId: T,
-  initialValues: undefined | DModelParameterValues,
-  userValues: undefined | DModelParameterValues,
-  fallbackValue: DModelParameterValue<T>,
-): DModelParameterValue<T> {
-
-  // check user values first
-  if (userValues && paramId in userValues) {
-    const value = userValues[paramId];
-    if (value !== undefined) return value;
-  }
-
-  // then check initial values
-  if (initialValues && paramId in initialValues) {
-    const value = initialValues[paramId];
-    if (value !== undefined) return value;
-  }
-
-  // then try provided fallback
-  return fallbackValue;
 }

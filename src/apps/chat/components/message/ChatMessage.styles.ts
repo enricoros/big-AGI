@@ -52,9 +52,9 @@ export const messageMobileHeaderSx: SxProps = {
   zIndex: 2, // on top of the textarea outline when editing
 
   minHeight: '2.5rem', // 40px, while the rendercode buttons have 44 (4 + 36 + 4), but this doesn't feel small
-  pl: 1.5,
-  pr: 1,
-  mx: -0.5,
+  pl: 0.25,
+  // pr: 1,
+  // mx: -0.5,
   mb: 0.125,
 
   display: 'flex',

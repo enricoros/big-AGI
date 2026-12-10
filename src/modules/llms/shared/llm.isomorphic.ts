@@ -15,12 +15,25 @@ export function llmsFixupHost(host: string, apiPath: string): string {
 }
 
 /**
- * For the setup fields, as the user enters a host: drop a trailing /v1 (or /v1/). The API paths start with /v1, so a base
- * URL pasted with its version would repeat it. A stored host is used as it is.
+ * The URL of an API call on a host a user can set. `host` is fixed up already (llmsFixupHost); `apiPath` is the vendor's
+ * path from the server root, e.g. '/v1/chat/completions', '/api/tags'.
+ *
+ * A host may end in an API version (.../v1, .../v2, .../paas/v4, .../v1beta): the base URL, as SDKs and vendor docs give it.
+ * - a path that starts with a version takes the host's in place of its own: '.../v2' + '/v1/models' -> '.../v2/models'
+ * - a path from the server root drops the host's version: '.../v1' + '/api/tags' -> '.../api/tags'
+ * A host that does not end in a version takes the path as it is.
  */
-export function llmsHostStripV1Suffix(host: string): string {
-  return host.replace(/\/v1\/?$/, '');
+export function llmsApiUrl(host: string, apiPath: string): string {
+  const hostVersion = _HOST_VERSION_RE.exec(host);
+  if (!hostVersion)
+    return host + apiPath;
+  const pathVersion = _PATH_VERSION_RE.exec(apiPath);
+  return pathVersion ? host + pathVersion[1] : hostVersion[1] + apiPath;
 }
+
+// an API version is a whole path segment: v1, v2, v1beta, v1alpha, v1beta1. In a host it follows something: 'https://v2' is a hostname
+const _HOST_VERSION_RE = /^(.*[^/])\/v\d+(?:(?:alpha|beta)\d*)?$/;
+const _PATH_VERSION_RE = /^\/v\d+(?:(?:alpha|beta)\d*)?(\/.*)$/;
 
 /**
  * Safely check if a host URL's hostname matches the expected hostname.
@@ -38,20 +51,33 @@ export function llmsHostnameMatches(hostUrl: string | undefined, expectedHostnam
 }
 
 /**
- * The server key, only for requests to the server's own endpoint: no client host, or a client host with the same origin as
- * one of `serverHosts` (the env host, else the vendor default). A client-set host elsewhere owns the whole request and must
- * bring its own key - otherwise any caller could point the host at its own server and receive the deployment's key.
+ * The server key, only for requests to the server's own endpoint: no client host, or a client host equal to one of
+ * `serverHosts` (the env host, else the vendor default) after normalization - same origin AND same path, no query,
+ * fragment or credentials. The request URL is `clientHost + apiPath`, so matching the origin alone would let a caller
+ * steer the deployment's key to any path on the vendor API; a client-set host elsewhere must bring its own key.
  */
 export function llmsServerKeyForHost(clientHost: string | null | undefined, serverKey: string | undefined, ...serverHosts: string[]): string {
   if (!serverKey) return '';
   if (!clientHost) return serverKey;
-  const clientOrigin = _hostOrigin(clientHost);
-  return clientOrigin && serverHosts.some(host => _hostOrigin(host) === clientOrigin) ? serverKey : '';
+  const clientBase = _hostNormalizedBase(clientHost);
+  return clientBase && serverHosts.some(host => _hostNormalizedBase(host) === clientBase) ? serverKey : '';
 }
 
-function _hostOrigin(host: string): string | null {
+/**
+ * `origin + path` (one trailing slash dropped, as llmsFixupHost does), or null for anything that could alter the request URL.
+ * A trailing API version is dropped too: llmsApiUrl sends 'https://h/openai/v1' and 'https://h/openai' to the same URLs, and
+ * vendor docs give the versioned form.
+ */
+function _hostNormalizedBase(host: string): string | null {
+  // only printable ASCII, and no '?', '#', '@', '\\', '%': those would change how `host + apiPath` resolves
+  if (/[^\x21-\x7e]|[?#@\\%]/.test(host)) return null;
   try {
-    return new URL(host.startsWith('http') ? host : `https://${host}`).origin;
+    const url = new URL(host.startsWith('http') ? host : `https://${host}`);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    if (url.username || url.password || url.search || url.hash) return null;
+    const path = url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : url.pathname;
+    const base = url.origin + path;
+    return _HOST_VERSION_RE.exec(base)?.[1] ?? base;
   } catch {
     return null;
   }
@@ -71,4 +97,26 @@ export function llmsIsNativeOpenAIHost(oaiHost: string | undefined): boolean {
  */
 export function llmsIsNativeGeminiHost(geminiHost: string | undefined): boolean {
   return !geminiHost || llmsHostnameMatches(geminiHost, 'generativelanguage.googleapis.com');
+}
+
+/**
+ * True when the configured host points at the real DeepSeek API (empty = use default = native), at any path:
+ * 'https://api.deepseek.com/beta' and '.../anthropic' are DeepSeek's own bases.
+ */
+export function llmsIsNativeDeepseekHost(deepseekHost: string | undefined): boolean {
+  return !deepseekHost || llmsHostnameMatches(deepseekHost, 'api.deepseek.com');
+}
+
+/** The API protocols of a DeepSeek service - persisted in its setup: add values, never rename */
+export type LlmsDeepseekWire = 'messages' | 'chat-completions';
+
+/**
+ * The wire a DeepSeek service speaks. A protocol the user set wins; unset is Auto: Anthropic Messages on DeepSeek's own
+ * host, Chat Completions on any other - a proxy is taken to serve the OpenAI-compatible route only.
+ *
+ * The one answer for the chat dispatch (per request), the models listing (which parameters a model gets), the setup UI
+ * and the model-defs version (a change re-lists): none of them looks at the host on its own.
+ */
+export function llmsDeepseekWire(protocol: LlmsDeepseekWire | null | undefined, deepseekHost: string | undefined): LlmsDeepseekWire {
+  return protocol || (llmsIsNativeDeepseekHost(deepseekHost) ? 'messages' : 'chat-completions');
 }

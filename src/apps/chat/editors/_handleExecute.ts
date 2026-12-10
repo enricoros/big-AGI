@@ -31,8 +31,7 @@ export async function _handleExecute(chatExecuteMode: ChatExecuteMode, conversat
   // NOTE: this does NOT call setMessages anymore (optimization). make sure to:
   //       1. all the callers need to pass a new array
   //       2. all the exit points need to call setMessages
-  const _inplaceEditableHistory = [...initialHistory];
-  ConversationHandler.inlineUpdatePurposeInHistory(conversationId, _inplaceEditableHistory, chatLLMId || undefined);
+  const _inplaceEditableHistory = [...cHandler.historyWithPersonaInstruction(initialHistory)]; // new array: the caching step below replaces messages in it
 
   // Support for Prompt Caching - it's here rather than upstream to apply to user-initiated workflows
   ConversationHandler.inlineUpdateAutoPromptCaching(_inplaceEditableHistory);

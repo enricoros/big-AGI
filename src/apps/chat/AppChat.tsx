@@ -6,7 +6,8 @@ import type { SxProps } from '@mui/joy/styles/types';
 
 import type { DiagramConfig } from '~/modules/aifn/digrams/DiagramsModal';
 import type { TradeConfig } from '~/modules/trade/TradeModal';
-import { downloadSingleChat, importConversationsFromFilesAtRest, openConversationsAtRestPicker } from '~/modules/trade/trade.client';
+import { downloadSingleChat } from '~/modules/trade/trade.client';
+import { tradeFilesPick } from '~/modules/trade/trade.files';
 import { imaginePromptFromTextOrThrow } from '~/modules/aifn/imagine/imaginePromptFromText';
 import { useCapabilityTextToImage } from '~/modules/t2i/t2i.client';
 
@@ -242,7 +243,7 @@ export function AppChat() {
     const inputHistory = cHandler.historyViewHeadOrThrow('chat-beam-shortcut');
     if (!inputHistory.length) return;
 
-    // TODO: replace the Persona and Auto-Cache-hint in the history?
+    // TODO: replace the Auto-Cache-hint in the history?
 
     // replace the prompt in history
     const lastMessage = inputHistory[inputHistory.length - 1];
@@ -275,10 +276,12 @@ export function AppChat() {
 
   const handleConversationNewInFocusedPane = React.useCallback((forceNoRecycle: boolean, isIncognito: boolean) => {
 
-    // create conversation (or recycle the existing top-of-stack empty conversation)
+    // create conversation (or recycle the newest non-incognito conversation, if empty)
+    // incognito chats are skipped: the new chat would not be saved, and an empty normal chat below them is reused, not duplicated
     // never recycle a chat shown in another pane: both panes would end up on the same chat
     const { conversations, prependNewConversation } = useChatStore.getState();
-    const recycleNewConversationId = (conversations.length && !conversations[0].messages.length) ? conversations[0].id : null;
+    const newestNonIncognito = conversations.find(c => !c._isIncognito);
+    const recycleNewConversationId = (newestNonIncognito && !newestNonIncognito.messages.length) ? newestNonIncognito.id : null;
     const recycleShownElsewhere = !!recycleNewConversationId && getOtherPanesConversationIds().includes(recycleNewConversationId);
     const conversationId = (recycleNewConversationId && !forceNoRecycle && !isIncognito && !recycleShownElsewhere)
       ? recycleNewConversationId
@@ -304,24 +307,14 @@ export function AppChat() {
     setTradeConfig({ dir: 'export', conversationId, exportAll });
   }, []);
 
-  const handleConversationsImportFromFiles = React.useCallback(
-    (files: File[] | null): Promise<void> =>
-      importConversationsFromFilesAtRest(files, true)
-        .then((outcome) => {
-          // activate the last (most recent) imported conversation
-          if (outcome.activateConversationId) {
-            handleOpenConversationInFocusedPane(outcome.activateConversationId);
-            showFocusedChatTitle();
-          }
-        })
-        .catch(() => {
-          addSnackbar({ key: 'chat-import-fail', message: 'Could not open file.', type: 'issue' });
-        }),
-    [handleOpenConversationInFocusedPane, showFocusedChatTitle],
-  );
+  const handleConversationsImportFromFiles = React.useCallback(async (files: File[] | null): Promise<void> => {
+    // the import dialog shows what the files would do, before anything is written
+    if (files?.length)
+      setTradeConfig({ dir: 'import', files });
+  }, []);
 
   const handleConversationsImportFormFilePicker = React.useCallback(
-    () => openConversationsAtRestPicker().then(handleConversationsImportFromFiles),
+    () => tradeFilesPick().then(handleConversationsImportFromFiles),
     [handleConversationsImportFromFiles],
   );
 

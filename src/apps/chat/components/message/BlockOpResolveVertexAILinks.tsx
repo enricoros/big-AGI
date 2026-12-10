@@ -13,7 +13,6 @@ import type { DMessageFragment, DMessageFragmentId } from '~/common/stores/chat/
 
 const containerSx: SxProps = {
   mt: -1,
-  ml: 1.5,
   mb: 1,
   display: 'flex',
   alignItems: 'center',

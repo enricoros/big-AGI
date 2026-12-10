@@ -18,7 +18,7 @@ import type { ModelDescriptionSchema } from './llm.server.types';
  * Don't:   a type/modality filter proves chat - gemini, xai, together, novita, chutesai, cerebras.
  *
  * Readers: llm-registry-sync (marked + null contextWindow = held off the publication push),
- *          listModels.test, the website (strips brackets, sinks pubDate; own regex, keep in sync).
+ *          the llm-listing-checker job, the website (strips brackets, sinks pubDate; own regex, keep in sync).
  *
  * Legacy, not unified: bedrock ' [?]' suffix; openai-compat hosts keep a lenient bare '?'
  * (unknown is the norm there, marking would blank whole services from publication).
@@ -43,6 +43,8 @@ const _paramIdToInterface: { paramIds: DModelParameterId[], iface: DModelInterfa
     paramIds: [
       'llmVndAntWebFetch',
       'llmVndAntWebSearch',
+      'llmVndDeepseekReadUrl',
+      'llmVndDeepseekWebSearch',
       'llmVndGeminiGoogleSearch',
       'llmVndGeminiUrlContext',
       'llmVndMoonshotWebSearch',
@@ -129,6 +131,7 @@ export function llmDevCheckModels_DEV(vendor: string, apiIds: string[], knownIds
  * DEV: Validates parameterSpecs for a model description.
  * - Checks that each paramId exists in the DModelParameterRegistry
  * - For enum params with enumValues, checks that enumValues ⊆ registry.values
+ * - For enumOverlayXPrice, checks that it re-rates only values the registry definition prices (the pricing lookup ignores others)
  */
 export function llmDevValidateParameterSpecs_DEV(model: ModelDescriptionSchema): void {
   if (!model.parameterSpecs?.length) return;
@@ -149,6 +152,14 @@ export function llmDevValidateParameterSpecs_DEV(model: ModelDescriptionSchema):
       const invalid = spec.enumValues.filter(v => !registryValues.includes(v));
       if (invalid.length)
         console.warn(`[DEV] Model '${model.id}': paramId '${paramId}' has enumValues not in registry: [${invalid.join(', ')}] (valid: [${registryValues.join(', ')}])`);
+    }
+
+    // for enumOverlayXPrice, check it re-rates only values the definition prices
+    if (spec.enumOverlayXPrice) {
+      const pricedValues = Object.keys(('enumXPrice' in regDef && regDef.enumXPrice) || {});
+      const invalid = Object.keys(spec.enumOverlayXPrice).filter(v => !pricedValues.includes(v));
+      if (invalid.length)
+        console.warn(`[DEV] Model '${model.id}': paramId '${paramId}' has enumOverlayXPrice for values the registry definition does not price: [${invalid.join(', ')}] (priced: [${pricedValues.join(', ')}])`);
     }
   }
 }
@@ -307,7 +318,6 @@ export function fromManualMapping(mappings: ReadonlyArray<KnownModel | KnownLink
   if (m.benchmark) md.benchmark = m.benchmark;
   if (m.chatPrice) md.chatPrice = m.chatPrice;
   if (hidden) md.hidden = true;
-  if (m.initialTemperature !== undefined) md.initialTemperature = m.initialTemperature;
 
   return md;
 }

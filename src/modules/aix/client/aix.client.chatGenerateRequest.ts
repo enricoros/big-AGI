@@ -4,7 +4,7 @@ import { getImageAsset } from '~/common/stores/blob/dblobs-portability';
 
 import { DLLM, LLM_IF_ANT_PromptCaching, LLM_IF_HOTFIX_NoStream, LLM_IF_HOTFIX_NoWebP, LLM_IF_HOTFIX_StripImages, LLM_IF_HOTFIX_StripSys0, LLM_IF_HOTFIX_Sys0ToUsr0 } from '~/common/stores/llms/llms.types';
 import { DMessage, DMessageRole, DMetaReferenceItem, MESSAGE_FLAG_AIX_SKIP, MESSAGE_FLAG_VND_ANT_CACHE_AUTO, MESSAGE_FLAG_VND_ANT_CACHE_USER, messageHasUserFlag } from '~/common/stores/chat/chat.message';
-import { DMessageFragment, DMessageImageRefPart, DMessageZyncAssetReferencePart, hostedResourceMutedText, isContentOrAttachmentFragment, isToolResponseFunctionCallPart, isUnstampedFragment, isVoidThinkingFragment } from '~/common/stores/chat/chat.fragments';
+import { DMessageFragment, DMessageFragmentVendorState, DMessageImageRefPart, DMessageZyncAssetReferencePart, hostedResourceMutedText, isContentOrAttachmentFragment, isImagePart, isToolResponseFunctionCallPart, isUnstampedFragment, isVoidThinkingFragment } from '~/common/stores/chat/chat.fragments';
 import { Is } from '~/common/util/pwaUtils';
 import { convert_Base64WithMimeType_To_Blob, convert_Blob_To_Base64 } from '~/common/util/blobUtils';
 import { imageBlobConvertType, imageBlobResizeIfNeeded, LLMImageResizeMode } from '~/common/util/imageUtils';
@@ -12,6 +12,7 @@ import { imageBlobConvertType, imageBlobResizeIfNeeded, LLMImageResizeMode } fro
 // NOTE: pay particular attention to the "import type", as this is importing from the server-side Zod definitions
 import type { AixAPIChatGenerate_Request, AixMessages_ModelMessage, AixMessages_UserMessage, AixParts_InlineImagePart, AixParts_MetaCacheControl, AixParts_MetaInReferenceToPart, AixParts_ModelAuxPart } from '../server/api/aix.wiretypes';
 import { AixWire_Vendors } from '../server/api/aix.wiretypes';
+import { aixIssueReplayText } from '../shared/aix.issues.policy';
 
 // TODO: remove console messages to zero, or replace with throws or something
 
@@ -22,6 +23,9 @@ const MODEL_IMAGE_RESCALE_QUALITY = 0.90;
 const AIX_WIRE_IMAGE_MIMETYPES: string[] = ['image/jpeg', 'image/png', 'image/webp']; // keep in sync with InlineImagePart_schema (aix.wiretypes.ts)
 const IGNORE_CGR_NO_IMAGE_DEREFERENCE = true; // set to false to raise an exception, otherwise the CGR will continue skipping the part
 const AUTO_SYSTEM_IMAGES_INDEX = true; // set to false to disable the small index of images (in system instruction)
+// A Gemini image model signs an image answer with thought signatures that carry the picture: 2-4 MB per 1K image, on the image
+// part and at times partly on the text before it. Ordinary signatures are under 10 KB
+const GEMINI_PICTURE_SIGNATURE_MIN_LENGTH = 100_000;
 
 
 // AIX <> Simple Text API helpers
@@ -107,6 +111,7 @@ export async function aixCGR_SystemMessage_FromDMessageOrThrow(
           case 'tool_response':
           case 'hosted_resource':
           case 'error':
+          case 'aix.issue':
           case '_pt_sentinel':
             console.warn('[DEV] aixCGR_systemMessageFromInstruction: unexpected System Content fragment', { sFragment });
             break;
@@ -263,8 +268,26 @@ export async function aixCGR_SystemMessage_FromDMessageOrThrow(
 }
 
 
+/**
+ * How the images the assistant made go back to the model.
+ * - 'plain', for every model but the Gemini image models: as images to look at, the last assistant message's as they are
+ *   (reduced when large) and older ones at 512px, without the Gemini thought signatures that carry a picture. A text Gemini
+ *   model answers HTTP 400 to those of Pro and Nano Banana 2.1.
+ * - 'gemini-latest-signed': a Gemini image model continues from its latest image answer alone. That answer goes back with
+ *   its thought signatures and its image at 512px, as the signature is the picture; an image without one (made by another
+ *   model) goes whole instead. Older image answers are left out, text included.
+ *
+ * Measured 2026-12-09, 5 and 7 turn edit chats on Nano Banana 3, 2.1, 2, 2 Lite and Pro, judged by whether every edit is in
+ * the last image. Every answer signed: all edits kept, and the request grows 2-4 MB per image (10-18 MB at turn 5). Older
+ * images sent along unsigned: Nano Banana 2 and Pro edit from an older picture. Only their text sent along: Pro and 2 Lite
+ * at times stop drawing. Nothing signed: Pro stops drawing once it has answered in text. The latest alone: as good as
+ * every answer signed, at 2-4 MB flat.
+ */
+export type AixCGR_AssistantImages = 'plain' | 'gemini-latest-signed';
+
 export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
   messageSequenceWithoutSystem: Readonly<Pick<Immutable<DMessage>, 'role' | 'fragments' | 'metadata' | 'userFlags'>[]>, // Note: adding the "Pick" to show the low requirement from the DMessage type, as we'll move to simpler APIs soon
+  assistantImages: AixCGR_AssistantImages = 'plain',
   // _assemblyMode: 'complete' = 'complete',
 ): Promise<AixAPIChatGenerate_Request['chatSequence']> {
 
@@ -272,6 +295,16 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
   messageSequenceWithoutSystem = messageSequenceWithoutSystem.filter(m => !messageHasUserFlag(m, MESSAGE_FLAG_AIX_SKIP));
 
   const lastAssistantMessageIndex = messageSequenceWithoutSystem.findLastIndex(m => m.role === 'assistant');
+
+  // the one image answer a Gemini image model gets back, signed: -1 when 'plain', or when there is none
+  const signedImageAnswerIndex = assistantImages !== 'gemini-latest-signed' ? -1
+    : messageSequenceWithoutSystem.findLastIndex(_isAssistantImageAnswer);
+
+  // the size an image of the assistant goes back at - see AixCGR_AssistantImages
+  const assistantImageResizeMode = (messageIndex: number, imageSize: number, isSigned: boolean): LLMImageResizeMode | false =>
+    messageIndex === signedImageAnswerIndex ? (isSigned ? 'openai-low-res' : 'google')
+      : messageIndex !== lastAssistantMessageIndex ? 'openai-low-res'
+        : imageSize > 400_000 ? 'openai-high-res' : false;
 
   // reduce history
   // NOTE: we used to have a "systemMessage" here, but we're moving to a more strict API with separate processing of it;
@@ -383,6 +416,7 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
 
           // skipped (non-user)
           case 'error':
+          case 'aix.issue':
           case 'tool_invocation':
           case 'tool_response':
             console.warn('aixCGR_FromDMessages: unexpected Non-User fragment part type', (uFragment.part as any).pt);
@@ -408,6 +442,11 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
 
     } else if (dMessageRole === 'assistant') {
 
+      // (Gemini image models) only the latest image answer is sent: the user turns around an older one become adjacent
+      const isSignedImageAnswer = _index === signedImageAnswerIndex;
+      if (assistantImages === 'gemini-latest-signed' && !isSignedImageAnswer && _isAssistantImageAnswer(m))
+        return acc;
+
       const modelMessage: AixMessages_ModelMessage = { role: 'model', parts: [] };
       let modelErrorParts = 0;
 
@@ -417,7 +456,9 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
           continue;
 
         // aPart is a DMessageFragment['part'], and we use TS for type narrowing
-        const { part: aPart, vendorState: _vnd } = aFragment;
+        const aPart = aFragment.part;
+        // a picture's Gemini thought signature goes back with the signed image answer only
+        const _vnd = isSignedImageAnswer ? aFragment.vendorState : _withoutGeminiPictureSignature(aFragment.vendorState, _isImageFragment(aFragment));
         switch (aPart.pt) {
 
           case 'text':
@@ -455,10 +496,19 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
 
           case 'error':
             // after content, the error tells the model what went wrong (a cut reply, a failed image); a turn of errors alone is not sent (below)
-            // TODO: AIX typed errors - a per-error replay policy replaces this '[ERROR]' text and the errors-alone rule
             modelMessage.parts.push({ pt: 'text', text: `[ERROR] ${aPart.error}` });
             modelErrorParts++;
             break;
+
+          case 'aix.issue': {
+            // the record's policy decides what the model sees (aix.issues.policy.ts); a replayed issue counts as an error part for the errors-alone rule
+            const replayText = aixIssueReplayText(aPart.issue);
+            if (replayText) {
+              modelMessage.parts.push({ pt: 'text', text: replayText });
+              modelErrorParts++;
+            }
+            break;
+          }
 
           case 'reference':
             const refPart = aPart;
@@ -477,8 +527,7 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
                         // dereference the Zync Image Asset, converting it to an inline image
                         const legacyImageRefPart = refPart._legacyImageRefPart;
                         const imageSize = legacyImageRefPart && legacyImageRefPart.dataRef.reftype === 'dblob' ? legacyImageRefPart?.dataRef?.bytesSize ?? 0 : 0;
-                        const isLastAssistantMessage = _index === lastAssistantMessageIndex;
-                        const resizeMode = !isLastAssistantMessage ? 'openai-low-res' : imageSize > 400_000 ? 'openai-high-res' : false;
+                        const resizeMode = assistantImageResizeMode(_index, imageSize, !!_vnd?.gemini?.thoughtSignature);
                         try {
                           const aixPart = await aixConvertZyncImageAssetRefToInlineImageOrThrow(refPart, resizeMode);
                           modelMessage.parts.push(_vnd ? { ...aixPart, _vnd } : aixPart);
@@ -515,15 +564,9 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
             break;
 
           case 'image_ref':
-            // TODO: rescale shall be dependent on the LLM here - and be careful with the high-res options, as they can
-            //  be really space consuming. how to choose between high and low? global option?
-            /**
-             * FIXME for GEMINI IMAGE GENERATION
-             * For now we upload ONLY THE LAST IMAGE as full quality, while all others are resized before transmission.
-             */
+            // the size it goes back at depends on the model asked - see AixCGR_AssistantImages
             const imageSize = aPart.dataRef.reftype === 'dblob' ? aPart.dataRef?.bytesSize ?? 0 : 0;
-            const isLastAssistantMessage = _index === lastAssistantMessageIndex;
-            const resizeMode = !isLastAssistantMessage ? 'openai-low-res' : imageSize > 400_000 ? 'openai-high-res' : false;
+            const resizeMode = assistantImageResizeMode(_index, imageSize, !!_vnd?.gemini?.thoughtSignature);
             try {
               const aixPart = await aixConvertImageRefToInlineImageOrThrow(aPart, resizeMode);
               modelMessage.parts.push(_vnd ? { ...aixPart, _vnd } : aixPart);
@@ -574,8 +617,7 @@ export async function aixCGR_ChatSequence_FromDMessagesOrThrow(
 
       // a turn of errors alone (e.g. a rejected request) is not sent: the model never answered, and with the error in its place it treats the user's prompt as handled;
       // the user turns around it become adjacent, as with a skipped or an empty assistant message
-      // DISABLED: not enough testing, will need to monitor this
-      if (modelMessage.parts.length > 0 /* modelErrorParts: DISABLED */) {
+      if (modelMessage.parts.length > modelErrorParts) {
 
         // (on Assistant messages) handle the ant-cache-prompt user/auto flags, on the very last message
         if (mHasAntCacheFlag)
@@ -678,6 +720,26 @@ export async function aixConvertImageRefToInlineImageOrThrow(imageRefPart: Immut
   return _clientCreateAixInlineImagePart(base64Data, mimeType);
 }
 
+function _isImageFragment(fragment: Immutable<DMessageFragment>): boolean {
+  return isContentOrAttachmentFragment(fragment) && isImagePart(fragment.part);
+}
+
+/** An assistant message that has an image in it. */
+function _isAssistantImageAnswer(message: Pick<Immutable<DMessage>, 'role' | 'fragments'>): boolean {
+  return message.role === 'assistant' && message.fragments.some(_isImageFragment);
+}
+
+/**
+ * The vendor state of a fragment, without a Gemini thought signature that carries a picture: any signature of an image, and
+ * elsewhere one of a picture's size (GEMINI_PICTURE_SIGNATURE_MIN_LENGTH).
+ */
+function _withoutGeminiPictureSignature(vnd: Immutable<DMessageFragmentVendorState> | undefined, isImage: boolean): Immutable<DMessageFragmentVendorState> | undefined {
+  const signature = vnd?.gemini?.thoughtSignature;
+  if (!vnd || !signature || (!isImage && signature.length < GEMINI_PICTURE_SIGNATURE_MIN_LENGTH)) return vnd;
+  const { gemini: _dropped, ...others } = vnd;
+  return Object.keys(others).length ? others : undefined;
+}
+
 function _clientCreateAixInlineImagePart(base64: string, mimeType: string): AixParts_InlineImagePart {
   return { pt: 'inline_image', mimeType: (mimeType || 'image/png') as AixParts_InlineImagePart['mimeType'], base64 };
 }
@@ -760,9 +822,9 @@ function clientHotFixGenerateRequest_StripImages(aixChatGenerate: AixAPIChatGene
   // Note: other conversions that would translate to system inside the AIX Dispatch will be handled there, as we have a
   // higher level representation here, where the roles are 'user', 'model', and 'tool'.
 
-  // Remove any inline images from the entire chat sequence
-  for (let i = 0; i < aixChatGenerate.chatSequence.length; i++) {
-    const message = aixChatGenerate.chatSequence[i];
+  // Remove any inline images from the system message (persona images) and the entire chat sequence
+  const { systemMessage, chatSequence } = aixChatGenerate;
+  for (const message of systemMessage ? [systemMessage, ...chatSequence] : chatSequence) {
 
     // Iterate over message parts and remove inline images
     for (let j = message.parts.length - 1; j >= 0; j--) {
@@ -786,7 +848,9 @@ async function clientHotFixGenerateRequest_ConvertWebP(aixChatGenerate: AixAPICh
   let workaroundsCount = 0;
   const quality = toFormat === 'image/jpeg' ? 0.92 : 1.0;
 
-  for (const message of aixChatGenerate.chatSequence) {
+  // the system message carries inline images too (persona images)
+  const { systemMessage, chatSequence } = aixChatGenerate;
+  for (const message of systemMessage ? [systemMessage, ...chatSequence] : chatSequence) {
     for (let j = 0; j < message.parts.length; j++) {
       const part = message.parts[j];
       if (part.pt === 'inline_image' && part.mimeType === 'image/webp') {

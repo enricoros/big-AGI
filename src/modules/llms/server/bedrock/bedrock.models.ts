@@ -13,21 +13,18 @@
 // [Bedrock, 2026-08-17] Live-verified in us-east-1 with a long-term Bearer key (all three listings 200):
 // 65 on-demand foundation models, 69 SYSTEM_DEFINED inference profiles, 55 Mantle ids.
 // - Anthropic coverage is complete: every served 'anthropic.*' id resolves through llmBedrockFindAnthropicModel
-//   (fable-5, opus-5/4-8/4-7/4-6, sonnet-5/4-6, opus-4-5, sonnet-4-5, haiku-4-5, opus-4-1, sonnet-4, haiku-3).
-//   The one exception is claude-3-sonnet-20240229 (0-day path, hidden). Mythos 5 is not listed (AWS card: Mantle Messages only, not wired).
-//   [2026-09-01] +fable-5-1 (foundation model + us./global. profiles, ACTIVE; invoke 403 on this account). Mythos 5.1 not listed (AWS card: gated preview).
-//   [2026-10-07] +haiku-5-5 beside opus-5-5 / sonnet-5-5 (foundation model + us./global. profiles, ACTIVE; haiku-5-5 invoke
-//   'not available for this account').
-//   [2026-11-09] +fable-5-2 (foundation model + us./global. profiles, ACTIVE; invoke 403 on this account). Mythos 5.2 not listed.
-// - Mantle also lists 6 undated 'anthropic.*' aliases, but they answer NEITHER OpenAI route ("does not support
+//   (fable-5-2/5-1/5, opus-5-5/5/4-8/4-7/4-6/4-5, sonnet-5-5/5/4-6/4-5, haiku-5-5/4-5, opus-4-1; sonnet-4-5 and opus-4-1 LEGACY).
+//   The us. profiles of claude-3-haiku and claude-3-sonnet are still listed ACTIVE but invoke 404s 'end of its life' (0-day path, hidden).
+//   Mythos 5/5.1/5.2 are not listed. Invoke 403s 'not available for this account' on every id newer than opus-4-6 / sonnet-4-6.
+// - Mantle also lists 7 undated 'anthropic.*' aliases, but they answer NEITHER OpenAI route ("does not support
 //   the '/v1/chat/completions' API", same for '/v1/responses') - Anthropic on Bedrock is invoke-only.
 // - Mantle accepts OpenAI tools on every id probed except writer.palmyra-vision-7b (see SKIP_MANTLE_TOOLS_IDS):
 //   zai.glm-4.7, openai.gpt-oss-120b, qwen.qwen3-coder-next and mistral.mistral-large-3-675b-instruct all
 //   returned finish_reason 'tool_calls'.
 // - Listed but not callable: google.gemma-4-{31b,26b-a4b,e2b} and xai.grok-4.3 400 on both Mantle routes
-//   ("isn't supported on this route"). openai.gpt-5.4/5.5 (+ dated ids), gpt-5.6-{sol,terra,luna} and gpt-6-{astra,sol,luna}
-//   are account-gated (401 access_denied, "contact AWS Sales"; re-checked 2026-09-22) - curated
-//   anyway via #1167 (author live-verified on an access-enabled account): the 401 is self-explanatory for
+//   ("isn't supported on this route"). Every GPT-5.4+ id (dated ids and profiles too) is account-gated: Mantle 401
+//   access_denied, Converse 403, "contact AWS Sales" (re-checked 2026-11-19, with an API key and with IAM keys) - curated
+//   anyway via #1167 (author live-verified on an access-enabled account): the error is self-explanatory for
 //   accounts without the enablement.
 // - Docs-only findings awaiting a live re-check (no AWS creds here): AWS documents an Anthropic-native 'Messages' API on
 //   bedrock-mantle for the Claude 5 / Opus 4.7-4.8 / Haiku 4.5 family (not wired here); qwen.qwen3-235b-a22b-2507 now has a
@@ -41,7 +38,7 @@ import * as z from 'zod/v4';
 import type { ModelDescriptionSchema } from '../llm.server.types';
 
 import { llmsAntInjectVariants, llmBedrockFindAnthropicModel, llmBedrockStripAnthropicMDS } from '../anthropic/anthropic.models';
-import { LLM_IF_ANT_PromptCaching, LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision, LLM_IF_Outputs_Audio, LLM_IF_Outputs_Image } from '~/common/stores/llms/llms.types';
+import { LLM_IF_ANT_PromptCaching, LLM_IF_NoTemperature, LLM_IF_HOTFIX_Sys0ToUsr0, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision, LLM_IF_Outputs_Audio, LLM_IF_Outputs_Image } from '~/common/stores/llms/llms.types';
 import { DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 
 
@@ -50,34 +47,43 @@ import { DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 const SKIP_FM_ID_CONTAINS = ['rerank'];
 const SKIP_IP_ID_STARTSWITH = ['stability.'];
 const SKIP_MANTLE_TOOLS_IDS = ['writer.palmyra-vision-7b']; // 400s: '"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set' (probed 2026-08-17)
+const SYS0_TO_USR0_IDS = ['writer.palmyra-vision-7b']; // 400s on a system message and on two user messages in a row; the adapter merges the moved system text into the first user message (probed 2026-11-19)
+const NO_TEMPERATURE_ID_PREFIXES = [ // Converse 400s: "This model doesn't support the temperature field"
+  'moonshotai.kimi-k3', // K3, K3.1 - same as on the Moonshot vendor
+  'amazon.ergo', // Ergo 1.0, also 400s on topP (probed 2026-12-01)
+];
 
-// Known Mantle-only models (no matching foundation model) - override heuristics with accurate metadata.
+// Known Mantle models (no matching foundation model, or one with wrong metadata) - override heuristics with accurate metadata.
 // All 11 answered /v1/chat/completions on 2026-08-17; 'qwen.qwen3-coder-next' dropped - AWS promoted it to a
 // foundation model, so it is now described from FM metadata. Corrected sizes are the creators' published specs,
 // except the gpt-oss output cap, which is Bedrock's own (converse.maxTokensMaximum on openai.gpt-oss-*-1:0).
 // `api: 'responses'`: model only implements the OpenAI Responses API (on the '/openai/v1/responses' path) and rejects
 // Chat Completions with a 400 - see https://docs.aws.amazon.com/bedrock/latest/userguide/models-api-compatibility.html
 // GPT-5.x ctx is 1M per the AWS model cards (272K is only the short/long pricing-tier boundary); out stays 128000 (cards say
-// "N/A"); GPT-6 1,050,000 / 128,000 per the Astra card; GPT-6.1 Sol 1M per its card (out: card 131,072, OpenAI 128,000); GPT-6.1 Terra 1,050,000 / 128,000 per its card. deepseek.v3.1 out 8192 and kimi-k2-thinking out 16384 per their cards' "Max output tokens".
-// Entries with `api: 'responses'` win over the foundation-model listing: AWS also lists GPT-5.6 and GPT-6 as foundation models
+// "N/A"); GPT-6 1,050,000 / 128,000 per the Astra card; GPT-6.1 Sol 1M per its card (out: card 131,072, OpenAI 128,000); GPT-6.1 Terra and GPT-6.2 Astra/Sol 1,050,000 / 128,000 per their cards. deepseek.v3.1 out 8192 and kimi-k2-thinking out 16384 per their cards' "Max output tokens".
+// Entries with `api: 'responses'` win over the foundation-model listing: AWS also lists GPT-5.4 and later as foundation models
 // (2026-09), which described them as 131K Chat Completions models without reasoning. Their us./global. profiles go through
 // Converse: Mantle serves no geo/global ids ("The model 'us.openai.gpt-6-sol' does not exist" on both Mantle routes).
-// Those profiles are sized from this table too: on these ids converse.maxTokensMaximum is the output cap (128000), not the context.
+// Those profiles take label and sizes from this table too: on these ids converse.maxTokensMaximum is the output cap (128000), not the context.
+// A dated id ('openai.gpt-5.4-2026-03-05') takes its alias's entry, labeled with its date and hidden: the alias carries the profiles.
+// Table order is the display order within a provider (OpenAI: as on the OpenAI vendor).
 const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out: number; vision?: true; reasoning?: true; api?: 'responses' }> = {
   'deepseek.v3.1': { label: 'DeepSeek V3.1', ctx: 131072, out: 8192 },
   'moonshotai.kimi-k2-thinking': { label: 'Kimi K2 Thinking', ctx: 262144, out: 16384, reasoning: true },
-  'openai.gpt-5.4': { label: 'GPT-5.4', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.5': { label: 'GPT-5.5', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.6-luna': { label: 'GPT-5.6 Luna', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.6-sol': { label: 'GPT-5.6 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.6-terra': { label: 'GPT-5.6 Terra', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-6.2-astra': { label: 'GPT-6.2 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-6.2-sol': { label: 'GPT-6.2 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
   'openai.gpt-6-astra': { label: 'GPT-6 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6-luna': { label: 'GPT-6 Luna', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6-sol': { label: 'GPT-6 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
   'openai.gpt-6.1-sol': { label: 'GPT-6.1 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
   'openai.gpt-6.1-terra': { label: 'GPT-6.1 Terra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-oss-20b': { label: 'GPT-OSS 20B', ctx: 131072, out: 128000 },
+  'openai.gpt-6-sol': { label: 'GPT-6 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-6-luna': { label: 'GPT-6 Luna', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-5.6-sol': { label: 'GPT-5.6 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-5.6-terra': { label: 'GPT-5.6 Terra', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-5.6-luna': { label: 'GPT-5.6 Luna', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-5.5': { label: 'GPT-5.5', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-5.4': { label: 'GPT-5.4', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
   'openai.gpt-oss-120b': { label: 'GPT-OSS 120B', ctx: 131072, out: 128000 },
+  'openai.gpt-oss-20b': { label: 'GPT-OSS 20B', ctx: 131072, out: 128000 },
   'qwen.qwen3-32b': { label: 'Qwen3 32B', ctx: 131072, out: 16384 },
   'qwen.qwen3-235b-a22b-2507': { label: 'Qwen3 235B A22B', ctx: 131072, out: 16384 },
   'qwen.qwen3-coder-30b-a3b-instruct': { label: 'Qwen3 Coder 30B', ctx: 131072, out: 16384 },
@@ -99,7 +105,8 @@ const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out: numbe
  * later than the creator's real release, exactly the case pubDate resolution rule #5 says not to use.
  * Concretely, from a live pull:
  *
- *   - ListFoundationModels -> modelLifecycle.startOfLifeTime (populated on all 66 FMs, NOT captured below):
+ *   - ListFoundationModels -> modelLifecycle.startOfLifeTime (populated on all FMs; captured below only to list a provider's
+ *       models newest-on-Bedrock first, where the host-add order is exactly what is wanted):
  *       bulk-clustered onboarding timestamps. 18 unrelated models shared 2025-12-02T00:00:00Z (a re:Invent
  *       drop): Gemma 3 (real release Mar 2025), Kimi-K2-Thinking (Nov 2025), Qwen3-VL, gpt-oss-safeguard...
  *       6 more shared 2026-02-06T18:00:00Z (DeepSeek V3.2, GLM-4.7, Kimi-K2.5...); Mixtral-8x7B -> 2024-03-01
@@ -133,9 +140,9 @@ export namespace BedrockWire_API_Models_List {
     responseStreamingSupported: z.boolean().nullable().optional(),
     inferenceTypesSupported: z.array(z.enum(['ON_DEMAND', 'INFERENCE_PROFILE', 'PROVISIONED']).or(z.string())).optional(),
     modelLifecycle: z.object({
-      // NOTE: AWS also sends startOfLifeTime (+ publicExtendedAccessTime/legacyTime/endOfLifeTime), but we
-      // only consume `status` - startOfLifeTime is a host-onboarding date, not a release date (see pubDate note above).
+      // NOTE: AWS also sends publicExtendedAccessTime/legacyTime/endOfLifeTime, unused
       status: z.enum(['ACTIVE', 'LEGACY']).or(z.string()),
+      startOfLifeTime: z.string().optional(), // ISO; a host-onboarding date, not a release date (see pubDate note above): sort order only
     }).optional(),
     // Converse API metadata (present on newer models, null on legacy)
     converse: z.object({
@@ -238,6 +245,7 @@ export function bedrockModelsToDescriptions(
     isLegacy: boolean;
     isProfile: boolean;
     metadataOnly: boolean; // a base that is not served on demand: not a model of its own, it only describes its inference profiles
+    onBedrockSince: string | undefined; // FM startOfLifeTime, profiles take their base's
     streaming: boolean;
     converseMaxTokens: number | null;
     // capabilities detected from FM metadata
@@ -276,6 +284,7 @@ export function bedrockModelsToDescriptions(
       isLegacy: fm.modelLifecycle?.status === 'LEGACY',
       isProfile: false,
       metadataOnly,
+      onBedrockSince: fm.modelLifecycle?.startOfLifeTime,
       streaming: fm.responseStreamingSupported ?? true,
       converseMaxTokens: fm.converse?.maxTokensMaximum ?? null,
       reasoning: !!fm.converse?.reasoningSupported?.embedded,
@@ -308,12 +317,13 @@ export function bedrockModelsToDescriptions(
 
     modelMap.set(ip.inferenceProfileId, {
       id: ip.inferenceProfileId,
-      label: ip.inferenceProfileName + (foundationMeta ? '' : ' [?]'),
-      provider: _extractProvider(ip.inferenceProfileId),
+      label: ip.inferenceProfileName + (foundationMeta || _seemsAnthropicBedrockModel(baseId) ? '' : ' [?]'), // Anthropic: labeled from our table, or marked by the 0-day path
+      provider: foundationMeta?.provider ?? _extractProvider(ip.inferenceProfileId), // AWS's spelling ('Moonshot AI', 'Z.AI'), as on the base
       hasMantle: false, // (was: hadMantle,) 2026-11-05: Mantle serves no geo/global ids (404 "does not exist"): profiles go through Converse, even when the base id is on Mantle
       isLegacy: ip.status === 'LEGACY',
       isProfile: true,
       metadataOnly: false,
+      onBedrockSince: foundationMeta?.onBedrockSince,
       streaming: foundationMeta?.streaming ?? true,
       // a base without on-demand serving reports its output cap there (openai.gpt-* 128000, writer.palmyra-x5 8192), which must not become the context
       converseMaxTokens: (!foundationMeta?.metadataOnly || foundationMeta.provider === 'Amazon') ? foundationMeta?.converseMaxTokens ?? null : null,
@@ -335,6 +345,7 @@ export function bedrockModelsToDescriptions(
 
   // -> ModelDescriptionSchema[], with Anthropic thinking variants injected inline
   const descriptions: ModelDescriptionSchema[] = [];
+  const onBedrockSince = new Map<string, string | undefined>(); // non-Anthropic id -> FM startOfLifeTime, for the sort
   const symbolMantle = ''; // '🐘'; 'Ⓜ️'
   const bedrockAPIAnthropic = { paramId: 'llmVndBedrockAPI', initialValue: 'invoke-anthropic' } as const satisfies DModelParameterSpecAny;
   const bedrockAPIConverse = { paramId: 'llmVndBedrockAPI', initialValue: 'converse' } as const satisfies DModelParameterSpecAny;
@@ -388,13 +399,15 @@ export function bedrockModelsToDescriptions(
       if (isMantle ? !SKIP_MANTLE_TOOLS_IDS.includes(_stripRegionPrefix(modelId)) : isConverseCapable) interfaces.push(LLM_IF_OAI_Fn); // Converse: toolConfig; Mantle: OpenAI tools (both live-probed 2026-08-17)
       if (modelMeta.outputAudio) interfaces.push(LLM_IF_Outputs_Audio);
       if (modelMeta.outputImage) interfaces.push(LLM_IF_Outputs_Image);
-      const label = modelMeta.isProfile ? _labelFromProfile(modelMeta.label, modelId) : modelMeta.label;
-      const labelRepeatsProvider = label.toLowerCase().startsWith(modelMeta.provider.toLowerCase()); // case-insensitive: 'Openai' vs 'OpenAI GPT-5.6 Sol'
+      if (NO_TEMPERATURE_ID_PREFIXES.some(p => _stripRegionPrefix(modelId).startsWith(p))) interfaces.push(LLM_IF_NoTemperature);
+      if (SYS0_TO_USR0_IDS.includes(_stripRegionPrefix(modelId))) interfaces.push(LLM_IF_HOTFIX_Sys0ToUsr0);
+      const label = modelMeta.isProfile ? _labelFromProfile(knownBase?.label ?? modelMeta.label, modelId) : modelMeta.label; // a curated profile reads as its base: 'GPT-5.4 · Global'
+      const labelRepeatsProvider = [modelMeta.provider, _extractProvider(modelId)].some(p => label.toLowerCase().startsWith(p.toLowerCase())); // AWS's spelling or the id's: 'Moonshot AI Kimi K3', 'Mistral Large 3'
       const apiLabel = isMantle ? 'OpenAI-Compatible' : isConverseCapable ? 'Converse' : 'Unsupported';
       // no `pubDate`: AWS only offers host-onboarding dates for these third-party models (see pubDate note atop the wire types)
       descriptions.push({
         id: modelId,
-        label: `${isMantle || isConverseCapable ? symbolMantle : '🚧 '}${labelRepeatsProvider ? '' : (modelMeta.provider + ' ')}${label}`,
+        label: `${isMantle || isConverseCapable ? symbolMantle : '🚧 '}${labelRepeatsProvider || knownBase ? '' : (modelMeta.provider + ' ')}${label}`,
         description: `${modelMeta.provider} model via ${apiLabel} API${modelMeta.isProfile ? ' (Bedrock Inference Profile)' : ' (Bedrock Foundation Model)'}`,
         // [2026-08-17 probes] converse.maxTokensMaximum means different things per serving stack: on the
         // vLLM-served third-party fleet the backend calls it "this model's maximum context length" and counts
@@ -409,6 +422,7 @@ export function bedrockModelsToDescriptions(
         parameterSpecs: [isMantle ? bedrockAPIMantle : bedrockAPIConverse],
         hidden: !(isMantle || isConverseCapable), // show if mantle or converse-capable
       });
+      onBedrockSince.set(modelId, modelMeta.onBedrockSince);
 
     }
   }
@@ -418,26 +432,28 @@ export function bedrockModelsToDescriptions(
     // Anthropic aliases are listed by Mantle but rejected by both OpenAI routes (invoke-only) - and already described above
     if (_seemsAnthropicBedrockModel(mantleId)) continue;
     const known = _findKnownMantleModel(mantleId);
+    const isSnapshot = !!known && !(mantleId in KNOWN_MANTLE_ONLY); // dated id of a curated alias
     const isResponsesOnly = known?.api === 'responses';
     const provider = _extractMantleProvider(mantleId);
     const interfaces = [LLM_IF_OAI_Chat];
     if (!SKIP_MANTLE_TOOLS_IDS.includes(_stripRegionPrefix(mantleId))) interfaces.push(LLM_IF_OAI_Fn); // same no-tools rule as the fused loop above (probed 2026-08-17)
     if (known?.vision) interfaces.push(LLM_IF_OAI_Vision);
     if (known?.reasoning) interfaces.push(LLM_IF_OAI_Reasoning);
-    if (isResponsesOnly) interfaces.push(LLM_IF_HOTFIX_NoTemperature); // GPT-5.x frontier reasoning models reject temperature ('Unsupported parameter') - same as on the OpenAI vendor
+    if (SYS0_TO_USR0_IDS.includes(mantleId)) interfaces.push(LLM_IF_HOTFIX_Sys0ToUsr0);
+    if (isResponsesOnly) interfaces.push(LLM_IF_NoTemperature); // GPT-5.x frontier reasoning models reject temperature ('Unsupported parameter') - same as on the OpenAI vendor
     descriptions.push({
       id: mantleId,
-      label: `${symbolMantle}${known?.label ?? labelForMantle(mantleId, provider)}${known ? '' : ' [?]'}`,
+      label: `${symbolMantle}${known?.label ?? labelForMantle(mantleId, provider)}${!known ? ' [?]' : isSnapshot ? ` (${mantleId.slice(-10)})` : ''}`,
       description: `${provider} model via OpenAI-Compatible ${isResponsesOnly ? 'Responses ' : ''}API on AWS Bedrock Mantle`,
       contextWindow: known?.ctx ?? 131072,
       maxCompletionTokens: known?.out ?? 16384,
       interfaces,
       parameterSpecs: [isResponsesOnly ? bedrockAPIMantleResponses : bedrockAPIMantle],
-      hidden: !isResponsesOnly, // show models with a curated API assignment; hide the rest (listed by Mantle, but unverified: some ids 400 with "isn't supported on this route", others are account-gated)
+      hidden: !isResponsesOnly || isSnapshot, // show models with a curated API assignment; hide the rest (listed by Mantle, but unverified: some ids 400 with "isn't supported on this route", others are account-gated) and dated twins of a shown alias
     });
   }
 
-  return descriptions.sort(_bedrockModelSort);
+  return descriptions.sort((a, b) => _bedrockModelSort(a, b, onBedrockSince));
 }
 
 
@@ -488,19 +504,35 @@ function _extractProvider(profileId: string): string {
   return parts[0] ? parts[0].charAt(0).toUpperCase() + parts[0].slice(1) : 'Unknown';
 }
 
-/** Sort: Anthropic first, then non-Anthropic by provider > label */
-function _bedrockModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema): number {
+/** Profile region order, shared by every family: global > us > eu > ... > in-region (no prefix) */
+function _regionRank(modelId: string): number {
+  const prefix = _extractRegionPrefix(modelId);
+  return prefix ? ['global', 'us', 'eu', 'jp', 'apac', 'au', 'in', 'ca', 'us-gov'].indexOf(prefix) : 999;
+}
+
+/** Sort: Anthropic first, then non-Anthropic by provider > shown > curated order > newest on Bedrock > label */
+function _bedrockModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema, onBedrockSince: ReadonlyMap<string, string | undefined>): number {
   const aId = _stripRegionPrefix(a.id);
   const bId = _stripRegionPrefix(b.id);
   const aIsAnt = _seemsAnthropicBedrockModel(aId);
   const bIsAnt = _seemsAnthropicBedrockModel(bId);
   if (aIsAnt !== bIsAnt) return aIsAnt ? -1 : 1;
 
-  // --- Non-Anthropic: 🚧-prefixed labels last, then provider, then label ---
-  if (!aIsAnt)
+  // --- Non-Anthropic: 🚧-prefixed labels last, then provider, shown before hidden, curated in table order, newest on Bedrock (undated last), then label; a model's profiles together, by region ---
+  if (!aIsAnt) {
+    const getKnownIdx = (id: string) => {
+      const known = _findKnownMantleModel(id);
+      return known ? Object.values(KNOWN_MANTLE_ONLY).indexOf(known) : 999;
+    };
+    const modelLabel = (label: string) => label.replace(/ · [\w-]+$/, ''); // without the region suffix written by _labelFromProfile
     return (a.label.startsWith('🚧') ? 1 : 0) - (b.label.startsWith('🚧') ? 1 : 0)
       || _extractMantleProvider(aId).localeCompare(_extractMantleProvider(bId))
-      || a.label.localeCompare(b.label);
+      || (a.hidden ? 1 : 0) - (b.hidden ? 1 : 0)
+      || getKnownIdx(aId) - getKnownIdx(bId)
+      || (onBedrockSince.get(b.id) ?? '').localeCompare(onBedrockSince.get(a.id) ?? '')
+      || modelLabel(a.label).localeCompare(modelLabel(b.label))
+      || _regionRank(a.id) - _regionRank(b.id);
+  }
 
   // --- Anthropic: family > class > variant > region ---
   const familyPrecedence: string[][] = [
@@ -528,11 +560,5 @@ function _bedrockModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema)
   const bIsVariant = !!b.idVariant;
   if (aIsVariant !== bIsVariant) return aIsVariant ? -1 : 1;
 
-  // Prefer global > us > eu > regional
-  const prefixOrder = ['global', 'us', 'eu', 'jp', 'apac', 'au', 'in', 'ca', 'us-gov'];
-  const getPrefixIdx = (id: string) => {
-    const prefix = _extractRegionPrefix(id);
-    return prefix ? prefixOrder.indexOf(prefix) : 999;
-  };
-  return getPrefixIdx(a.id) - getPrefixIdx(b.id);
+  return _regionRank(a.id) - _regionRank(b.id);
 }

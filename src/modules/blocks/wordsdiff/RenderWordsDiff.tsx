@@ -44,7 +44,6 @@ export function RenderWordsDiff(props: { wordsDiff: WordsDiff; sx?: SxProps; }) 
   return (
     <Typography
       sx={{
-        mx: 1.5,
         // display: 'flex', alignItems: 'baseline',
         overflowWrap: 'anywhere',
         whiteSpace: 'break-spaces',

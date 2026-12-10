@@ -1,27 +1,30 @@
 import * as React from 'react';
 
-import { Alert, Box, FormHelperText, Switch } from '@mui/joy';
+import { Alert, Box } from '@mui/joy';
 import WifiOffRoundedIcon from '@mui/icons-material/WifiOffRounded';
 
 import type { ContentScaling } from '~/common/app.theme';
 import { Is } from '~/common/util/pwaUtils';
+import { prettyDuration } from '~/common/util/timeUtils';
 import { useLLM } from '~/common/stores/llms/llms.hooks';
 import { useModelServiceClientSideFetch } from '~/common/stores/llms/hooks/useModelServiceClientSideFetch';
 
+import { BlockPartError_DirectConnectionRow } from './BlockPartError_DirectConnectionRow';
+
 
 /**
- * Error recovery component for "Connection terminated" errors.
+ * The cutoff card (`relay-cutoff`): our server, or what fronts it, closed the response early. Offers Direct Connection.
  */
 export function BlockPartError_NetDisconnected(props: {
-  disconnectionKind: 'net-client-closed' | 'net-server-closed' | 'net-unknown-closed';
+  elapsedMs?: number; // when the cut came, from the call's start: a round 5 minutes is a platform limit
   messageGeneratorLlmId?: string | null;
   contentScaling: ContentScaling;
 }) {
 
   // external state
   const model = useLLM(props.messageGeneratorLlmId) ?? null;
-  const isServerSideClosed = props.disconnectionKind === 'net-server-closed'; // do not show CSF option for non-server-side
-  const { csfAvailable, csfActive, csfToggle, vendorName } = useModelServiceClientSideFetch(isServerSideClosed, model);
+  const csf = useModelServiceClientSideFetch(true, model);
+  const { csfAvailable, vendorName } = csf;
 
   return (
     <Alert
@@ -42,51 +45,23 @@ export function BlockPartError_NetDisconnected(props: {
               Connection Terminated
             </Box>
             <div>
-              The connection was unexpectedly closed before the response completed.
+              The connection was unexpectedly closed before the response completed{props.elapsedMs !== undefined && props.elapsedMs >= 1000 && `, after ${prettyDuration(props.elapsedMs)}`}.
             </div>
           </div>
         </Box>
 
 
         {/* Recovery options */}
-        {csfAvailable ? <>
-
-          {/* Explanation */}
+        {csfAvailable && (
           <Box color='text.tertiary' fontSize='sm' my={2}>
             <strong>Experimental:</strong> long responses can outlast the server connection - turn on Direct Connection to {vendorName} below, then try again.
           </Box>
+        )}
 
-          {/* Toggle */}
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2,
-              p: 2,
-              borderRadius: 'sm',
-              bgcolor: 'background.popup',
-              boxShadow: 'md',
-              // border: '1px solid',
-              // borderColor: 'divider',
-            }}
-          >
+        {/* the switch, or the same row off and disabled with the reason */}
+        <BlockPartError_DirectConnectionRow csf={csf} />
 
-            <Box sx={{ flex: 1 }}>
-              <Box color={!csfActive ? undefined : 'primary.solidBg'} fontWeight='lg' mb={0.5}>
-                Direct Connection {csfActive && '- Now Try Again'}
-              </Box>
-              <FormHelperText>
-                Connect directly from this client -&gt; {vendorName || 'AI service'}
-              </FormHelperText>
-            </Box>
-
-            <Switch
-              checked={csfActive}
-              onChange={(e) => csfToggle(e.target.checked)}
-            />
-          </Box>
-
-        </> : (
+        {!csfAvailable && (
           <div>
             <Box sx={{ color: 'text.secondary', my: 1 }}>
               Suggestions:

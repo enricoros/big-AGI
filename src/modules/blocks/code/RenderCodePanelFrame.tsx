@@ -132,7 +132,7 @@ export function RenderCodePanelFrame(props: {
   ], [isClickableHeader, isDarkMode, props.color, props.contentScaling, props.gutterBlock, props.noOuterShadow, props.selectedOutline, props.toolbarColor]);
 
   return (
-    <Box sx={props.frameless ? framelessSx : frameSx}>
+    <Box className='agi-blocks-bleed' sx={props.frameless ? framelessSx : frameSx}>
 
       {/* header(s) */}
       {!props.frameless && (!!props.headerRow || !!props.subHeaderInline) && (

@@ -439,9 +439,10 @@ function _prepareDocData(source: AttachmentDraftSource, input: Readonly<Attachme
 
       let fileTitle = _lowCollisionRefString(mayBeImage ? 'Image' : 'File', 4);
       let fileCaption = '';
+      const srcFileSize = source.fileWithHandle.size || input.dataSize;
       const fileMeta: DMessageDocPart['meta'] = {
-        srcFileName: source.fileWithHandle.name || undefined,
-        srcFileSize: source.fileWithHandle.size || input.dataSize,
+        ...(source.fileWithHandle.name ? { srcFileName: source.fileWithHandle.name } : {}),
+        ...(srcFileSize ? { srcFileSize } : {}),
       };
 
       const sourceOrigin = source.origin;
@@ -504,7 +505,7 @@ function _prepareDocData(source: AttachmentDraftSource, input: Readonly<Attachme
         // TODO: expand this to allow future redownload - or other location but for the same purpose
         docMeta: {
           srcFileName: source.fileName,
-          srcFileSize: source.fileSize || input.dataSize,
+          ...((source.fileSize || input.dataSize) ? { srcFileSize: source.fileSize || input.dataSize } : {}),
         },
       };
 
@@ -919,7 +920,7 @@ export async function attachmentPerformConversion(
             edit(attachment.id, { outputsConversionProgress: progress / 2 }); // Update progress (0% to 50%)
           });
           for (const pdfPageImage of imageDataURLs) {
-            const pdfPageImageF = await imageDataToImageAttachmentFragmentViaDBlob(pdfPageImage.mimeType, pdfPageImage.base64Data, source, `${title} (pg. ${newFragments.length + 1})`, caption, false, false);
+            const pdfPageImageF = await imageDataToImageAttachmentFragmentViaDBlob(pdfPageImage.mimeType, pdfPageImage.base64Data, source, `${title} (pg. ${imageFragments.length + 1})`, caption, false, false);
             if (pdfPageImageF)
               imageFragments.push(pdfPageImageF);
           }
@@ -1060,6 +1061,8 @@ export async function attachmentPerformConversion(
               console.log('Skipping doc part in ego-fragments-inlined:', fragment);
               continue;
             }
+            if (fragment.part.pt === 'aix.issue') // an issue record is not content to send again (never an 'Error' doc)
+              continue;
             const fragmentTitle = `Chat Message: ${attachment.label}`;
             const fragmentCaption = 'From chat: ' + draftEgoData.conversationTitle;
             const fragmentRef = humanReadableHyphenated(refString + '-' + draftEgoData.messageId + '-' + fragment.fId);
@@ -1138,7 +1141,7 @@ function _cleanPossibleHtmlText(inputStr: string): string {
       tag.replace(/ class="[^"]*"/g, '').replace(/ style="[^"]*"/g, ''),
     )
     // remove svg elements
-    .replace(/<svg[^>]*>.*?<\/svg>/g, '');
+    .replace(/<svg[^>]*>[\s\S]*?<\/svg>/g, ''); // [\s\S]: svg elements span lines
 }
 
 

@@ -10,6 +10,7 @@ import { llmGeminiRouter } from '~/modules/llms/server/gemini/gemini.router';
 import { llmOllamaRouter } from '~/modules/llms/server/ollama/ollama.router';
 import { llmOpenAIRouter } from '~/modules/llms/server/openai/openai.router';
 import { speexRouter } from '~/modules/speex/protocols/rpc/rpc.router';
+import { t2iRouter } from '~/modules/t2i/server/imageGenerate.router';
 import { youtubeRouter } from '~/modules/youtube/youtube.router';
 
 /**
@@ -25,6 +26,7 @@ export const appRouterEdge = createTRPCRouter({
   llmOllama: llmOllamaRouter,
   llmOpenAI: llmOpenAIRouter,
   speex: speexRouter, // synthesize, listVoices (multi-provider TTS)
+  t2i: t2iRouter, // imageGenerate (multi-provider image generation)
   youtube: youtubeRouter,
 });
 

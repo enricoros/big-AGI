@@ -82,7 +82,8 @@ export function KeyValueGrid(props: {
 }
 
 
-export function BlockPartToolInvocation(props: {
+/** Memoized: the parts of a long tool loop do not re-render on every streaming update of the message around them (#1255) */
+export const BlockPartToolInvocation = React.memo(function BlockPartToolInvocation(props: {
   toolInvocationPart: DMessageToolInvocationPart,
   contentScaling: ContentScaling,
   onDoubleClick?: (event: React.MouseEvent) => void;
@@ -138,7 +139,7 @@ export function BlockPartToolInvocation(props: {
 
 
   return (
-    <BlocksContainer onDoubleClick={props.onDoubleClick}><Box /*sx={{ px: 1.5 }}*/>
+    <BlocksContainer onDoubleClick={props.onDoubleClick}><Box className='agi-blocks-bleed'>
 
       <Sheet
         variant='soft'
@@ -208,4 +209,4 @@ export function BlockPartToolInvocation(props: {
 
     </Box></BlocksContainer>
   );
-}
+});

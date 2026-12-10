@@ -74,7 +74,7 @@ const hotFixAntShipNoEmptyTextBlocks = true; // Replace empty text blocks with a
  * - StopDetails.category: added 'frontier_llm', 'military_weapons' (current docs list these alongside 'cyber'/'bio'/'reasoning_extraction')
  * - Verified empirically against the live API: Claude Sonnet 5 (launched 2026-06-29) breaking changes (temperature/top_p/top_k
  *   rejected, manual thinking budget rejected, but thinking.disabled and forced tool_choice both OK unlike Fable/Mythos 5) -
- *   existing adapter logic already handles all of these correctly via LLM_IF_HOTFIX_NoTemperature + per-model thinking-budget plumbing.
+ *   existing adapter logic already handles all of these correctly via LLM_IF_NoTemperature + per-model thinking-budget plumbing.
  * - NOT adopted (tracked in anthropic.parser.ts top comment): mid-conversation system messages (role: 'system', Opus 4.8
  *   only, GA 2026-05-28) - appends operator-priority instructions mid-`messages` without invalidating the cached prefix.
  *
@@ -210,7 +210,9 @@ export namespace AnthropicWire_Blocks {
   export const TextBlock_schema = _CommonBlock_schema.extend({
     type: z.literal('text'),
     text: z.string(), // minLength is 1 for requests, 0 for responses. max for responses is 5000000 - we keep this forward compatible
-    citations: z.array(_TextBlockCitations_schema).nullish(), // nullish is okay for I/O
+    // Kept as sent, of any type: a cited block is echoed back with its citations, and one the vendor adds must not fail
+    // the block. Read a citation through _TextBlockCitations_schema
+    citations: z.array(z.unknown()).nullish(), // nullish is okay for I/O
   });
 
   export const ThinkingBlock_schema = z.object({
@@ -364,6 +366,7 @@ export namespace AnthropicWire_Blocks {
      */
     input: z.any(),
     caller: _ToolUseCaller_schema.optional(),
+    kind: z.string().optional(), // [DeepSeek Messages] which capability made the call: search | deep_search | read_link | image_search | deep_image_search
   });
 
   /**
@@ -400,6 +403,11 @@ export namespace AnthropicWire_Blocks {
         title: z.string(),
         url: z.string(),
         page_age: z.string().nullish(),
+        // [DeepSeek Messages] for display: the result card, and the image's own address on an image search
+        snippet: z.string().nullish(),
+        site_name: z.string().nullish(),
+        site_icon: z.string().nullish(),
+        image_url: z.string().nullish(),
       })),
       z.object({
         type: z.literal('web_search_tool_result_error'),
@@ -408,8 +416,11 @@ export namespace AnthropicWire_Blocks {
           z.string(), // forward-compatibility
         ]),
       }),
+      // [DeepSeek Messages] a failed search is documented as the error inside an array (not seen live)
+      z.tuple([z.object({ type: z.literal('web_search_tool_result_error'), error_code: z.string() })]),
     ]),
     caller: _ToolUseCaller_schema.optional(),
+    kind: z.string().optional(), // [DeepSeek Messages] as on its server_tool_use
   });
 
   export const WebFetchToolResultBlock_schema = _CommonBlock_schema.extend({
@@ -420,6 +431,7 @@ export namespace AnthropicWire_Blocks {
         type: z.literal('web_fetch_result'),
         url: z.string(),
         retrieved_at: z.string().nullish(),
+        published_at: z.string().nullish(), // [DeepSeek Messages] the page's date: RFC 3339 on a page opened by a search, as found on the page for a link read
         content: DocumentBlock_I_schema,
       }),
       z.object({
@@ -429,6 +441,9 @@ export namespace AnthropicWire_Blocks {
       }),
     ]),
     caller: _ToolUseCaller_schema.optional(),
+    // [DeepSeek Messages] `signature` is the page a link read brought in, encrypted: sent back, it restores the page in later turns. Not stored yet
+    kind: z.string().optional(),
+    signature: z.string().optional(),
   });
 
   const _CodeExecutionOutputBlock_schema = z.object({
@@ -582,7 +597,14 @@ export namespace AnthropicWire_Blocks {
     // - ".input: Input should be a valid dictionary" - Anthropic
     // - ".input: Field required" - Anthropic
     // -> we replace 'null' and '', with {}
-    return { type: 'tool_use', id, name, input: !input ? {} : JSON.parse(input) /* 2024-11-03: Anthropic requires an object in 'input' */ };
+    let inputObj: any = {}; // 2024-11-03: Anthropic requires an object in 'input'
+    if (input)
+      try {
+        inputObj = JSON.parse(input);
+      } catch {
+        // malformed arguments (e.g. a call stopped mid-arguments): an unparsable history item would otherwise fail every later request
+      }
+    return { type: 'tool_use', id, name, input: inputObj };
   }
 
   export function ToolResultBlock(tool_use_id: string, content: z.infer<typeof ToolResultBlock_I_schema>['content'], is_error?: boolean): z.infer<typeof ToolResultBlock_I_schema> {
@@ -726,7 +748,7 @@ export namespace AnthropicWire_Skills {
     /** Skills that were loaded in the container */
     skills: z.array(z.object({
       skill_id: z.string(),
-      type: z.enum(['anthropic', 'custom']),
+      type: z.enum(['anthropic', 'custom']).or(z.string()),
       version: z.string(), // loaded version
     })).nullish(),
   });
@@ -1259,10 +1281,10 @@ export namespace AnthropicWire_API_Message_Create {
         web_search_requests: z.number(),
         tool_search_requests: z.number().optional(), // [Anthropic, 2025-11-24] Tool Search Tool usage
       }).nullish(),
-      service_tier: z.enum(['standard', 'priority', 'batch']).nullish(),
+      service_tier: z.enum(['standard', 'priority', 'batch']).or(z.string()).nullish(), // .or(string): a tier added by the vendor must not fail the event
       // [Anthropic, fast-mode-2026-02-01] actual speed used - on every first-party response, 'standard' when the request had no `speed`
       // (Opus 4.6 reports 'standard' on its silent fast->standard fallback); absent on Bedrock, which never takes `speed`
-      speed: z.enum(['fast', 'standard']).nullish(),
+      speed: z.enum(['fast', 'standard']).or(z.string()).nullish(),
       inference_geo: z.string().nullish(),
     }),
 
@@ -1362,7 +1384,7 @@ export namespace AnthropicWire_API_Message_Create {
     z.object({
       // created by the hosted web_search tool, at least, in which case the citation is: Extract<typeof _TextBlockCitations_schema, { type: 'web_search_result_location' }>
       type: z.literal('citations_delta'),
-      citation: AnthropicWire_Blocks._TextBlockCitations_schema,
+      citation: z.unknown(), // kept as sent: see TextBlock_schema.citations
     }),
   ]);
 

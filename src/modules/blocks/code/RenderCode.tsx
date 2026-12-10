@@ -23,7 +23,7 @@ import ZoomOutMapIcon from '@mui/icons-material/ZoomOutMap';
 
 import { copyBlobPromiseToClipboard, copyToClipboard } from '~/common/util/clipboardUtils';
 import { downloadBlob } from '~/common/util/downloadUtils';
-import { isChunkLoadError } from '~/common/util/errorUtils';
+import { importRetry, isChunkLoadError } from '~/common/util/errorUtils';
 import { posthogCaptureException } from '~/common/components/3rdparty/PostHogAnalytics';
 import { prettyTimestampForFilenames } from '~/common/util/timeUtils';
 import { useFullscreenElement } from '~/common/components/useFullscreenElement';
@@ -36,7 +36,7 @@ import { RenderCodeHtmlIFrame } from './code-renderers/RenderCodeHtmlIFrame';
 import { RenderCodeMarkdown } from './code-renderers/RenderCodeMarkdown';
 import { RenderCodeMermaid } from './code-renderers/RenderCodeMermaid';
 import { RenderCodeSyntax } from './code-renderers/RenderCodeSyntax';
-import { heuristicIsBlockPureHTML } from '../danger-html/RenderDangerousHtml';
+import { heuristicIsBlockPureHTML } from '../blocks.textparser';
 import { heuristicIsCodePlantUML, plantUMLCodeCycleTheme, plantUMLCodeToggleDirection, RenderCodePlantUML } from './code-renderers/RenderCodePlantUML';
 import { heuristicIsSVGCode, RenderCodeSVG } from './code-renderers/RenderCodeSVG';
 import { useERCDiffContext } from '../enhanced-code/ERCDiffContext';
@@ -57,7 +57,7 @@ export const BLOCK_CODE_FALLBACK_TITLE = ''; // 'Code'
 const CONTEXT_HIGHLIGHT_START = '__AGI_MARK_START__' as const;
 const CONTEXT_HIGHLIGHT_END = '__AGI_MARK_END__' as const;
 
-// Perf: while streaming a large code block, throttle Prism re-highlighting (decimator ~15Hz -> capped here to ~7Hz).
+// Perf: while streaming a large code block, throttle Prism re-highlighting (streaming updates come at up to ~20Hz -> capped here to ~7Hz).
 // Set BYTES to 0 to disable the optimization entirely (zero runtime cost when disabled).
 const PARTIAL_HIGHLIGHT_THROTTLE_BYTES = 8 * 1024;
 const PARTIAL_HIGHLIGHT_THROTTLE_MS = 150;
@@ -84,19 +84,19 @@ interface RenderCodeBaseProps {
 
 function RenderCode(props: RenderCodeBaseProps) {
   return (
-    <React.Suspense fallback={<RenderCodeLite code={null} sx={props.sx} />}>
+    <React.Suspense fallback={<RenderCodeLite code={props.code} sx={props.sx} />}>
       <_DynamicPrism {...props} />
     </React.Suspense>
   );
 }
 
 /**
- * The code box without the highlighter: empty while it loads (null code), unhighlighted code in its place when it cannot load.
+ * The code box without the highlighter: the plain code while it loads, and in its place when it cannot load.
  * Mimics the structure of RenderCodeImpl, to mitigate race conditions that could cause problematic rendering of code.
  */
-function RenderCodeLite(props: { code: string | null, sx?: SxProps }) {
+function RenderCodeLite(props: { code: string, sx?: SxProps }) {
   return (
-    <Box sx={_styles.renderCodecontainer}>
+    <Box className='agi-blocks-bleed' sx={_styles.renderCodecontainer}>
       <Box component='code' className='language-unknown' sx={{ p: 1.5, display: 'block', overflowX: 'auto', whiteSpace: 'pre', ...props.sx }}>
         <Box component='span' sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
           <Box component='span' className='code-container' aria-label='Code block'>
@@ -117,7 +117,7 @@ const _DynamicPrism = React.lazy(async () => {
     (window as { Prism?: { manual?: boolean } }).Prism ??= { manual: true };
 
     // Dynamically import the code highlight functions
-    const { highlightCode, inferCodeLanguage } = await import('~/modules/blocks/code/code-highlight/codePrism');
+    const { highlightCode, inferCodeLanguage } = await importRetry(() => import('~/modules/blocks/code/code-highlight/codePrism'));
 
     return {
       default: (props: RenderCodeBaseProps) => <RenderCodeImpl highlightCode={highlightCode} inferCodeLanguage={inferCodeLanguage} {...props} />,
@@ -210,7 +210,7 @@ const RCSyntaxHighlight = React.memo(function RCSyntaxHighlight(props: {
     // 1. pre-process with enclosing tags to locate later
     let codeToProcess = deferredCode;
     try {
-      codeToProcess = codeToProcess.replaceAll(codeHighlight, `${CONTEXT_HIGHLIGHT_START}${codeHighlight}${CONTEXT_HIGHLIGHT_END}`);
+      codeToProcess = codeToProcess.replaceAll(codeHighlight, () => `${CONTEXT_HIGHLIGHT_START}${codeHighlight}${CONTEXT_HIGHLIGHT_END}`); // function replacer: the selection may contain '$$', '$&' (replacement patterns)
     } catch (e) {
       // console.warn('[DEV] Error during string replaceAll for highlighting:', e);
     }
@@ -658,6 +658,7 @@ function RenderCodeImpl(props: RenderCodeBaseProps & {
   return (
     <Box
       ref={overlayBoundaryRef}
+      className='agi-blocks-bleed'
       // onMouseEnter={handleMouseOverEnter}
       // onMouseLeave={handleMouseOverLeave}
       sx={_styles.renderCodecontainer}

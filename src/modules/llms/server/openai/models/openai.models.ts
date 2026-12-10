@@ -1,7 +1,7 @@
 import type { OpenAIWire_API_Models_List } from '~/modules/aix/server/dispatch/wiretypes/openai.wiretypes';
 
 import type { DModelParameterId } from '~/common/stores/llms/llms.parameters';
-import { DModelInterfaceV1, LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Responses, LLM_IF_OAI_Vision, LLM_IF_Outputs_Audio } from '~/common/stores/llms/llms.types';
+import { DModelInterfaceV1, LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Responses, LLM_IF_OAI_Vision, LLM_IF_Outputs_Audio } from '~/common/stores/llms/llms.types';
 import { Release } from '~/common/app.release';
 
 import type { ModelDescriptionSchema, OrtVendorLookupResult } from '../../llm.server.types';
@@ -11,9 +11,40 @@ import { formatPubDate, fromManualMapping, type KnownLink, type KnownModel, llmD
 // --- OpenAI Model ID inference (auto-derived from _knownOpenAIChatModels) ---
 export type LlmsOpenAIModelId = typeof _knownOpenAIChatModels[number]['idPrefix'];
 
+// Updating notes:
+// - Price multipliers: defaults are in the param definition, overrides can be per-model, and client-side/server-side computation shall stay in sync (llms.pricing.ts, openai.responses.parser.ts)
+
+
+// per-family interfaces - above the variants, which use them
+// NOTE: LLM_IF_Tools_WebSearch and LLM_IF_Outputs_Image are auto-implied by llmsAutoImplyInterfaces() from parameterSpecs - no need to add them manually
+const IFS_GPT_AUDIO: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_Outputs_Audio];
+const IFS_CHAT_MIN: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn];
+const IFS_CHAT_CACHE: DModelInterfaceV1[] = [...IFS_CHAT_MIN, LLM_IF_OAI_PromptCaching];
+const IFS_CHAT_CACHE_REASON: DModelInterfaceV1[] = [...IFS_CHAT_CACHE, LLM_IF_OAI_Reasoning];
+// Responses API: reasoning models take a temperature only at effort 'none', where the client lifts LLM_IF_NoTemperature
+const IFS_RESP_CACHE: DModelInterfaceV1[] = [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE];
+const IFS_RESP_CACHE_REASON: DModelInterfaceV1[] = [...IFS_RESP_CACHE, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature];
+const IFS_RESP_REASON: DModelInterfaceV1[] = [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature]; // Pro models: no prompt caching
 
 // OpenAI Model Variants
 export const hardcodedOpenAIVariants: ModelVariantMap = {
+
+  // GPT-6.2 Astra: Pro reasoning mode, same contract as GPT-6 Astra Pro below (~1.6K input-token scaffold)
+  'gpt-6.2-astra': {
+    idVariant: '::pro',
+    label: 'GPT-6.2 Astra Pro',
+    description: 'GPT-6.2 Astra with Pro reasoning mode: performs additional model work for the hardest problems. Answers arrive whole (no incremental streaming), billed at standard GPT-6.2 Astra rates.',
+    parameterSpecs: [
+      { paramId: 'llmVndOaiReasoningMode', initialValue: 'pro', hidden: true }, // factory 'pro', not changeable
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast', 'ultrafast'], enumOverlayXPrice: { ultrafast: 3 } }, // TODO: 6x from 2027-03-01 - drop the overlay (and the parser branch)
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+  },
 
   // GPT-6 Astra: Pro reasoning mode, probed live 2026-09-04: the answer streams as one whole delta, ~1.5K input-token scaffold,
   // orthogonal to effort (low..max), billed at standard rates
@@ -58,7 +89,7 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
       label: 'GPT-5.6 Sol (No-thinking)',
       hidden: true, // hidden by default as redundant, user can unhide in settings
       description: 'Supports temperature control for creative applications. GPT-5.6 Sol with reasoning disabled (reasoning_effort=none).',
-      interfaces: [LLM_IF_OAI_Responses, LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching], // NO LLM_IF_OAI_Reasoning, NO LLM_IF_HOTFIX_NoTemperature
+      interfaces: IFS_RESP_CACHE, // NO LLM_IF_OAI_Reasoning, NO LLM_IF_NoTemperature
       parameterSpecs: [
         { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'none', hidden: true }, // factory 'none', not changeable
         { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -72,7 +103,8 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
   ],
 
   // NOTE: variants go to each generation's flagship only (5.2/5.4/5.5 minis never got one). Lower tiers reach Pro mode
-  // through llmVndOaiReasoningMode, and temperature through effort 'none' (the client lifts the NoTemperature hotfix there).
+  // through llmVndOaiReasoningMode, and temperature through effort 'none' (the client lifts LLM_IF_NoTemperature there).
+  // TODO: the '::thinking-none' variants (5.2 to 5.6 Sol) are then redundant presets: retirement candidates
 
   // GPT-5.5 with reasoning disabled (non-thinking) - supports temperature control
   'gpt-5.5-2026-04-23': {
@@ -80,7 +112,7 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
     label: 'GPT-5.5 (No-thinking)',
     hidden: true, // hidden by default as redundant, user can unhide in settings
     description: 'Supports temperature control for creative applications. GPT-5.5 with reasoning disabled (reasoning_effort=none).',
-    interfaces: [LLM_IF_OAI_Responses, LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching], // NO LLM_IF_OAI_Reasoning, NO LLM_IF_HOTFIX_NoTemperature
+    interfaces: IFS_RESP_CACHE, // NO LLM_IF_OAI_Reasoning, NO LLM_IF_NoTemperature
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'none', hidden: true }, // factory 'none', not changeable
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -97,7 +129,7 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
     label: 'GPT-5.4 (No-thinking)',
     hidden: true, // hidden by default as redundant, user can unhide in settings
     description: 'Supports temperature control for creative applications. GPT-5.4 with reasoning disabled (reasoning_effort=none).',
-    interfaces: [LLM_IF_OAI_Responses, LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching], // NO LLM_IF_OAI_Reasoning, NO LLM_IF_HOTFIX_NoTemperature
+    interfaces: IFS_RESP_CACHE, // NO LLM_IF_OAI_Reasoning, NO LLM_IF_NoTemperature
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'none', hidden: true }, // factory 'none', not changeable
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -116,7 +148,7 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
     label: 'GPT-5.2 (No-thinking)',
     hidden: true, // hidden by default as redundant, user can unhide in settings
     description: 'Supports temperature control for creative applications. GPT-5.2 with reasoning disabled (reasoning_effort=none).',
-    interfaces: [LLM_IF_OAI_Responses, LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching], // NO LLM_IF_OAI_Reasoning, NO LLM_IF_HOTFIX_NoTemperature
+    interfaces: IFS_RESP_CACHE, // NO LLM_IF_OAI_Reasoning, NO LLM_IF_NoTemperature
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'none', hidden: true }, // factory 'none', not changeable
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -151,14 +183,6 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
 const DEV_DEBUG_OPENAI_MODELS = Release.IsNodeDevBuild; // not in staging to reduce noise
 
 
-// per-family interfaces
-const IFS_GPT_AUDIO: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_Outputs_Audio] as const;
-const IFS_CHAT_MIN: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn] as const;
-const IFS_CHAT_CACHE: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching] as const;
-const IFS_CHAT_CACHE_REASON: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning] as const;
-// NOTE: LLM_IF_Tools_WebSearch and LLM_IF_Outputs_Image are auto-implied by llmsAutoImplyInterfaces() from parameterSpecs - no need to add them manually
-
-
 // [OpenAI] Known Chat Models
 // https://platform.openai.com/docs/models
 // https://platform.openai.com/docs/pricing
@@ -170,10 +194,11 @@ const OAI_PRICE_TOOLS: NonNullable<ModelDescriptionSchema['chatPrice']>['tools']
 
 export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
 
-  /// GPT-6 series - Astra September 3, 2026; Sol/Luna September 22; 6.1 Sol September 29; 6.1 Terra October 26
+  /// GPT-6 series - Astra September 3, 2026; Sol/Luna September 22; 6.1 Sol September 29; 6.1 Terra October 26; 6.2 Astra/Sol November 17
   // Tiers: Astra (flagship) > Sol > Terra (6.1) > Luna. Tier names carry no fixed rank across generations: Sol was the GPT-5.6
-  // flagship, here it is the middle tier. Ids are the stable pointers (no dated snapshots; bare 'gpt-6' and 'gpt-6-terra' 404).
-  // Reasoning items replay within a family but not across generations: the API silently omits another family's items.
+  // flagship, here it is the middle tier. Ids are the stable pointers (no dated snapshots; bare 'gpt-6', 'gpt-6-terra', 'gpt-6.2' 404).
+  // Reasoning items replay into the same model or a higher tier of the same generation (Luna -> Sol -> Astra, 6.1 Terra -> 6.1 Sol,
+  // 6.2 Sol -> 6.2 Astra); on a downgrade or a generation switch the API silently omits them.
   // Astra (API-verified at launch: parameter sweep + raw probes):
   // - 1,050,000 context (922,000 max input) / 128,000 max output / knowledge cutoff Apr 30, 2026; text+image in (vision verified), text out
   // - reasoning.effort: low|medium|high|xhigh|max (default medium) - 'none' and 'minimal' 400, so no No-thinking variant; reasoning.mode 'pro' works
@@ -198,24 +223,83 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   // - Chat Completions: effort none..xhigh, function tools only at 'none'
   // 6.1 Sol (API-verified 2026-09-29): Astra's contract at Sol prices - effort low..max ('none' and 'minimal' 400, so no temperature
   // at any effort), cached input 5% of input (vs 10% on 6 Sol), cutoff Apr 30, 2026; Chat Completions effort low..xhigh, function
-  // tools 400 at every effort. Same reasoning family: items replay both ways with Astra and 6 Sol; 5.6 items are silently omitted.
+  // tools 400 at every effort.
   // 6.1 Terra: effort none..max, temperature 0..2 at 'none', Pro mode, verbosity and function roundtrips verified 2026-10-26.
   // Streaming, code interpreter and Flex/Fast work; Ultrafast fails inside the stream. Cache reads cost 5% of input.
+  // 6.2 Astra and 6.2 Sol: 6.1 Sol's contract (effort low..max, no temperature, Chat Completions effort low..xhigh without function
+  // tools, cache reads 5% of input) except Flex 400s ("use background completion windows", not adopted); Ultrafast bills 3x through
+  // 2027-02-28, 6x after. Cutoffs May 18 / Jun 1, 2026.
   // Multi-agent (beta header `responses_multi_agent=v1`, also on GPT-5.6) - not adopted. GPT-6.1 Astra was pulled before launch.
   // Shipped with GPT-6, accepted on every tier but not adopted: async tool calling (`async: true` on tools; the function_call item
   // echoes `async: true` and the model answers before the result), `configuration_update` input items (change effort mid-conversation,
   // cache prefix intact), `prompt_cache_options.ttl` '30m' or '12h' (2026-10-20, 2.5x write; AIX omits it, so writes bill at the 30m 1.25x).
   // Not probed: mid-turn steering over WebSockets, asynchronous misalignment monitoring (can stop a conversation for review).
 
-  // GPT-6 Astra - flagship
+  // GPT-6.2 Astra - flagship
+  {
+    idPrefix: 'gpt-6.2-astra',
+    label: 'GPT-6.2 Astra',
+    pubDate: '20261117',
+    description: 'Most capable OpenAI model, for the hardest projects from start to finish: building and revising software, computer use, and document work. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast', 'ultrafast'], enumOverlayXPrice: { ultrafast: 3 } }, // TODO: 6x from 2027-03-01 - drop the overlay (and the parser branch)
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 8 }, { upTo: null, price: 16 }],
+      output: [{ upTo: 272000, price: 40 }, { upTo: null, price: 60 }],
+      cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+    // benchmark: no arena data yet
+  },
+
+  // GPT-6.2 Sol - balanced
+  {
+    idPrefix: 'gpt-6.2-sol',
+    label: 'GPT-6.2 Sol',
+    pubDate: '20261117',
+    description: 'Go-to model for everyday work, from coding to powering agents at scale, at a quarter of GPT-6.2 Astra\'s price. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast', 'ultrafast'], enumOverlayXPrice: { ultrafast: 3 } }, // TODO: 6x from 2027-03-01 - drop the overlay (and the parser branch)
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 2 }, { upTo: null, price: 4 }],
+      output: [{ upTo: 272000, price: 10 }, { upTo: null, price: 15 }],
+      cache: { read: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }], write: [{ upTo: 272000, price: 2.5 }, { upTo: null, price: 5 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+    // benchmark: no arena data yet
+  },
+
+  // GPT-6 Astra - GPT-6 flagship
   {
     idPrefix: 'gpt-6-astra',
     label: 'GPT-6 Astra',
     pubDate: '20260903',
-    description: 'Most capable OpenAI model, built for the hardest end-to-end work: reasoning, coding, computer use, research, and document creation. Fewer output tokens per task than GPT-5.6 Sol. 1M token context.',
+    description: 'GPT-6 flagship, built for the hardest end-to-end work: reasoning, coding, computer use, research, and document creation. Fewer output tokens per task than GPT-5.6 Sol. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast', 'ultrafast'] },
@@ -243,7 +327,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Near-Astra coding, computer use, and professional work at a fifth of Astra\'s price. Reasoning always on. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast', 'ultrafast'] },
@@ -271,7 +355,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Fast visual reasoning, computer use, and writing at half the price of GPT-6.1 Sol. Reasoning can be turned off. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -299,7 +383,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Middle GPT-6 tier, below Astra: complex coding and agentic workflows. Succeeds GPT-5.6 Sol at half the price, with about half its factual errors. Reasoning can be turned off. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -327,7 +411,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Lowest-cost GPT-6 tier, for focused, high-volume tasks. Succeeds GPT-5.6 Luna at half the price. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -345,6 +429,115 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       tools: OAI_PRICE_TOOLS,
     },
     benchmark: { cbaElo: 1441 }, // gpt-6-luna-max
+  },
+
+  // Healthcare configurations: the base model with a harness tailored to clinical questions; web search queries a dedicated
+  // index of medical sources. Base rates (promotional through at least 2026-12-31) and base contract, except tiers: Standard
+  // and Fast only (flex and ultrafast 400). No model pages, so sizes are the base's. 6 Astra and 6.1 Sol Healthcare list no
+  // cache-write rate although the API reports cache_write_tokens: write omitted (bills as input).
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6.2-astra-healthcare',
+    label: 'GPT-6.2 Astra Healthcare',
+    pubDate: '20261124',
+    description: 'GPT-6.2 Astra with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 8 }, { upTo: null, price: 16 }],
+      output: [{ upTo: 272000, price: 40 }, { upTo: null, price: 60 }],
+      cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+  },
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6.2-sol-healthcare',
+    label: 'GPT-6.2 Sol Healthcare',
+    pubDate: '20261124',
+    description: 'GPT-6.2 Sol with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 2 }, { upTo: null, price: 4 }],
+      output: [{ upTo: 272000, price: 10 }, { upTo: null, price: 15 }],
+      cache: { read: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }], write: [{ upTo: 272000, price: 2.5 }, { upTo: null, price: 5 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+  },
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6-astra-healthcare',
+    label: 'GPT-6 Astra Healthcare',
+    pubDate: '20261124',
+    description: 'GPT-6 Astra with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }],
+      output: [{ upTo: 272000, price: 50 }, { upTo: null, price: 75 }],
+      cache: { read: [{ upTo: 272000, price: 1 }, { upTo: null, price: 2 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+  },
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6.1-sol-healthcare',
+    label: 'GPT-6.1 Sol Healthcare',
+    pubDate: '20261124',
+    description: 'GPT-6.1 Sol with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 2 }, { upTo: null, price: 4 }],
+      output: [{ upTo: 272000, price: 10 }, { upTo: null, price: 15 }],
+      cache: { read: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
   },
 
 
@@ -376,7 +569,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Flagship GPT-5.6 tier, for agentic coding, science, and cybersecurity. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -387,7 +580,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       { paramId: 'llmVndOaiCodeInterpreter' },
       { paramId: 'llmForceNoStream' },
     ],
-    chatPrice: { // 2026-08-21 promo (-20% in, -33% out) through at least 2026-11-21
+    chatPrice: { // 2026-08-21 promo (-20% in, -33% out) until 2026-11-30
       input: [{ upTo: 272000, price: 4 }, { upTo: null, price: 8 }],
       output: [{ upTo: 272000, price: 20 }, { upTo: null, price: 30 }],
       cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 5 }, { upTo: null, price: 10 }] },
@@ -404,7 +597,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Balanced model for efficient, high-volume everyday work. Competitive with GPT-5.5 at a fraction of the cost. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -432,7 +625,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Fastest, most affordable GPT-5.6 model for high-volume work. Strong capability at the lowest cost in the family. 1M token context.',
     contextWindow: 1050000, // official model page - same 1M-class as Sol/Terra (earlier 400K assumption was wrong)
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -459,16 +652,16 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
 
 
   /// ChatGPT Instant - version-less rolling pointer to the Instant model currently served in ChatGPT.
-  // No snapshots: OpenAI re-points it in place without notice (last moved 2026-10-07). Replaces the per-generation
+  // No snapshots: OpenAI re-points it in place without notice (last moved 2026-11-24). Replaces the per-generation
   // 'gpt-5.x-chat-latest' ids, which are all shut down. Priced at $5 in / $30 out per 1M.
   {
     idPrefix: 'chat-latest',
     label: 'ChatGPT Instant',
     pubDate: '20260505', // API changelog 2026-05-05: "Released `chat-latest` snapshot which points to the latest Instant model currently used in ChatGPT"
-    description: 'Points to the Instant model currently used in ChatGPT. Updated in place without notice - OpenAI recommends GPT-6 Astra for production.',
+    description: 'Points to the Instant model currently used in ChatGPT. Updated in place without notice - OpenAI recommends GPT-6.2 Astra for production.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: [...IFS_RESP_CACHE, LLM_IF_NoTemperature],
     parameterSpecs: [
       // no effort/verbosity: both accept only 'medium', and responses carry 0 reasoning tokens (probed 2026-08-17)
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -490,10 +683,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'New baseline for complex production workflows. Stronger task execution, more precise tool use, more efficient reasoning with fewer tokens. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' }, // medium is the new default for 5.5
-      { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'], enumOverlayXPrice: { fast: 2.5 } }, // Fast $12.50/$75 vs Standard $5/$30
       { paramId: 'llmVndOaiWebSearchContext' },
       { paramId: 'llmVndOaiVerbosity' },
       { paramId: 'llmVndOaiImageGeneration' },
@@ -522,7 +715,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Most capable model for complex tasks. Uses more compute for smarter, more precise responses on the hardest problems.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000, // official docs: 128K max output (272K is the long-context pricing threshold, not output limit)
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['medium', 'high', 'xhigh'] }, // Pro: no low/none
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -550,7 +743,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Most capable and efficient frontier model for professional work. Native computer use, improved reasoning, coding, and agentic workflows with 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' },
       { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
@@ -582,7 +775,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Most capable model for complex tasks. Uses more compute for smarter, more precise responses on difficult problems.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000, // official docs: 128K max output (272K is the long-context pricing threshold, not output limit)
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['medium', 'high', 'xhigh'] },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -607,7 +800,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Strongest mini model for coding, computer use, and subagents. GPT-5.4-class intelligence at lower cost and latency.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -635,7 +828,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-6 Luna - Shut down: 2027-04-01] Cheapest GPT-5.4-class model for simple high-volume tasks like classification and data extraction.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -666,7 +859,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-6 Sol - Shut down: 2027-04-01] Most capable agentic coding model. Combines frontier coding performance of GPT-5.2-Codex with reasoning and professional knowledge of GPT-5.2. ~25% faster.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'] },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -694,7 +887,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Most capable model for professional work and long-running agents. Improvements in general intelligence, long-context, agentic tool-calling, and vision.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' /* our decision: set to medium to have thinking - clones can set to 'none' to have temperature */ },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -724,7 +917,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-5.6 Sol - Shut down: 2026-07-23] GPT-5.2 optimized for long-horizon, agentic coding tasks in Codex or similar environments. Supports low, medium, high, and xhigh reasoning effort settings.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmForceNoStream' },
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] },
@@ -746,7 +939,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: 'Smartest and most trustworthy option for difficult questions. Uses more compute for harder thinking on complex domains like programming.',
     contextWindow: 400000,
     maxCompletionTokens: 128000, // official docs: 128K max output (272K is input limit within 400K context)
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['medium', 'high', 'xhigh'] },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -777,7 +970,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-6 Sol - Shut down: 2027-04-01] The best model for coding and agentic tasks with configurable reasoning effort.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] }, { paramId: 'llmVndOaiWebSearchContext' },
       { paramId: 'llmVndOaiVerbosity' },
@@ -808,7 +1001,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-5.6 Sol - Shut down: 2026-07-23] Our most intelligent coding model optimized for long-horizon, agentic coding tasks.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] },
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -827,7 +1020,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-5.6 Terra - Shut down: 2026-07-23] Smaller, faster version of GPT-5.1 Codex for efficient coding tasks.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // low, medium, high (no minimal)
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -846,7 +1039,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     description: '[Use: GPT-5.6 Sol - Shut down: 2026-07-23] A version of GPT-5.1 optimized for agentic coding tasks in Codex or similar environments.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // low, medium, high (no minimal)
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -867,10 +1060,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'GPT-5 [Deprecated]',
     pubDate: '20250807',
     isLegacy: true,
-    description: '[Use: GPT-5.6 Sol - Shut down: 2026-12-11] The best model for coding and agentic tasks across domains.',
+    description: '[Use: GPT-6.1 Sol - Shut down: 2026-12-11] The best model for coding and agentic tasks across domains.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['minimal', 'low', 'medium', 'high'] }, { paramId: 'llmVndOaiWebSearchContext' },
       { paramId: 'llmVndOaiVerbosity' }, // gpt-5-class nets have verbosity control
@@ -895,10 +1088,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'GPT-5 Pro [Deprecated]',
     pubDate: '20251006',
     isLegacy: true,
-    description: '[Use: GPT-5.6 Sol with Pro reasoning - Shut down: 2026-12-11] Version of GPT-5 that uses more compute to produce smarter and more precise responses. Designed for tough problems.',
+    description: '[Use: GPT-6.1 Sol with Pro reasoning - Shut down: 2026-12-11] Version of GPT-5 that uses more compute to produce smarter and more precise responses. Designed for tough problems.',
     contextWindow: 400000,
     maxCompletionTokens: 128000, // official docs: 128K max output (272K is input limit within 400K context)
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_REASON,
     parameterSpecs: [{ paramId: 'llmVndOaiVerbosity' }, { paramId: 'llmVndOaiWebSearchContext' }, { paramId: 'llmVndOaiImageGeneration' }, { paramId: 'llmForceNoStream' }], // reasoning effort is fixed at 'high'
     chatPrice: { input: 15, output: 120, tools: OAI_PRICE_TOOLS },
     // benchmark: has not been measured yet
@@ -941,10 +1134,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'GPT-5 Mini [Deprecated]',
     pubDate: '20250807',
     isLegacy: true,
-    description: '[Use: GPT-5.6 Terra - Shut down: 2026-12-11] A faster, more cost-efficient version of GPT-5 for well-defined tasks.',
+    description: '[Use: GPT-6.1 Terra - Shut down: 2026-12-11] A faster, more cost-efficient version of GPT-5 for well-defined tasks.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['minimal', 'low', 'medium', 'high'] }, { paramId: 'llmVndOaiWebSearchContext' }, { paramId: 'llmVndOaiVerbosity' }, { paramId: 'llmVndOaiImageGeneration' }, { paramId: 'llmForceNoStream' }],
     chatPrice: { input: 0.25, cache: { read: 0.025 }, output: 2, tools: OAI_PRICE_TOOLS },
     benchmark: { cbaElo: 1390 }, // gpt-5-mini-high
@@ -963,10 +1156,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'GPT-5 Nano [Deprecated]',
     pubDate: '20250807',
     isLegacy: true,
-    description: '[Use: GPT-5.6 Luna - Shut down: 2026-12-11] Fastest, most cost-efficient version of GPT-5 for summarization and classification tasks.',
+    description: '[Use: GPT-6 Luna - Shut down: 2026-12-11] Fastest, most cost-efficient version of GPT-5 for summarization and classification tasks.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE_REASON, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['minimal', 'low', 'medium', 'high'] }, { paramId: 'llmVndOaiWebSearchContext' }, { paramId: 'llmVndOaiVerbosity' }, { paramId: 'llmVndOaiImageGeneration' }],
     chatPrice: { input: 0.05, cache: { read: 0.005 }, output: 0.4, tools: OAI_PRICE_TOOLS },
     benchmark: { cbaElo: 1337 }, // gpt-5-nano-high
@@ -1001,10 +1194,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'o3 Pro [Deprecated]',
     pubDate: '20250610',
     isLegacy: true,
-    description: '[Use: GPT-5.6 Sol with Pro reasoning - Shut down: 2026-12-11] Version of o3 with more compute for better responses. Provides consistently better answers for complex tasks.',
+    description: '[Use: GPT-6.1 Sol with Pro reasoning - Shut down: 2026-12-11] Version of o3 with more compute for better responses. Provides consistently better answers for complex tasks.',
     contextWindow: 200000,
     maxCompletionTokens: 100000,
-    interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature],
+    interfaces: IFS_RESP_REASON,
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, { paramId: 'llmVndOaiWebSearchContext' }, { paramId: 'llmVndOaiImageGeneration' }, { paramId: 'llmForceNoStream' }],
     chatPrice: { input: 20, output: 80, tools: OAI_PRICE_TOOLS },
     // benchmark: has not been measured yet
@@ -1022,7 +1215,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'o3 [Deprecated]',
     pubDate: '20250416',
     isLegacy: true,
-    description: '[Use: GPT-5.6 Sol - Shut down: 2026-12-11] A well-rounded and powerful model across domains. Sets a new standard for math, science, coding, and visual reasoning tasks.',
+    description: '[Use: GPT-6.1 Sol - Shut down: 2026-12-11] A well-rounded and powerful model across domains. Sets a new standard for math, science, coding, and visual reasoning tasks.',
     contextWindow: 200000,
     maxCompletionTokens: 100000,
     interfaces: IFS_CHAT_CACHE_REASON,
@@ -1138,6 +1331,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     symLink: 'gpt-audio-2025-08-28',
   },
   {
+    hidden: true, // deprecated Jul 20, 2026, shutdown 2027-01-20
     idPrefix: 'gpt-audio-mini-2025-12-15',
     label: 'GPT Audio Mini [Deprecated]',
     pubDate: '20251215',
@@ -1286,7 +1480,7 @@ const _llmsOpenAIModelFallback: KnownModel = {
 const _llmsOpenAIModelResponsesFallback: KnownModel = {
   ..._llmsOpenAIModelFallback,
   description: 'Unknown OpenAI model, not yet curated - assuming Responses API support.',
-  interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN],
+  interfaces: [LLM_IF_OAI_Responses, ...IFS_CHAT_MIN], // unknown: no caching or reasoning assumed
 };
 
 // OpenAI-compatible hosts: unknown is the norm there, so stay lenient and unmarked
@@ -1350,7 +1544,7 @@ const openAIModelsDenyList: string[] = [
   // STT models: /v1/audio/transcriptions, /v1/audio/translations - not chat models (supported by ASRx batch instead)
   'whisper-1', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'gpt-4o-transcribe-diarize', 'gpt-transcribe',
   'gpt-live-transcribe', // STT via realtime transcription sessions only - no batch endpoint, not supported yet
-  'gpt-live-1', // full-duplex voice (speech-to-speech), served on /v1/live/sessions only - chat 404, responses 500
+  'gpt-live-1', // full-duplex voice (speech-to-speech), served on /v1/live/sessions only - chat 404, responses 500; catches gpt-live-1.1 too
 
   // Image-focused chat models (non-standard image output pricing)
   'gpt-5-image', 'gpt-5-image-mini',
@@ -1366,12 +1560,14 @@ const openAIModelsDenyList: string[] = [
   'daybreak-blue-latest', 'daybreak-red-latest', // deprecated 'gpt-daybreak-*' program aliases -> gpt-5.6-sol / gpt-5.6-cyber
   // Specialized domain models - life sciences, gated behind the GPT-Rosalind trusted-access program (probed 2026-10-21)
   'gpt-rosalind-research', 'gpt-rosalind-discovery', 'gpt-6-rosalind',
+  // Specialized domain models - legal configurations of Astra, gated ('does not exist or you do not have access')
+  'gpt-6-astra-law', 'gpt-6.2-astra-law',
 
   // Safety/moderation models
   'gpt-oss-safeguard',
 
   // Moderation models
-  'omni-moderation-latest', 'omni-moderation-2024-09-26', 'text-moderation-latest',
+  'omni-moderation-latest', 'omni-moderation-2024-09-26', 'omni-moderation-csam-latest', 'text-moderation-latest',
 ];
 
 // [OpenAI Deprecations] Shut-down ids, filtered ONLY on native api.openai.com listings: other OpenAI-compatible
@@ -1439,11 +1635,14 @@ export function openAIInjectVariants(acc: ModelDescriptionSchema[], model: Model
 
 const _manualOrderingIdPrefixes = [
   // GPT-6
+  'gpt-6.2-astra',
+  'gpt-6.2-sol',
   'gpt-6-astra',
   'gpt-6.1-sol',
   'gpt-6.1-terra',
   'gpt-6-sol',
   'gpt-6-luna',
+  'gpt-6.2-',
   'gpt-6.1-',
   'gpt-6-',
   // GPT-5.6 (Sol/Terra/Luna tiers)
@@ -1574,6 +1773,11 @@ export function openAISortModels(a: ModelDescriptionSchema, b: ModelDescriptionS
     return aOrder - bOrder;
   }
 
+  // Healthcare configurations right after their base model (the label order below would put them before it)
+  const aHealthcare = a.id.includes('-healthcare');
+  const bHealthcare = b.id.includes('-healthcare');
+  if (aHealthcare !== bHealthcare) return aHealthcare ? 1 : -1;
+
   // fix the OpenAI model names to be chronologically sorted
   function remapReleaseDate(id: string): string {
     return id
@@ -1645,7 +1849,7 @@ const _ORT_OAI_IF_ALLOWLIST: ReadonlySet<string> = new Set([
 const _ORT_OAI_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
   'llmVndOaiEffort', // OpenAI reasoning effort
   'llmVndOaiReasoningMode', // [2026-07-11] GPT-5.6+ reasoning mode - OR-documented `reasoning.mode`: 'pro' on a base id reroutes to the matching '*-pro' model
-  'llmVndOaiServiceTier', // [2026-09-22] `service_tier` routes to the openai/flex|fast|ultrafast endpoints (ultrafast: Astra and 6.1 Sol, Pro ids included, 6x); OR's reported cost carries the tier
+  'llmVndOaiServiceTier', // [2026-09-22] `service_tier` routes to the openai/flex|fast|ultrafast endpoints (ultrafast: 6 Astra and 6.1 Sol at 6x, 6.2 Astra/Sol at 3x through 2027-02-28, Pro ids included); OR's reported cost carries the tier
   'llmVndOaiVerbosity', // verbosity
   // 'llmVndOaiImageGeneration', // OR does NOT support image gen with OAI yet (2026-02-06)
 ] as const satisfies DModelParameterId[]);
@@ -1662,6 +1866,8 @@ export function llmOrtOaiLookup(orModelName: string): OrtVendorLookupResult | un
   const ortOaiRefMap: Record<string, string | null> = {
     // renames
     // [2026-09-14] 'gpt-6-astra-pro' is not an OpenAI id (404 model_not_found): it's Astra with reasoning.mode=pro, priced identically
+    'gpt-6.2-astra-pro': 'gpt-6.2-astra',
+    'gpt-6.2-sol-pro': 'gpt-6.2-sol',
     'gpt-6-astra-pro': 'gpt-6-astra',
     'gpt-6.1-sol-pro': 'gpt-6.1-sol',
     'gpt-6.1-terra-pro': 'gpt-6.1-terra',
@@ -1709,7 +1915,6 @@ export function llmOrtOaiLookup(orModelName: string): OrtVendorLookupResult | un
         : { ...spec },
     );
 
-  // initialTemperature: not set - OpenAI models use the global fallback (0.5);
-  // NoTemperature models are handled client-side via LLM_IF_HOTFIX_NoTemperature (not propagated to OR)
+  // NoTemperature models are handled client-side via LLM_IF_NoTemperature (not propagated to OR)
   return { interfaces, parameterSpecs, pubDate: entry.pubDate };
 }

@@ -22,7 +22,7 @@ import { useLLMSelect } from '~/common/components/forms/useLLMSelect';
 import { BeamCard, beamCardClasses, beamCardMessageScrollingSx, beamCardMessageSx, beamCardMessageWrapperSx } from '../BeamCard';
 import { beamStatusColor } from '../beam.status';
 import { BeamUpstreamResume } from '../BeamUpstreamResume';
-import { BeamCardNotice, BeamModelUnavailable } from '../components/BeamCardNotice';
+import { BeamModelUnavailable } from '../components/BeamCardNotice';
 import { BeamStoreApi, useBeamStore } from '../store-beam.hooks';
 import { FusionControlsMemo } from './FusionControls';
 import { FusionInputsWait } from './FusionInputsWait';
@@ -31,6 +31,7 @@ import { GATHER_COLOR } from '../beam.config';
 import { findFusionFactory, fusionCardTitle } from './instructions/beam.gather.factories';
 import { fusionIsEditable, fusionIsError, fusionIsFusing, fusionIsIdle, fusionIsStopped, fusionIsUsableOutput, fusionIsWaiting } from './beam.gather';
 import { beamStoreGatherInputsNextCount } from './beam.gather.inputs';
+import { fragmentsHaveMergeableContent } from '../scatter/beam.scatter';
 import { useBeamCardScrolling } from '../store-module-beam';
 import { useMessageAvatarLabel } from '~/common/util/dMessageUtils';
 
@@ -57,7 +58,7 @@ export function Fusion(props: {
   const isWaiting = fusionIsWaiting(fusion);
   const isStopped = fusionIsStopped(fusion);
   const isUsable = fusionIsUsableOutput(fusion);
-  const showUseButtons = isUsable && !isFusing;
+  const showUseButtons = !isFusing && fragmentsHaveMergeableContent(fusion?.outputDMessage?.fragments); // nothing to copy or use in an empty, placeholder-only or error-only merge
   const { tooltip: fusionAvatarTooltip } = useMessageAvatarLabel(fusion?.outputDMessage, 'pro');
   const issueColor = isError ? 'danger' : beamStatusColor(fusion?.stage ?? 'idle'); // errorText outside the stage still reads as danger
 
@@ -190,7 +191,6 @@ export function Fusion(props: {
 
       {/* Show issue, if any */}
       {isError && <InlineError error={fusion?.errorText || 'Merge Issue'} />}
-      {issueColor === 'warning' && <BeamCardNotice color='warning' variant='solid' fullWidth>Out of tokens - response cut short.</BeamCardNotice>}
 
 
       {/* Start requested, waiting for the replies still generating */}

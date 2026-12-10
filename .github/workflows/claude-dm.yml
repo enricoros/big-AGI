@@ -45,6 +45,11 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 
+          # Fork PRs: off by default in the action, which then skips with a warning and a green step.
+          # On: the fork's head is checked out, repo-code commands (npm, node, shells) stay denied
+          # (restrict_untrusted_prs), and pushes go to a `pr-N` branch in this repo, not to the fork.
+          allow_fork_prs: "true"
+
           # Security: Only users with write access can trigger (DMs allow code execution)
           # Note: contents:write permission enables code creation and commits
 
@@ -55,7 +60,18 @@ jobs:
           # Optional: Add claude_args to customize behavior and configuration
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/cli-reference for available options
+          # acceptEdits keeps --allowedTools a strict list: the action's default (auto) lets a safety review pass calls outside it
+          # Edit and Write are not listed: the mode allows edits inside the checkout, listing them allows writes anywhere on the runner
           claude_args: |
-            --model claude-fable-5-1
+            --model claude-fable-5-2
             --max-turns 300
-            --allowedTools "Edit,Read,Grep,Glob,Write,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(cp:*),Bash(find:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)"
+            --permission-mode acceptEdits
+            --append-system-prompt "A policy check applies kb/systems/contributions-policy.md. A pull request from a fork keeps its own older kb/, which can lack that file: then read it from https://raw.githubusercontent.com/enricoros/big-AGI/main/kb/systems/contributions-policy.md"
+            --allowedTools "Read,Grep,Glob,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)"
+
+      # The action skips some events (e.g. fork PRs without allow_fork_prs) with a warning and a green step: make that red
+      - name: Fail if Claude did not run
+        if: steps.claude.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Claude did not run (conclusion: '${{ steps.claude.outputs.conclusion }}'). See the warning in the step above."
+          exit 1

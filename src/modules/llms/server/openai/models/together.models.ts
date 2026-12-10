@@ -120,6 +120,8 @@ const _togetherVisionMatches: readonly (string | RegExp)[] = [
   'llama-4', // Llama 4 Scout/Maverick
   'kimi-k2.6', 'kimi-k2.7', 'kimi-k3', // Moonshot: native visual understanding from K2.6 on
   'inkling', // Thinking Machines: text + image + audio
+  'glimpse', // Elorian visual reasoning model
+  /\/hy4$/, // Tencent Hy4: scaling (39 -> 1089 prompt tokens) + color check 2026-11-20; Hy4-preview was text-only
   'minimax-m3', // MiniMax: M3 only (M2.x accept an image part and drop it)
   'muse-glimmer', 'muse-spark-open', // Meta Muse open weights: Spark Open scaling (156 -> 1516 prompt tokens) + color check 2026-10-21
   'bonsai-27b', // PrismML Bonsai: low-bit build of the multimodal Qwen3.6-27B
@@ -128,6 +130,7 @@ const _togetherVisionMatches: readonly (string | RegExp)[] = [
   'gemma-3n', // Gemma 3n E2B/E4B are multimodal
   /gemma-3-(4b|12b|27b)/, // Gemma 3 4B+ are multimodal (1B/270M are text-only)
   /qwen3\.[56]-/, 'qwen3.7-plus', // Qwen 3.5/3.6 (all variants) and 3.7-Plus take image (3.7-Max does not)
+  'qwen4-max', // = alibaba.models.ts 'qwen4-max' (image + video); proxied to Alibaba like the Qwen3.x Plus rows, so not probed here
   'qwen3.8-flash', // scaling (123 -> 843 prompt tokens) + color check 2026-08-31; NOT all of qwen3.8: Together's Qwen3.8-2.4T-A95B is a text-only NVFP4 quant ('is not a multimodal model'), unlike Fireworks' serving of the same weights
   /glm-\d[\d.]*v\b/, // Z.ai vision line (GLM-4.5V, GLM-5V)
   'glm-5.3-flash', // multimodal Flash base, scaling+color check 2026-08-27 (the glm-5.3 text flagship rejects images), see zai.models.ts
@@ -162,7 +165,7 @@ const _togetherEditorialPubDates: Record<string, string> = {
   'zai-org/GLM-5.2-FP8': '20260616', // dedicated-only quant of the above (0/0-priced, no serverless row)
   'Qwen/Qwen3.7-Max': '20260622', // = alibaba.models.ts 'qwen3.7-max'
   'Prism-ML/Ternary-Bonsai-27B': '20260714', // PrismML announcement (prismml.com/news/bonsai-27b)
-  'thinkingmachines/Inkling': '20260714', // = fireworksai.models.ts 'inkling'
+  'thinkingmachines/Inkling': '20260714',
   'moonshotai/Kimi-K3': '20260716', // = moonshot.models.ts 'kimi-k3'
   'thinkingmachines/Inkling-Small': '20260730', // no publisher catalog: OpenRouter listing date (HF repo 2026-07-27)
   'deepseek-ai/DeepSeek-V4-Flash-0731': '20260731',
@@ -180,6 +183,11 @@ const _togetherEditorialPubDates: Record<string, string> = {
   'deepseek-ai/DeepSeek-V4.1-Flash-1017': '20261017', // HF weights + OpenRouter slug; post-training update of V4.1-Flash
   'MiniMaxAI/MiniMax-M3.1-Flash': '20261019', // = minimax.models.ts 'MiniMax-M3.1-Flash'
   'moonshotai/Kimi-K3.1-Pro': '20261023', // = moonshot.models.ts 'kimi-k3.1-pro'
+  'elorian-labs/glimpse-1.0': '20261017', // no publisher catalog: OpenRouter listing date
+  'ricursive-ai/Ripple-65B-Preview': '20261104', // no publisher catalog: OpenRouter listing date
+  'thinkingmachines/Inkling-2-Small': '20261109', // no publisher catalog: OpenRouter listing date (HF repo 2026-11-04)
+  'tencent/Hy4': '20261104', // no publisher catalog: OpenRouter listing date (HF repo 2026-10-29)
+  'Qwen/Qwen4-Max': '20261116', // = alibaba.models.ts 'qwen4-max'
 };
 
 /** 'YYYYMMDD' -> Unix epoch seconds (UTC midnight), 0 when absent - for list placement only */

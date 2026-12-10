@@ -39,6 +39,8 @@ Every parser fills the same particle (`AixWire_Particles.CGSelectMetrics`):
 | `$xPrice` | served-tier multiplier | `service_tier`: default 1, flex 0.5, fast 2 (2.5 on GPT-5.5; `priority` is served as `fast`), ultrafast 6 | batch 0.5 x geo-us 1.1; absent when `speed: fast` | `usageMetadata.serviceTier`: flex/batch 0.5, priority 1.8 | `service_tier` |
 | `$cReported` | exact charge, cents | - | - | - | `cost_in_usd_ticks` / 1e10 (OpenRouter `cost`, Perplexity `total_cost` on Chat Completions) |
 
+DeepSeek on its Messages wire reads as the Anthropic column: `web_search_requests` and `web_fetch_requests` count the result blocks of its web tools, failed ones included, and the tools carry no fee.
+
 Streaming specifics: OpenAI usage sits only on the terminal event, the tier already on `response.created`. Anthropic's `message_delta` carries the authoritative input side (server tool result tokens land there, not in `message_start`). Gemini usage is cumulative on every chunk; the cache count only on the last. Chat Completions mirrors the Responses fields under `prompt_tokens_details` / `completion_tokens_details`.
 
 OpenRouter (Chat Completions) reports hosted calls in `usage.server_tool_use_details` only, never in the stream. `web_search_requests` are the searches, whoever runs them, calls refused by `max_uses` included. `tool_calls_executed` counts the calls OpenRouter runs itself, of any server tool (search, fetch, datetime, image generation), and none the provider runs natively. Fetches have no counter: they are `tool_calls_executed` minus the searches only when the request carried the fetch tool and no server tool other than search, which the dispatch tells the parser. Fetches the provider runs natively (Anthropic with Claude 5.x) are reported nowhere, the generation record included (`num_fetches` stays null). Its `cost` includes the engine fees.
@@ -52,7 +54,8 @@ Continuation turns (Anthropic `pause_turn`) are summed server-side: tokens, coun
 Once, at finalization (`_finalizeLlmMetricsWithCosts` in `aix.client.ts`), stored on the message as `DMetricsChatGenerate_Md`. Nothing recomputes history.
 
 ```
-pricing  = llmChatPricing_adjusted(llm, $xPrice)   // $xPrice (served tier) replaces the parameter multiplier
+$xPrice  = served tier ?? multiplier(request parameters)   // the echo wins; without one, what this request asked for
+pricing  = model pricing * $xPrice                         // both from llmChatPricing_multipliedFromParams
 tier     = TIn + TCacheRead + TCacheWrite
 $cIn     = TIn * input[tier]
 $cCacheR = TCacheRead * cache.read[tier]
@@ -65,9 +68,16 @@ $cdCache = (TIn+TCacheRead+TCacheWrite) * input[tier] - ($cIn + $cCacheR + $cCac
 
 Unknown prices are the norm (dynamic vendors, OpenRouter rows without cache prices, tier gaps): a class with no price contributes nothing to `$c`, emits no breakdown key, and sets `$code: 'partial-price'`. Never an invented rate. Unknown input or output price: no `$c` at all.
 
-`$cReported` wins over `$c` for the headline and the service totals; `$c` stays as the estimate for reconciliation. `$xPrice` is stored only when not 1.
+`$cReported` wins over `$c` for the headline and the service totals; `$c` stays as the estimate for reconciliation.
 
-Parameter-side multipliers (`enumPriceMultiplier` in the parameter registry) predict the tier before the response: `llmVndOaiServiceTier` flex 0.5 / fast 2 / ultrafast 6, `llmVndAntInfSpeed` fast 2x or 6x. The echo corrects a downgrade.
+The stored `$xPrice` is the multiplier `$c` was computed at, whether served or requested, so every multiplied estimate names its tier. Stored only with a `$c`, and only when not 1. The tooltip shows it on the line that shows `$c`: the headline, or the estimate footnote when a billed cost took the headline.
+
+The requested multiplier is read from the parameter values the request was built with, not from the model's stored ones: a persona, a chat or a call can replace them.
+
+Parameter-side multipliers predict the tier before the response. The parameter definition's `enumXPrice` (registry) is the rate of a value on every model (`llmVndOaiServiceTier` flex 0.5 / fast 2 / ultrafast 6, `llmVndAntInfSpeed` fast 2x or 6x); a model's parameter spec layers its own rates for some values over it with `enumOverlayXPrice`, and the values it does not list keep the definition's rate (Fast 2.5x on GPT-5.5, Ultrafast 3x on GPT-6.2 while its promotion runs, both also measured through OpenRouter). OpenRouter borrows the OpenAI specs, so it inherits them. One lookup (`llmChatPricing_enumValueMultiplier`) serves the estimates before a send (composer, model options, Auto ranking), the editor's tier labels, and the finalizer. The echo corrects a downgrade. The parameter side also stands in where no echo carries a rate: Anthropic echoes `speed: fast` without one (the rate is per model, held by the parameter value), and the Chat Completions tier echo is not parsed.
+
+Open: the per-model OpenAI rates sit twice, in the model defs (request side) and as model-id branches in the OpenAI Responses parser (served side), which must change together. `LLM-pricing-direction.md` moves the rates to the model's card with the served tier as a tag.
+- Service-level multipliers (Anthropic US residency, 1.1x) come from the echo alone: never predicted, and dropped under a served fast, where the parser confirms nothing.
 
 ## Surfaces
 

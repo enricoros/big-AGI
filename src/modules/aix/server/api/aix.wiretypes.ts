@@ -4,9 +4,12 @@ import * as z from 'zod/v4';
 import type { DMessageFragmentVendorStateKnown, DMessageToolResponsePart } from '~/common/stores/chat/chat.fragments';
 import type { DMessageGenerator } from '~/common/stores/chat/chat.message';
 
+import type { DAixIssue } from '../../shared/aix.issues';
+
 import { anthropicAccessSchema } from '~/modules/llms/server/anthropic/anthropic.access';
 import { bedrockAccessSchema } from '~/modules/llms/server/bedrock/bedrock.access';
 import { geminiAccessSchema } from '~/modules/llms/server/gemini/gemini.access';
+import { UpstreamResourceId_schema } from '~/modules/llms/server/llm.server.types';
 import { ollamaAccessSchema } from '~/modules/llms/server/ollama/ollama.access';
 import { openAIAccessSchema } from '~/modules/llms/server/openai/openai.access';
 
@@ -503,8 +506,12 @@ export namespace AixWire_API {
   export const Model_schema = z.object({
     id: z.string(),
     acceptsOutputs: z.array(z.enum(['text', 'image', 'audio'])),
-    temperature: z.number().min(0).max(2).optional()
-      .nullable(), // [Deepseek, 2025-01-20] temperature unsupported, so we use 'null' to omit it from the request
+    /**
+     * A number is the temperature to send; an adapter may still drop it (thinking on, a top_p in its place).
+     * Absent (none is set) and `null` (the client found the model to take none) both mean none is given: adapters
+     * treat the two alike and both stay accepted here, as clients send either.
+     */
+    temperature: z.number().min(0).max(2).optional().nullable(), // null: the model takes none; absent: none is set
     maxTokens: z.number().min(1).optional(),
     topP: z.number().min(0).max(1).optional(),
     forceNoStream: z.boolean().optional(),
@@ -552,7 +559,6 @@ export namespace AixWire_API {
     // vndGeminiShowThoughts: z.boolean().optional(),
 
     // Anthropic
-    vndAnt1MContext: z.boolean().optional(),
     vndAntCodeSandbox: z.enum(['auto']).optional(), // standalone server-side code sandbox (also implied by Skills / programmatic tool calling)
     vndAntContainerId: z.string().optional(),
     vndAntInfSpeed: z.enum(['fast']).optional(),
@@ -568,6 +574,10 @@ export namespace AixWire_API {
 
     // Bedrock
     vndBedrockAPI: z.enum(['converse', 'invoke-anthropic', 'mantle', 'mantle-responses']).optional(),
+
+    // DeepSeek - the web tools of its Messages wire
+    vndDeepseekReadUrl: z.enum(['auto']).optional(),
+    vndDeepseekWebSearch: z.enum(['auto']).optional(),
 
     // Gemini
     vndGeminiAPI: z.enum(['interactions-agent']).optional(), // opt-in per-model API dialect; unset = generateContent
@@ -627,12 +637,12 @@ export namespace AixWire_API {
   export const UpstreamHandle_schema = z.discriminatedUnion('uht', [
     z.object({
       uht: z.literal('vnd.oai.responses'),
-      runId: z.string(), // upstream: OpenAI Responses `response.id`
+      runId: UpstreamResourceId_schema, // upstream: OpenAI Responses `response.id`, placed in the URL path
       startingAfter: z.number().optional(), // the sequence number of event after which to start streaming
     }),
     z.object({
       uht: z.literal('vnd.gem.interactions'),
-      runId: z.string(), // upstream: Gemini Interactions `interaction.id`
+      runId: z.string(), // upstream: Gemini Interactions `interaction.id` (URL-encoded by the path builders)
     }),
   ]);
 
@@ -728,11 +738,6 @@ export namespace AixWire_API_ChatContentGenerate {
   // const AixControlProto_schema = z.object({
   //   type: z.enum(['start', 'done']),
   // });
-  //
-  // const AixErrorProto_schema = z.object({
-  //   issueId: z.enum(['dispatch-prepare', 'dispatch-fetch', 'dispatch-read', 'dispatch-parse']),
-  //   issueText: z.string(),
-  // });
 
 }
 
@@ -760,10 +765,10 @@ export namespace AixWire_Particles {
 
   export type ChatControlOp =
   // | { cg: 'start' } // not really used for now
-    | { cg: 'end', terminationReason: CGEndReason /* we know why we're sending 'end' */, tokenStopReason?: GCTokenStopReason /* we may or not have gotten a logical token stop reason from the dispatch */, tokenStopError?: string /* optional vendor-composed human-readable detail paired with tokenStopReason */ }
-    | { cg: 'issue', issueId: CGIssueId, issueText: string, issueCause?: CGIssueCause }
+    | { cg: 'end', terminationReason: CGEndReason /* we know why we're sending 'end' */, tokenStopReason?: GCTokenStopReason /* we may or not have gotten a logical token stop reason from the dispatch */ } // facts only, once, last: every explanation travels before it, as an aix-issue
+    | { cg: 'aix-issue', issue: DAixIssue } // the record (aix.issues.ts), live, at its place in the stream
     | { cg: 'aix-info', ait: 'flow-cont' /* important: establishes a checkpoint */, text: string }
-    | { cg: 'aix-retry-reset', rScope: 'srv-dispatch' | 'srv-op' | 'cli-ll', rClearStrategy: 'none' | 'since-checkpoint' | 'all', reason: string, attempt: number, maxAttempts: number, delayMs: number, causeHttp?: number, causeConn?: string, calm?: true /* the retry profile marks the condition as expected (e.g. a busy best-effort tier): rendered without alarm */ }
+    | { cg: 'aix-retry-reset', rScope: 'srv-dispatch' | 'srv-op' | 'cli-ll', rClearStrategy: 'none' | 'since-checkpoint' | 'all', reason: string, attempt: number, maxAttempts: number, phase: 'waiting' | 'started' | 'gave-up' /* what the message announces: the wait before the attempt, the attempt beginning, no attempts left */, delayMs: number /* the wait; sent in every phase, as a client older than `phase` reads the phase from it: > 0 waiting, else gave-up */, causeHttp?: number, causeConn?: string, calm?: true /* the retry profile marks the condition as expected (e.g. a busy best-effort tier): rendered without alarm */ }
     | { cg: 'set-metrics', metrics: CGSelectMetrics }
     | { cg: 'set-model', name: string }
     | { cg: 'set-provider-infra', label: string }
@@ -778,20 +783,6 @@ export namespace AixWire_Particles {
     | 'issue-dialect'           // [1] ended because a dispatch encountered an issue, such as out-of-tokens, recitation, etc.
     | 'issue-dispatch-rpc';     // [2] ended because of an issue
 
-  export type CGIssueId =
-    | 'dialect-issue'           // [1] when end reason = 'issue-dialect'
-    | 'dispatch-prepare'        // [2] when end reason = 'issue-dispatch-rpc', 4 phases of GC dispatch
-    | 'dispatch-fetch'          // [2] "
-    | 'dispatch-read'           // [2] "
-    | 'dispatch-parse';         // [2] "
-
-  export type CGIssueCause = _CGIssueCause_DispatchFetch;
-  type _CGIssueCause_DispatchFetch = {
-    causeConn?: string;         // [dispatch-fetch] system error name of a failed connection
-    causeHttpStatus?: number;   // [dispatch-fetch] upstream HTTP status
-    causeVendorCode?: string;   // [dispatch-fetch] vendor error code from the HTTP body
-  }
-
 
   // Token stop reasons, grouped by class. The class is the one grouping shared by the edge (analytics) and the
   // browser (reassembler outcome): 'ok' is the only success, 'truncated' is an error typed apart, 'error' is the rest.
@@ -802,7 +793,7 @@ export namespace AixWire_Particles {
   type _GCTokenStopReason_Truncated =
     | 'out-of-tokens';          // got out of tokens: the output is cut, kept but not usable as-is
   type _GCTokenStopReason_Error =
-    | 'cg-issue'                // [1][2] chat-generation issue (see CGIssueId, mostly a dispatch or dialect issue)
+    | 'cg-issue'                // [1][2] chat-generation issue: the aix-issue that failed the generation explains it
     | 'filter-content'          // content filter (e.g. profanity)
     | 'filter-recitation'       // recitation filter (e.g. recitation)
     | 'filter-refusal';         // safety refusal filter (e.g. Anthropic safety concerns)
@@ -906,9 +897,9 @@ export namespace AixWire_Particles {
      */
     | { p: 'vnt', text: string, detail?: string, level?: 'warn' } & ( // `level` 'warn': the sender judged this notice unexpected (e.g. a reasoning reset inside a paused turn); default is informational
       | { nt: 'input-transform', itt: 'thinking-dropped', cause: 'prefix-changed' | 'model-switch' | (string & {}), reason: string, paths: string[] } // the server rewrote our request: dropped replayed thinking blocks, one particle per vendor reason; `cause` normalizes `reason` (open set), `paths` are wire locations. 'prefix-changed' is deliberately unspecific: the vendor's 'prefix_binding_mismatch' covers system/tools/message edits alike and doesn't say which - don't narrow it to "history edited" in copy, that's provably wrong for tool/system changes. client-side log for now
+      | { nt: 'input-transform', itt: 'tools-dropped', tools: string[] } // our adapter left out tools the user turned on, which this model or API cannot take with the rest of the request; `tools` as the request names them. Sent by the dispatch (ChatGenerateDispatch.notices), before any content
       | { nt: 'hres-discarded', kind: 'vnd.ant.file', fileId: string, filename?: string } // a provider-hosted file deleted by the Save policy without embedding; it may still exist in the model's sandbox
       | { nt: 'flow-cont', kind: 'vnd.ant.pause_turn', turn: number } // the generation continued in a new upstream request at this point (hosted-tool loop paused itself); rendered as a divider, `turn` is the 1-based continuation count
-      | { nt: 'late-issue', issueId: CGIssueId } // an issue that arrived after the vendor's stop reason (stream cut before the end marker, a trailing chunk failing to parse, a late error event): the response is complete, so it is not content
       )
     | { p: 'hres' } & ( // hosted resource - provider-hosted resource
       | { kind: 'vnd.ant.file', fileId: string, containerId?: string }

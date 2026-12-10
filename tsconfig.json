@@ -46,7 +46,8 @@
     "dist/types/**/*.ts"
   ],
   "exclude": [
-    "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx",
+    // not the src *.test.ts files: excluded, the IDE gives each an inferred project without "paths",
+    // where every type reached through a '~/' import, even transitively, turns into any
     "electron",
     "tools",
     "kb", // docs and repro scripts (python), never part of the type program

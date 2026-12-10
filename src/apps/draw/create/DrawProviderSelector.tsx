@@ -3,6 +3,7 @@ import * as React from 'react';
 import type { VariantProp } from '@mui/joy/styles/types';
 import { FormControl, FormLabel, ListItemDecorator, Option, Select } from '@mui/joy';
 import FormatPaintTwoToneIcon from '@mui/icons-material/FormatPaintTwoTone';
+import KeyIcon from '@mui/icons-material/Key';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 
 import type { TextToImageProvider } from '~/common/components/useCapabilities';
@@ -23,12 +24,13 @@ export function DrawProviderSelector(props: {
 
   // create the options
   const providerOptions = React.useMemo(() => {
-    const options: { label: string, value: string, configured: boolean, Icon?: React.FC }[] = [];
+    const options: { label: string, value: string, configured: boolean, ownKey: boolean, Icon?: React.FC }[] = [];
     props.providers.forEach(provider => {
       options.push({
         label: provider.label + (provider.painter !== provider.label ? ` ${provider.painter}` : ''),
         value: provider.providerId,
         configured: provider.configured,
+        ownKey: !provider.modelServiceId, // tells an own-key engine from the linked one of the same vendor
         Icon: provider.vendor === 'openai' ? OpenAIIcon : provider.vendor === 'openrouter' ? OpenRouterIcon : provider.vendor === 'googleai' ? GeminiIcon : FormatPaintTwoToneIcon,
       });
     });
@@ -70,6 +72,7 @@ export function DrawProviderSelector(props: {
             </ListItemDecorator>
             {option.label}
             {!option.configured && ' (not configured)'}
+            {option.ownKey && <KeyIcon sx={{ ml: 'auto', fontSize: 16, color: 'text.tertiary' }} />}
           </Option>
         ))}
       </Select>

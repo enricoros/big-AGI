@@ -25,6 +25,7 @@ const IMAGE_DIMENSIONS = {
   THUMBNAIL_128: 128,
   THUMBNAIL_256: 256,
 } as const;
+const ALPHA_PROBE_MAX_SIDE = 128; // the transparency check reads the image at this size: areas, not single pixels
 
 
 export type CommonImageMimeTypes = 'image/png' | 'image/jpeg' | 'image/webp';
@@ -224,20 +225,58 @@ export async function imageBlobTransform(inputImage: Blob, options: ImageTransfo
  * Asynchronously gets the dimensions of a Blob image.
  */
 export async function imageBlobGetDimensions(imageBlob: Blob): Promise<{ width: number, height: number }> {
+  const image = await _imageElementFromBlob(imageBlob, 'dimension extraction');
+  return { width: image.width, height: image.height };
+}
+
+/** Decodes a Blob into an image element; the object URL is released either way. */
+function _imageElementFromBlob(imageBlob: Blob, purpose: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.crossOrigin = 'Anonymous';
     image.onload = () => {
       URL.revokeObjectURL(image.src);
-      resolve({ width: image.width, height: image.height });
+      resolve(image);
     };
     image.onerror = (error: string | Event) => {
       URL.revokeObjectURL(image.src);
-      console.warn('Failed to load image blob for dimension extraction.', { error });
-      reject(new Error('Failed to load image blob for dimension extraction.'));
+      console.warn(`Failed to load image blob for ${purpose}.`, { error });
+      reject(new Error(`Failed to load image blob for ${purpose}.`));
     };
     image.src = URL.createObjectURL(imageBlob);
   });
+}
+
+
+/**
+ * True when a PNG shows transparency: its header declares an alpha channel (color type 4 or 6) and its pixels use it.
+ * The pixel check is needed because encoders also write RGBA for opaque images; it reads the image scaled down, so it
+ * finds transparent areas, not single pixels. Transparency keyed by a tRNS chunk (palette PNGs) is not looked for.
+ * When the pixels cannot be read the answer is true: the caller then keeps the original, which loses nothing.
+ */
+export async function imagePngBlobHasTransparency(pngBlob: Blob): Promise<boolean> {
+  // IHDR is the first chunk: 8 bytes of signature, 4 of length, 4 of type, then its data, with the color type at byte 25
+  const header = new Uint8Array(await pngBlob.slice(0, 26).arrayBuffer());
+  const isPng = header.length === 26 && header[0] === 0x89 && header[1] === 0x50 && header[2] === 0x4E && header[3] === 0x47;
+  if (!isPng || (header[25] !== 4 && header[25] !== 6))
+    return false;
+
+  try {
+    const image = await _imageElementFromBlob(pngBlob, 'transparency check');
+    const scale = Math.min(1, ALPHA_PROBE_MAX_SIDE / Math.max(image.width, image.height, 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return true;
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 3; i < data.length; i += 4)
+      if (data[i] < 255) return true;
+    return false;
+  } catch {
+    return true;
+  }
 }
 
 
@@ -246,38 +285,29 @@ export async function imageBlobGetDimensions(imageBlob: Blob): Promise<{ width: 
  * @throws error if the conversion fails.
  */
 export async function imageBlobConvertType(imageBlob: Blob, toMimeType: CommonImageMimeTypes, toLossyQuality: number): Promise<ImageOperationResult> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.crossOrigin = 'Anonymous';
-    image.onload = () => {
-      URL.revokeObjectURL(image.src);
+  const image = await _imageElementFromBlob(imageBlob, 'type conversion');
 
-      const canvas = document.createElement('canvas');
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext('2d');
-      if (!ctx)
-        return reject(new Error('Failed to get canvas context for conversion'));
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx)
+    throw new Error('Failed to get canvas context for conversion');
 
-      if (HQ_SMOOTHING) {
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-      }
+  if (HQ_SMOOTHING) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+  }
 
-      ctx.drawImage(image, 0, 0);
+  ctx.drawImage(image, 0, 0);
 
-      // Convert canvas to Blob with validation
-      asyncCanvasToBlobWithValidation(canvas, toMimeType, toLossyQuality, 'imageBlobConvertType')
-        .then(({ blob }) => resolve({ blob, width: image.width, height: image.height }))
-        .catch((reason) => reject(new Error(`Failed to convert image blob to '${toMimeType}': ${reason instanceof Error ? reason.message : String(reason)}`)));
-    };
-    image.onerror = (error: string | Event) => {
-      URL.revokeObjectURL(image.src);
-      console.warn('Failed to load image blob for conversion.', { error });
-      reject(new Error('Failed to load image blob for type conversion.'));
-    };
-    image.src = URL.createObjectURL(imageBlob);
-  });
+  // Convert canvas to Blob with validation
+  try {
+    const { blob } = await asyncCanvasToBlobWithValidation(canvas, toMimeType, toLossyQuality, 'imageBlobConvertType');
+    return { blob, width: image.width, height: image.height };
+  } catch (reason) {
+    throw new Error(`Failed to convert image blob to '${toMimeType}': ${reason instanceof Error ? reason.message : String(reason)}`);
+  }
 }
 
 
@@ -287,178 +317,119 @@ export async function imageBlobConvertType(imageBlob: Blob, toMimeType: CommonIm
  * @throws error if the resize mode is unsupported or if resizing fails.
  */
 export async function imageBlobResizeIfNeeded(imageBlob: Blob, resizeMode: LLMImageResizeMode, toMimeType: CommonImageMimeTypes, toLossyQuality: number): Promise<null | ImageOperationResult> {
-  const image = new Image();
-  image.crossOrigin = 'Anonymous';
+  const image = await _imageElementFromBlob(imageBlob, 'resizing');
+  const originalWidth = image.width;
+  const originalHeight = image.height;
 
-  return new Promise((resolve, reject) => {
-    image.onload = () => {
-      URL.revokeObjectURL(image.src);
+  // the size the mode asks for
+  let newWidth: number = originalWidth;
+  let newHeight: number = originalHeight;
+  let alwaysEncode = false; // thumbnails are re-encoded even when they already fit
+  switch (resizeMode) {
+    case 'anthropic':
+      // Resize to fit within 1568px on the long edge
+      ({ width: newWidth, height: newHeight } = _fitWithin(originalWidth, originalHeight, IMAGE_DIMENSIONS.ANTHROPIC_MAX_SIDE));
+      break;
 
-      const originalWidth = image.width;
-      const originalHeight = image.height;
+    case 'google':
+      // Google: Resize to fit within 3072x3072
+      ({ width: newWidth, height: newHeight } = _fitWithin(originalWidth, originalHeight, IMAGE_DIMENSIONS.GOOGLE_MAX_SIDE));
+      break;
 
-      let newWidth: number = originalWidth;
-      let newHeight: number = originalHeight;
-      let shouldResize = false;
+    case 'openai-high-res':
+      // OpenAI:
+      // 1. Scale down to fit within 2048x2048
+      ({ width: newWidth, height: newHeight } = _fitWithin(originalWidth, originalHeight, IMAGE_DIMENSIONS.OPENAI_HIGH_RES_MAX_SIDE));
 
-      switch (resizeMode) {
-        case 'anthropic':
-          // Resize to fit within 1568px on the long edge
-          const maxSideAnthropic = IMAGE_DIMENSIONS.ANTHROPIC_MAX_SIDE;
-          if (originalWidth > maxSideAnthropic || originalHeight > maxSideAnthropic) {
-            shouldResize = true;
-            if (originalWidth > originalHeight) {
-              newWidth = maxSideAnthropic;
-              newHeight = Math.round((originalHeight / originalWidth) * maxSideAnthropic);
-            } else {
-              newHeight = maxSideAnthropic;
-              newWidth = Math.round((originalWidth / originalHeight) * maxSideAnthropic);
-            }
-          }
-          break;
-
-        case 'google':
-          // Google: Resize to fit within 3072x3072
-          const maxSideGoogle = IMAGE_DIMENSIONS.GOOGLE_MAX_SIDE;
-          if (originalWidth > maxSideGoogle || originalHeight > maxSideGoogle) {
-            shouldResize = true;
-            if (originalWidth > originalHeight) {
-              newWidth = maxSideGoogle;
-              newHeight = Math.round((originalHeight / originalWidth) * maxSideGoogle);
-            } else {
-              newHeight = maxSideGoogle;
-              newWidth = Math.round((originalWidth / originalHeight) * maxSideGoogle);
-            }
-          }
-          break;
-
-        case 'openai-high-res':
-          // OpenAI:
-          // 1. Scale down to fit within 2048x2048
-          const maxSideOpenAI = IMAGE_DIMENSIONS.OPENAI_HIGH_RES_MAX_SIDE;
-          if (originalWidth > maxSideOpenAI || originalHeight > maxSideOpenAI) {
-            shouldResize = true;
-            if (originalWidth > originalHeight) {
-              newWidth = maxSideOpenAI;
-              newHeight = Math.round((originalHeight / originalWidth) * maxSideOpenAI);
-            } else {
-              newHeight = maxSideOpenAI;
-              newWidth = Math.round((originalWidth / originalHeight) * maxSideOpenAI);
-            }
-          }
-
-          // 2. Scale down to 768px on the shortest side (if larger) - maintain aspect ratio
-          const minSideOpenAI = IMAGE_DIMENSIONS.OPENAI_HIGH_RES_MIN_SIDE;
-          if (newWidth > newHeight && newHeight > minSideOpenAI) {
-            shouldResize = true;
-            newWidth = Math.round((newWidth / newHeight) * minSideOpenAI);
-            newHeight = minSideOpenAI;
-          } else if (newWidth < newHeight && newWidth > minSideOpenAI) {
-            shouldResize = true;
-            newHeight = Math.round((newHeight / newWidth) * minSideOpenAI);
-            newWidth = minSideOpenAI;
-          }
-          break;
-
-        case 'openai-low-res':
-          // Resize to 512x512 if any side is larger
-          if (originalWidth <= IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE && originalHeight <= IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE) {
-            resolve(null);
-            return;
-          }
-
-          const lrScaleMode = 'keep-aspect-ratio' as ('stretch' | 'keep-aspect-ratio');
-          switch (lrScaleMode) {
-            case 'stretch':
-              newWidth = IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE;
-              newHeight = IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE;
-              shouldResize = true;
-              break;
-
-            case 'keep-aspect-ratio':
-              if (originalWidth > originalHeight) {
-                newWidth = IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE;
-                newHeight = Math.round((originalHeight / originalWidth) * IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE);
-              } else {
-                newHeight = IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE;
-                newWidth = Math.round((originalWidth / originalHeight) * IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE);
-              }
-              shouldResize = true;
-              break;
-          }
-          break;
-
-        case 'thumbnail-128':
-        case 'thumbnail-256':
-          shouldResize = true;
-          const maxSideThumbnail = resizeMode === 'thumbnail-128' ? IMAGE_DIMENSIONS.THUMBNAIL_128 : IMAGE_DIMENSIONS.THUMBNAIL_256;
-          if (originalWidth > maxSideThumbnail || originalHeight > maxSideThumbnail) {
-            if (originalWidth > originalHeight) {
-              newWidth = maxSideThumbnail;
-              newHeight = Math.round((originalHeight / originalWidth) * maxSideThumbnail);
-            } else {
-              newHeight = maxSideThumbnail;
-              newWidth = Math.round((originalWidth / originalHeight) * maxSideThumbnail);
-            }
-          }
-          break;
-
-        default:
-          reject(new Error('Unsupported resize mode'));
-          return;
+      // 2. Scale down to 768px on the shortest side (if larger) - maintain aspect ratio
+      const minSideOpenAI = IMAGE_DIMENSIONS.OPENAI_HIGH_RES_MIN_SIDE;
+      if (newWidth > newHeight && newHeight > minSideOpenAI) {
+        newWidth = Math.round((newWidth / newHeight) * minSideOpenAI);
+        newHeight = minSideOpenAI;
+      } else if (newWidth < newHeight && newWidth > minSideOpenAI) {
+        newHeight = Math.round((newHeight / newWidth) * minSideOpenAI);
+        newWidth = minSideOpenAI;
       }
+      break;
 
-      if (!shouldResize) {
-        resolve(null);
-        return;
+    case 'openai-low-res':
+      // Resize to 512x512 if any side is larger
+      const lrScaleMode = 'keep-aspect-ratio' as ('stretch' | 'keep-aspect-ratio');
+      switch (lrScaleMode) {
+        case 'stretch':
+          if (originalWidth > IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE || originalHeight > IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE) {
+            newWidth = IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE;
+            newHeight = IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE;
+          }
+          break;
+
+        case 'keep-aspect-ratio':
+          ({ width: newWidth, height: newHeight } = _fitWithin(originalWidth, originalHeight, IMAGE_DIMENSIONS.OPENAI_LOW_RES_SIDE));
+          break;
       }
+      break;
 
-      // multi-pass downscaling for better quality on large downscales (>2x)
-      // progressively downscale by at most 2x per pass to reduce aliasing
-      const scaleRatio = Math.max(originalWidth / newWidth, originalHeight / newHeight);
-      const passes = (HQ_SMOOTHING && scaleRatio > 2) ? Math.min(4, Math.ceil(Math.log2(scaleRatio))) : 1;
+    case 'thumbnail-128':
+    case 'thumbnail-256':
+      alwaysEncode = true;
+      ({ width: newWidth, height: newHeight } = _fitWithin(originalWidth, originalHeight, resizeMode === 'thumbnail-128' ? IMAGE_DIMENSIONS.THUMBNAIL_128 : IMAGE_DIMENSIONS.THUMBNAIL_256));
+      break;
 
-      let currentDest: HTMLImageElement | HTMLCanvasElement = image;
-      let currentWidth = originalWidth;
-      let currentHeight = originalHeight;
+    default:
+      throw new Error('Unsupported resize mode');
+  }
 
-      for (let pass = 0; pass < passes; pass++) {
-        const isLastPass = pass === passes - 1;
-        const targetWidth = isLastPass ? newWidth : Math.max(newWidth, Math.round(currentWidth / 2));
-        const targetHeight = isLastPass ? newHeight : Math.max(newHeight, Math.round(currentHeight / 2));
+  const shouldResize = alwaysEncode || newWidth !== originalWidth || newHeight !== originalHeight;
+  if (!shouldResize)
+    return null;
 
-        const canvas = document.createElement('canvas');
-        canvas.width = targetWidth;
-        canvas.height = targetHeight;
-        const ctx = canvas.getContext('2d');
-        if (!ctx)
-          return reject(new Error('Failed to get canvas context for resizing'));
+  // multi-pass downscaling for better quality on large downscales (>2x)
+  // progressively downscale by at most 2x per pass to reduce aliasing
+  const scaleRatio = Math.max(originalWidth / newWidth, originalHeight / newHeight);
+  const passes = (HQ_SMOOTHING && scaleRatio > 2) ? Math.min(4, Math.ceil(Math.log2(scaleRatio))) : 1;
 
-        if (HQ_SMOOTHING) {
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-        }
-        ctx.drawImage(currentDest, 0, 0, targetWidth, targetHeight);
+  let currentDest: HTMLImageElement | HTMLCanvasElement = image;
+  let currentWidth = originalWidth;
+  let currentHeight = originalHeight;
 
-        currentDest = canvas;
-        currentWidth = targetWidth;
-        currentHeight = targetHeight;
-      }
-      const finalCanvas = currentDest as HTMLCanvasElement;
+  for (let pass = 0; pass < passes; pass++) {
+    const isLastPass = pass === passes - 1;
+    const targetWidth = isLastPass ? newWidth : Math.max(newWidth, Math.round(currentWidth / 2));
+    const targetHeight = isLastPass ? newHeight : Math.max(newHeight, Math.round(currentHeight / 2));
 
-      // Convert canvas to Blob with validation
-      asyncCanvasToBlobWithValidation(finalCanvas, toMimeType, toLossyQuality, 'imageBlobResizeIfNeeded')
-        .then(({ blob }) => resolve({ blob, width: newWidth, height: newHeight }))
-        .catch((reason) => reject(new Error(`Failed to resize image to '${resizeMode}' as '${toMimeType}': ${reason instanceof Error ? reason.message : String(reason)}`)));
-    };
+    const canvas = document.createElement('canvas');
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext('2d');
+    if (!ctx)
+      throw new Error('Failed to get canvas context for resizing');
 
-    image.onerror = (error: string | Event) => {
-      URL.revokeObjectURL(image.src);
-      console.warn('[DEV] Failed to load image blob for resizing.', { error });
-      reject(new Error('Failed to load image blob for resizing.'));
-    };
+    if (HQ_SMOOTHING) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+    }
+    ctx.drawImage(currentDest, 0, 0, targetWidth, targetHeight);
 
-    // this starts the decoding
-    image.src = URL.createObjectURL(imageBlob);
-  });
+    currentDest = canvas;
+    currentWidth = targetWidth;
+    currentHeight = targetHeight;
+  }
+  const finalCanvas = currentDest as HTMLCanvasElement;
+
+  // Convert canvas to Blob with validation
+  try {
+    const { blob } = await asyncCanvasToBlobWithValidation(finalCanvas, toMimeType, toLossyQuality, 'imageBlobResizeIfNeeded');
+    return { blob, width: newWidth, height: newHeight };
+  } catch (reason) {
+    throw new Error(`Failed to resize image to '${resizeMode}' as '${toMimeType}': ${reason instanceof Error ? reason.message : String(reason)}`);
+  }
+}
+
+/** The size that fits within `maxSide` on its longer side, at the same aspect ratio; the same size when it already fits. */
+function _fitWithin(width: number, height: number, maxSide: number): { width: number, height: number } {
+  if (width <= maxSide && height <= maxSide)
+    return { width, height };
+  return width > height
+    ? { width: maxSide, height: Math.round((height / width) * maxSide) }
+    : { width: Math.round((width / height) * maxSide), height: maxSide };
 }

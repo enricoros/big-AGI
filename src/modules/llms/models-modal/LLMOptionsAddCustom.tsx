@@ -6,10 +6,9 @@ import type { DLLMId } from '~/common/stores/llms/llms.types';
 import type { DModelsServiceId } from '~/common/stores/llms/llms.service.types';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
 import { GoodModal } from '~/common/components/modals/GoodModal';
-import { llmsStoreActions } from '~/common/stores/llms/store-llms';
-import { useLLMExists } from '~/common/stores/llms/llms.hooks';
+import { llmsStoreActions, useModelsStore } from '~/common/stores/llms/store-llms';
 
-import { getDLLMCustomId } from '../llm.client';
+import { findDLLMUserCustomByRef } from '../llm.client';
 
 
 /**
@@ -29,8 +28,8 @@ export function LLMOptionsAddCustom(props: {
 
   // derived
   const llmRefTrimmed = llmRef.trim();
-  const idExists = useLLMExists(llmRefTrimmed ? getDLLMCustomId(serviceId, llmRefTrimmed) : null);
-  const canCreate = !!llmRefTrimmed && !idExists;
+  const refExists = useModelsStore(({ llms }) => !!llmRefTrimmed && !!findDLLMUserCustomByRef(llms, serviceId, llmRefTrimmed));
+  const canCreate = !!llmRefTrimmed && !refExists;
 
   const handleCreate = React.useCallback(() => {
     if (!canCreate) return;
@@ -61,10 +60,10 @@ export function LLMOptionsAddCustom(props: {
           value={llmRef}
           onChange={(e) => setLlmRef(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-          error={idExists}
+          error={refExists}
           sx={{ backgroundColor: 'background.popup' }}
         />
-        {idExists && (
+        {refExists && (
           <Typography level='body-xs' sx={{ mt: 0.5, color: 'warning.plainColor' }}>
             This model was already added
           </Typography>

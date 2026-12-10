@@ -1,6 +1,6 @@
 import * as z from 'zod/v4';
 
-// import { LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+// import { LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 import { LLM_IF_OAI_Chat } from '~/common/stores/llms/llms.types';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
@@ -19,8 +19,9 @@ export type LlmsAzureModelId = typeof _knownAzureChatModels[number]['idPrefix'];
  */
 const AZURE_FORCE_DISABLE_WEB_SEARCH_TOOL = true;
 /**
- * Azure OpenAI does not support the image_generation tool as of 2025-11-18 - however we let this through
- * to enable future no-code image generation support once Azure enables it.
+ * Azure OpenAI picks the image_generation tool's model by an 'x-ms-oai-image-generation-deployment' request header, which
+ * we never send, and has no streaming mode for the tool (#832): the tool cannot work there yet.
+ * TODO: flip this to true, or send the header.
  */
 const AZURE_FORCE_DISABLE_IMAGE_GENERATION_TOOL = false;
 
@@ -40,7 +41,7 @@ const _knownAzureChatModels = llmsDefineManualMappings([
   //   description: 'Top-tier reasoning.',
   //   contextWindow: 200 * 1024, // 200K tokens
   //   maxCompletionTokens: 8192, // 8K tokens
-  //   interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Json, LLM_IF_OAI_Fn, /* <- flags | fixes -> */ LLM_IF_HOTFIX_NoTemperature],
+  //   interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Json, LLM_IF_OAI_Fn, /* <- flags | fixes -> */ LLM_IF_NoTemperature],
   //   chatPrice: { input: 2, output: 6 },
   // },
   //

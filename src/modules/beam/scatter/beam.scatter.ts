@@ -1,6 +1,7 @@
 import type { StateCreator } from 'zustand/vanilla';
 
 import { AixChatGenerateContent_DMessageGuts, AixReattachMode, aixChatGenerateContent_DMessage_FromConversation } from '~/modules/aix/client/aix.client';
+import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 
 import type { DLLMId } from '~/common/stores/llms/llms.types';
 import { abortWithReason } from '~/common/util/errorUtils';
@@ -9,7 +10,7 @@ import { createDMessageEmpty, DMessage, duplicateDMessage, messageSetGeneratorNa
 import { createPlaceholderVoidFragment, DMessageFragment, isContentFragment, isErrorPart } from '~/common/stores/chat/chat.fragments';
 import { findLLMOrThrow } from '~/common/stores/llms/store-llms';
 import { getVndOaiBeamSandbox } from '~/common/stores/store-ai';
-import { getLabsHighPerformance } from '~/common/stores/store-ux-labs';
+import { isAixIssuePart, messageFailureText } from '~/common/stores/chat/chat.fragments';
 import { messageTerminalOutcome } from '~/common/stores/chat/chat.message.outcome';
 import { splitSystemMessageFromHistory } from '~/common/stores/chat/chat.conversation';
 
@@ -48,7 +49,7 @@ export function createBRayEmpty(llmId: DLLMId | null): BRay {
   };
 }
 
-function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage[], onlyIdle: boolean, playNice: boolean, scatterStore: ScatterStoreSlice): BRay {
+function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage[], onlyIdle: boolean, scatterStore: ScatterStoreSlice): BRay {
   if (ray.genAbortController)
     return ray;
   if (onlyIdle && ray.status !== 'idle')
@@ -89,7 +90,7 @@ function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage
     scatterSystemInstruction,
     scatterInputHistory,
     'beam-scatter', ray.rayId,
-    { abortSignal: abortController.signal, throttleParallelThreads: getLabsHighPerformance() ? 0 : !playNice ? 1 : rays.length, oaiContainerShare: getVndOaiBeamSandbox() },
+    { abortSignal: abortController.signal, throttleParallelThreads: aixThrottleUnits(rays.length), oaiContainerShare: getVndOaiBeamSandbox() },
     onMessageUpdated,
   )
     .then((status) => {
@@ -97,8 +98,7 @@ function rayScatterStart(ray: BRay, llmId: DLLMId | null, inputHistory: DMessage
       _rayUpdate(ray.rayId, {
         ...(clearFragments && { message: createDMessageEmpty('assistant') }),
         status: status.outcome,
-        scatterIssue: status.outcomeFailedMessage || undefined,
-        genAbortController: undefined,
+        genAbortController: undefined, // a failure is an issue part of the ray's message, shown there: no scatterIssue beside it
       });
     })
     .finally(() => {
@@ -152,17 +152,17 @@ export function rayIsSelectable(ray: BRay | null): boolean {
 }
 
 export function rayHasMergeableContent(ray: BRay | null): boolean {
-  // a reply with something to merge: a content fragment that is not an error and not blank text; a void placeholder is not content
-  return !!ray?.message.fragments.some(f => isContentFragment(f) && !isErrorPart(f.part) && !(f.part.pt === 'text' && !f.part.text.trim()));
+  return fragmentsHaveMergeableContent(ray?.message.fragments);
+}
+
+/** A reply with something to merge, copy or use: a content fragment that is not an error or an issue record (failing or not) and not blank text; a void placeholder is not content. */
+export function fragmentsHaveMergeableContent(fragments: DMessageFragment[] | undefined): boolean {
+  return !!fragments?.some(f => isContentFragment(f) && !isErrorPart(f.part) && !isAixIssuePart(f.part) && !(f.part.pt === 'text' && !f.part.text.trim()));
 }
 
 export function rayIsMessageErrorOnly(ray: BRay | null): boolean {
-  if (ray?.message.fragments.length === 1) {
-    const onlyFragment = ray.message.fragments[0];
-    if (isContentFragment(onlyFragment) && isErrorPart(onlyFragment.part))
-      return true;
-  }
-  return false;
+  // nothing to merge and a failure to show: placeholders and further records around the failure do not count
+  return !!ray && !rayHasMergeableContent(ray) && messageFailureText(ray.message.fragments) !== null;
 }
 
 export function rayIsUserSelected(ray: BRay | null): boolean {
@@ -338,7 +338,7 @@ export const createScatterSlice: StateCreator<RootStoreSlice & ScatterStoreSlice
       // Start all rays
       rays: state.rays.map(ray =>
         (!restart || ray.status !== 'idle')
-          ? rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, true, _get())
+          ? rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, _get())
           : ray
       ),
     }));
@@ -360,7 +360,7 @@ export const createScatterSlice: StateCreator<RootStoreSlice & ScatterStoreSlice
     _rayUpdate(rayId, (ray) =>
       ray.status === 'running'
         ? /* User Terminated the ray */ rayScatterStop(ray)
-        : /* User Started the ray */ rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, false, _get()),
+        : /* User Started the ray */ rayScatterStart(ray, ray.rayLlmId, inputHistory || [], false, _get()),
     );
     _syncRaysStateToScatter();
   },

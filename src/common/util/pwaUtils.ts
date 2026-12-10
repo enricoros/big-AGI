@@ -38,7 +38,7 @@ export const Is = {
     // the 413 "edge network" limit) on self-hosted deployments sitting behind nginx/other reverse proxies.
     VercelFromFrontend: (process.env.NEXT_PUBLIC_DEPLOYMENT_TYPE ?? '').startsWith('vercel'),
   },
-  // first-run UI, banners, analytics and news fetches step aside (see _isAutomated)
+  // first-run UI, banners, analytics and news fetches step aside
   Automated: _isAutomated(),
 } as const;
 
@@ -184,6 +184,7 @@ export function webShare(title: string, text: string, url: string, onShared?: ()
       .share({ title, text, url })
       .then(() => onShared?.())
       .catch((error) => {
+        if (error?.name === 'AbortError') return; // the user dismissed the share sheet
         console.error('Error sharing', error);
         alert('Sharing failed. This browser may not support sharing.');
       });

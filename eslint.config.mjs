@@ -113,7 +113,7 @@ export default defineConfig([{
     },
 }, {
     // Node-side code (tools/ scripts, the src tests that run under tsx): the browserslist floor
-    // does not apply - same split as the tools tsconfig project
+    // does not apply
     files: ["tools/**", "**/*.test.ts"],
     rules: {
         "compat/compat": "off",
@@ -124,7 +124,6 @@ export default defineConfig([{
     // rebinds `this` - the destructure-heavy house style is only safe with this guard.
     // Annotate genuinely 'detach-safe' declarations with `this: void` (or declare them property-style).
     files: ["src/**/*.ts", "src/**/*.tsx"], // pages/ + app/ are in the program too, but hold ~no logic
-    ignores: ["**/*.test.ts"], // in the tools program, not this one
     languageOptions: {
         parser: tsParser,
         parserOptions: { projectService: true, tsconfigRootDir: __dirname },

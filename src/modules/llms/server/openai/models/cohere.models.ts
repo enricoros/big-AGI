@@ -55,7 +55,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools_Vision_Reasoning,
     maxCompletionTokens: 64000, // API-enforced ceiling (verified 2026-07-08)
     parameterSpecs: _PS_Reasoning,
-    initialTemperature: 0.6, // Cohere sampling default for command-a-plus
     // chatPrice: unset - the pricing page card says "Free" but the pricing doc still lists Command A+ as per-token, and production is contact-sales (2026-08-17)
   },
 
@@ -70,7 +69,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     maxCompletionTokens: 32768,
     parameterSpecs: _PS_Reasoning,
     chatPrice: { input: 2.5, output: 10 },
-    initialTemperature: 0.6, // Cohere sampling default for command-a-reasoning
   },
 
   // Command A - flagship text (Mar 2025)
@@ -83,7 +81,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools,
     maxCompletionTokens: 8192,
     chatPrice: { input: 2.5, output: 10 },
-    initialTemperature: 0.3,
     benchmark: { cbaElo: 1354 }, // lmarena: command-a-03-2025
   },
 
@@ -96,7 +93,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 128000,
     interfaces: _IF_Chat_Vision, // API rejects tool use on this model ("tool use is not supported", verified 2026-07-08)
     maxCompletionTokens: 8192,
-    initialTemperature: 0.3,
     // chatPrice: free until rate limits / contact sales for production
   },
 
@@ -110,7 +106,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools_Reasoning,
     maxCompletionTokens: 64000, // API-enforced ceiling (verified 2026-07-08)
     parameterSpecs: _PS_Reasoning,
-    initialTemperature: 1, // Cohere sampling default for north-mini-code (verified 2026-08-04)
     // chatPrice: unset - cohere.com/pricing shows "Free" with labels "API key" $0 / "Model download" $0 (open-weights availability, same card as Command A+), not a published per-token rate (2026-08-17)
   },
 
@@ -124,7 +119,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools,
     maxCompletionTokens: 4096,
     chatPrice: { input: 2.5, output: 10 },
-    initialTemperature: 0.3,
     benchmark: { cbaElo: 1276 }, // lmarena: command-r-plus-08-2024
     isLegacy: true,
   },
@@ -139,7 +133,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools,
     maxCompletionTokens: 4096,
     chatPrice: { input: 0.15, output: 0.6 },
-    initialTemperature: 0.3,
     benchmark: { cbaElo: 1250 }, // lmarena: command-r-08-2024
     isLegacy: true,
   },
@@ -154,7 +147,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools,
     maxCompletionTokens: 4096,
     chatPrice: { input: 0.0375, output: 0.15 },
-    initialTemperature: 0.3,
   },
 
   // Command R7B Arabic - language-specialized variant (hidden by default)
@@ -167,7 +159,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools,
     maxCompletionTokens: 4096,
     chatPrice: { input: 0.0375, output: 0.15 },
-    initialTemperature: 0.3,
     hidden: true,
   },
 
@@ -180,7 +171,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 8992,
     interfaces: _IF_Tools,
     maxCompletionTokens: 8000, // API-enforced ceiling (verified 2026-07-08)
-    initialTemperature: 0.3,
     hidden: true,
   },
 
@@ -194,7 +184,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 32768,
     interfaces: _IF_Chat, // the API rejects tool use and image parts
     maxCompletionTokens: 16384, // API-enforced ceiling
-    initialTemperature: 0, // Cohere sampling default
     hidden: true,
     // chatPrice: unset - free-tier Chat API for evaluation, commercial deployment via Model Vault
   },
@@ -209,7 +198,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Chat,
     maxCompletionTokens: 4096,
     chatPrice: { input: 0.5, output: 1.5 },
-    initialTemperature: 0.3,
     benchmark: { cbaElo: 1267 }, // lmarena: c4ai-aya-expanse-32b
   },
 
@@ -223,7 +211,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Chat_Vision,
     maxCompletionTokens: 4096,
     chatPrice: { input: 0.5, output: 1.5 },
-    initialTemperature: 0.3,
   },
 
   // Tiny Aya - 3.35B research minis covering 70 languages, announced 2026-02-17 (hidden by default)
@@ -235,7 +222,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 8192,
     interfaces: _IF_Chat, // native 'tools' feature is advertised but FC does not fire (returns text) - verified 2026-07-09
     maxCompletionTokens: 8192,
-    initialTemperature: 0.3,
     hidden: true,
   },
 
@@ -247,7 +233,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 8192,
     interfaces: _IF_Chat,
     maxCompletionTokens: 8192,
-    initialTemperature: 0.3,
     hidden: true,
   },
 
@@ -259,7 +244,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 8192,
     interfaces: _IF_Chat,
     maxCompletionTokens: 8192,
-    initialTemperature: 0.3,
     hidden: true,
   },
 
@@ -271,7 +255,6 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     contextWindow: 8192,
     interfaces: _IF_Chat,
     maxCompletionTokens: 8192,
-    initialTemperature: 0.3,
     hidden: true,
   },
 

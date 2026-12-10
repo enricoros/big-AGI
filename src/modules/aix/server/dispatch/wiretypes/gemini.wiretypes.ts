@@ -246,6 +246,7 @@ export namespace GeminiWire_ContentParts {
     'URL_CONTEXT',
     'GOOGLE_MAPS',
     'FILE_SEARCH',
+    'MEDIA_PROCESSING', // [Gemini, 2026-12-08] Nano Banana 3: image steps (layers, SVG, cutouts) - no args, no response
   ]);
 
   /** [Gemini, 2026-03] Server-initiated tool invocation - shows what hosted tools are being called */
@@ -402,6 +403,11 @@ export namespace GeminiWire_ToolDeclarations {
   });
 
   const Tool_GoogleSearch_schema = z.object({
+    // [Gemini, 2026-12-08] Which searches may run; absent = web only. imageSearch 400s on the models without it ("Image search as tool is not enabled")
+    searchTypes: z.object({
+      webSearch: z.object({}).optional(),
+      imageSearch: z.object({}).optional(),
+    }).optional(),
     // Optional time range filter for Google Search results
     timeRangeFilter: z.object({
       /** Start time in ISO 8601 format (e.g., "2024-01-01T00:00:00Z") */
@@ -637,9 +643,11 @@ export namespace GeminiWire_API_Generate_Content {
     ]).optional(),
   });
 
-  /** [Gemini] Image generation: the API-wide sets (2026-10-06) - each model accepts a subset, see gemini.models.ts */
+  /** [Gemini] Image generation: the API-wide sets (2026-12-08) - each model accepts a subset, see gemini.models.ts */
   export const ImageAspectRatio_enum = z.enum(['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9', '1:4', '4:1', '1:8', '8:1']);
-  export const ImageSize_enum = z.enum(['1K', '2K', '4K']);
+  export const ImageSize_enum = z.enum(['1K', '2K', '4K', '8K']); // 8K: Nano Banana 3 only, sent by the upscale task alone. The API also takes '<width>x<height>' there - not modeled
+  /** [Gemini, 2026-12-08] Nano Banana 3 only, the others 400. The API also takes the lowercase names, and 'AUTO' (same as unset). */
+  export const ImageBackground_enum = z.enum(['TRANSPARENT', 'OPAQUE']);
 
   const GenerationConfig_schema = z.object({
     /**
@@ -680,11 +688,8 @@ export namespace GeminiWire_API_Generate_Content {
     topP: z.number().optional(),
     topK: z.number().int().optional(),
 
-    // [Gemini, 2025-01-23] CoT support - undocumented yet
     thinkingConfig: z.object({
-      /**
-       * [2025-04-17] Used to work with v1alpha API, now it seems to not work in any model/api version combo.
-       */
+      /** Return thought summaries alongside the answer. */
       includeThoughts: z.boolean().optional(),
       /**
        * [Gemini, 2025-04-17] Introduced in Flash-2.5-Preview to set the thinking budget.
@@ -693,15 +698,10 @@ export namespace GeminiWire_API_Generate_Content {
        */
       thinkingBudget: z.int().optional(),
       /**
-       * [Gemini 3, 2025-11-18] Replaces thinkingBudget for Gemini 3 models.
-       * - 'high': Maximum reasoning depth
-       * - 'medium': Balanced reasoning (from Gemini 3 Flash)
-       * - 'low': Minimizes latency and cost
-       * - 'minimal': Quickest responses with minimal reasoning (from Gemini 3 Flash)
-       * - undefined: Dynamic (model decides)
-       * CRITICAL: Cannot use both thinkingLevel and thinkingBudget (400 error)
+       * Gemini 3+ uses levels instead of budgets; supported levels and defaults are model-specific.
+       * Gemini 4 Neon and Hydrogen add 'xhigh' and default to 'high'. Cannot combine with thinkingBudget (400).
        */
-      thinkingLevel: z.enum(['high', 'medium', 'low', 'minimal']).optional(),
+      thinkingLevel: z.enum(['xhigh', 'high', 'medium', 'low', 'minimal']).optional(),
     }).optional(),
 
     // Image generation configuration
@@ -710,11 +710,12 @@ export namespace GeminiWire_API_Generate_Content {
       aspectRatio: ImageAspectRatio_enum.optional(),
       /** [Gemini, 2025-11-20] Controls output resolution */
       imageSize: ImageSize_enum.optional(),
-      /** [Gemini, 2026-03] 4 new fields - Unused yet */
-      personGeneration: z.enum(['DONT_ALLOW', 'ALLOW_ADULT', 'ALLOW_ALL']).optional(),
-      prominentPeople: z.enum(['PROMINENT_PEOPLE_UNSPECIFIED', 'ALLOW_PROMINENT_PEOPLE', 'BLOCK_PROMINENT_PEOPLE']).optional(),
-      outputMimeType: z.string().optional(), // e.g. 'image/jpeg', 'image/png'
-      outputCompressionQuality: z.number().int().optional(), // JPEG compression quality, 0-100
+      /** [Gemini, 2026-12-08] TRANSPARENT returns an RGBA PNG; unset, an opaque image comes back as JPEG */
+      background: ImageBackground_enum.optional(),
+      /** [Gemini, 2026-12-08] Nano Banana 3 only. UPSCALE: image-only input, imageSize 2K/4K/8K. The API also has SVG_LAYERING, not sent. */
+      task: z.enum(['UPSCALE']).optional(),
+      // REMOVED: personGeneration, prominentPeople, outputMimeType, outputCompressionQuality - never sent, and v1beta has none of them
+      // ('Unknown name ... Cannot find field' on Nano Banana 3 and Pro, 2026-12-08); the output format is responseFormat.image.mimeType
     }).optional(),
 
     // Added on 2025-01-10 - Low-level - not requested/used yet but added
@@ -803,8 +804,9 @@ export namespace GeminiWire_API_Generate_Content {
   const groundingMetadata_Segment_schema = z.object({
     partIndex: z.number().int().optional(),
     startIndex: z.number().int().optional(),
-    endIndex: z.number().int(),
-    text: z.string(),
+    // [Gemini, 2026-12-09] a support of an empty text part arrives as `"segment": {}` (gemini-4-carbon with search): zero and empty values are left out
+    endIndex: z.number().int().optional(),
+    text: z.string().optional(),
   });
 
   const UrlRetrievalStatus_enum = z.enum([
@@ -828,22 +830,32 @@ export namespace GeminiWire_API_Generate_Content {
 
   const GroundingMetadata_schema = z.object({
     /** supporting references retrieved from specified grounding source */
-    groundingChunks: z.array(/*z.union([*/z.object({
+    groundingChunks: z.array(z.object({
       web: z.object({
         uri: z.string(),
         title: z.string(),
-      }),
+      }).optional(),
+      /** [Gemini, 2026-12-08] an image search result (googleSearch.searchTypes.imageSearch): the page it is on, and the image */
+      image: z.object({
+        sourceUri: z.string().optional(),
+        imageUri: z.string().optional(),
+        title: z.string().optional(), // comes with <b> tags
+        domain: z.string().optional(),
+      }).optional(),
     })).optional(),
 
     /** List of grounding support: segment + arrays of chunks + arrays of probabilities  */
     groundingSupports: z.array(z.object({
       groundingChunkIndices: z.array(z.number().int()), // citations associated with the claim, indices into ../groundingChunks[]
       confidenceScores: z.array(z.number()).optional(), // 0..1 - optional: not always returned by Gemini API
-      segment: groundingMetadata_Segment_schema,
+      segment: groundingMetadata_Segment_schema.optional(), // absent on the supports of image search results
     })).optional(),
 
     /** Web search queries for the following-up web search. */
     webSearchQueries: z.array(z.string()).optional(),
+
+    /** Image search queries (googleSearch.searchTypes.imageSearch). */
+    imageSearchQueries: z.array(z.string()).optional(),
 
     /** Optional. Google search entry for the following-up web searches. */
     searchEntryPoint: z.object({
@@ -1022,7 +1034,7 @@ export namespace GeminiWire_API_Models_List {
   ]);
 
   export type Model = z.infer<typeof Model_schema>;
-  const Model_schema = z.object({
+  export const Model_schema = z.object({
     name: z.string(),           // The resource name of the Model. Format: models/{model} with a {model} naming convention of: "{baseModelId}-{version}"
     // baseModelId: z.string(),    // [Gemini]: documented as required, but not present! The name of the base model, pass this to the generation request.
     version: z.string(),
@@ -1030,7 +1042,8 @@ export namespace GeminiWire_API_Models_List {
     description: z.string().optional(),
     inputTokenLimit: z.number(),
     outputTokenLimit: z.number(),
-    supportedGenerationMethods: z.array(z.union([Methods_enum, z.string()])), // relaxed with z.union to not break on expansion
+    supportedGenerationMethods: z.array(z.union([Methods_enum, z.string()]))
+      .optional(), // relaxed with z.union to not break on expansion; absent on some non-chat models (2026-12: models/genie-4)
     temperature: z.number().optional(),
     topP: z.number().optional(),
     topK: z.number().int().optional(),
@@ -1040,7 +1053,7 @@ export namespace GeminiWire_API_Models_List {
 
   export type Response = z.infer<typeof Response_schema>;
   export const Response_schema = z.object({
-    models: z.array(Model_schema),
+    models: z.array(z.unknown()), // parsed one by one with Model_schema: a model of a new shape must not fail the whole list
     nextPageToken: z.string().optional(),
   });
 

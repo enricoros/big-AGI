@@ -17,7 +17,7 @@ import { BaseProduct } from '~/common/app.release';
 import { env } from '~/server/env.server';
 
 import type { RequestAccessValues } from '../llm.server.types';
-import { llmsFixupHost, llmsHostnameMatches, llmsServerKeyForHost } from '../../shared/llm.isomorphic';
+import { llmsApiUrl, llmsFixupHost, llmsHostnameMatches, llmsIsNativeDeepseekHost, llmsServerKeyForHost } from '../../shared/llm.isomorphic';
 
 
 // configuration
@@ -47,7 +47,8 @@ const DEFAULT_ZAI_HOST = 'https://api.z.ai/api/paas';
 // These are the standard paths used across all OpenAI-compatible dialects.
 // Some dialects (perplexity, cloudflare, azure) have custom path handling.
 // Dialects with user-configurable hosts (lmstudio, localai, openai, ollama) support
-// custom base paths; a /v1 pasted at the end of a host is removed by the setup fields (llmsHostStripV1Suffix), not here.
+// custom base paths; a host that ends in an API version (.../v1, .../v2) is the base URL: these paths then lose
+// their own /v1 (llmsApiUrl).
 
 export const OPENAI_API_PATHS = {
   chatCompletions: '/v1/chat/completions',
@@ -62,6 +63,7 @@ export const OPENAI_API_PATHS = {
   imageEdits: '/v1/images/edits',
 
   audioSpeech: '/v1/audio/speech',
+  realtime: '/v1/realtime', // WebSocket (wss://), model in the query
 
   // xAI-specific (different models endpoint)
   xaiLanguageModels: '/v1/language-models',
@@ -71,6 +73,14 @@ export const OPENAI_API_PATHS = {
 
 export const OPENROUTER_API_PATHS = {
   images: '/v1/images', // dedicated image generation endpoint, not OpenAI-compatible
+  key: '/v1/key', // information on the calling key: 401 for a key OpenRouter does not know
+  credits: '/v1/credits', // credits bought or granted, and used, by the key's account
+} as const;
+
+// -- DeepSeek-specific API Paths --
+
+export const DEEPSEEK_API_PATHS = {
+  messages: '/anthropic/v1/messages', // [DeepSeek Messages] the Anthropic-compatible route, off the server root
 } as const;
 
 
@@ -108,6 +118,9 @@ export const openAIAccessSchema = z.object({
 
   // [OpenRouter only] Debug/routing service-level settings
   orRequireParameters: z.boolean().optional(), // Only route to providers supporting all request params
+
+  // [DeepSeek only] the service's API protocol; unset is Auto, resolved with the host by llmsDeepseekWire
+  dsProtocol: z.enum(['messages', 'chat-completions']).optional(),
 });
 
 export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | null, apiPath: string): { headers: HeadersInit, url: string } {
@@ -130,7 +143,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
-        url: alibabaOaiHost + apiPath,
+        url: llmsApiUrl(alibabaOaiHost, apiPath),
       };
 
     case 'azure':
@@ -171,13 +184,19 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${cohereKey}`,
         },
-        url: cohereHost + apiPath,
+        url: llmsApiUrl(cohereHost, apiPath),
       };
 
     case 'deepseek':
       // https://platform.deepseek.com/api-docs/
       let deepseekKey = access.oaiKey || llmsServerKeyForHost(access.oaiHost, env.DEEPSEEK_API_KEY, DEFAULT_DEEPSEEK_HOST);
-      const deepseekHost = llmsFixupHost(access.oaiHost || DEFAULT_DEEPSEEK_HOST, apiPath);
+      let deepseekHost = llmsFixupHost(access.oaiHost || DEFAULT_DEEPSEEK_HOST, apiPath);
+
+      // [DeepSeek Messages] the route hangs off the server root, so a base path in the host does not apply to it: on
+      // DeepSeek's own host any path goes ('/beta' is a Chat Completions base), elsewhere a trailing '/anthropic' (the
+      // base URL DeepSeek documents for Anthropic SDKs) is already in the route
+      if (apiPath === DEEPSEEK_API_PATHS.messages)
+        deepseekHost = llmsIsNativeDeepseekHost(access.oaiHost) ? DEFAULT_DEEPSEEK_HOST : deepseekHost.replace(/\/anthropic$/, '');
 
       // Use function to select a random key if multiple keys are provided
       deepseekKey = llmsRandomKeyFromMultiKey(deepseekKey);
@@ -190,7 +209,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Authorization': `Bearer ${deepseekKey}`,
           'Content-Type': 'application/json',
         },
-        url: deepseekHost + apiPath,
+        url: llmsApiUrl(deepseekHost, apiPath),
       };
 
     case 'groq':
@@ -209,7 +228,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Accept': 'application/json',
           'Authorization': `Bearer ${groqKey}`,
         },
-        url: groqHost + apiPath,
+        url: llmsApiUrl(groqHost, apiPath),
       };
 
     case 'lmstudio':
@@ -220,7 +239,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Content-Type': 'application/json',
           ...(lmsAIKey && { Authorization: `Bearer ${lmsAIKey}` }),
         },
-        url: lmsAIHost + apiPath,
+        url: llmsApiUrl(lmsAIHost, apiPath),
       };
 
     case 'localai':
@@ -231,7 +250,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Content-Type': 'application/json',
           ...(localAIKey && { Authorization: `Bearer ${localAIKey}` }),
         },
-        url: localAIHost + apiPath,
+        url: llmsApiUrl(localAIHost, apiPath),
       };
 
     case 'metaai':
@@ -252,11 +271,11 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Authorization': `Bearer ${metaaiKey}`,
           'Content-Type': 'application/json',
         },
-        url: metaaiHost + apiPath,
+        url: llmsApiUrl(metaaiHost, apiPath),
       };
 
     case 'mistral':
-      // https://docs.mistral.ai/platform/client
+      // https://docs.mistral.ai/api
       let mistralKey = access.oaiKey || llmsServerKeyForHost(access.oaiHost, env.MISTRAL_API_KEY, DEFAULT_MISTRAL_HOST);
       const mistralHost = llmsFixupHost(access.oaiHost || DEFAULT_MISTRAL_HOST, apiPath);
 
@@ -269,7 +288,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Accept': 'application/json',
           'Authorization': `Bearer ${mistralKey}`,
         },
-        url: mistralHost + apiPath,
+        url: llmsApiUrl(mistralHost, apiPath),
       };
 
     case 'modular':
@@ -291,7 +310,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Accept': 'application/json',
           ...(modularKey && { 'Authorization': `Bearer ${modularKey}` }),
         },
-        url: modularHost + apiPath,
+        url: llmsApiUrl(modularHost, apiPath),
       };
 
     case 'moonshot':
@@ -313,7 +332,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${moonshotKey}`,
         },
-        url: moonshotHost + apiPath,
+        url: llmsApiUrl(moonshotHost, apiPath),
       };
 
     case 'nvidianim':
@@ -335,7 +354,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Accept': 'application/json',
           ...(nvidiaKey && { 'Authorization': `Bearer ${nvidiaKey}` }),
         },
-        url: nvidiaHost + apiPath,
+        url: llmsApiUrl(nvidiaHost, apiPath),
       };
 
     case 'openai': {
@@ -391,7 +410,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           ...(oaiKey && { Authorization: `Bearer ${oaiKey}` }),
           ...(oaiOrg && { 'OpenAI-Organization': oaiOrg }),
         },
-        url: oaiHost + apiPath,
+        url: llmsApiUrl(oaiHost, apiPath),
       };
     }
 
@@ -418,7 +437,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'X-OpenRouter-Title': BaseProduct.ProductName,
           'X-OpenRouter-Categories': 'general-chat,personal-agent', // max 2/request, from their fixed vocabulary
         },
-        url: orHost + apiPath,
+        url: llmsApiUrl(orHost, apiPath),
       };
 
     case 'perplexity':
@@ -446,7 +465,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           // integration attribution (also on Perplexity's CORS allowlist)
           'X-Pplx-Integration': 'big-agi',
         },
-        url: perplexityHost + apiPath,
+        url: llmsApiUrl(perplexityHost, apiPath),
       };
 
     case 'sakanaai':
@@ -465,7 +484,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Authorization': `Bearer ${sakanaKey}`,
           'Content-Type': 'application/json',
         },
-        url: sakanaHost + apiPath,
+        url: llmsApiUrl(sakanaHost, apiPath),
       };
 
     case 'togetherai':
@@ -484,7 +503,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         },
-        url: togetherHost + apiPath,
+        url: llmsApiUrl(togetherHost, apiPath),
       };
 
     case 'xai':
@@ -519,7 +538,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Authorization': `Bearer ${zaiKey}`,
           'Content-Type': 'application/json',
         },
-        url: zaiHost + zaiPath,
+        url: llmsApiUrl(zaiHost, zaiPath),
       };
 
   }
@@ -593,6 +612,9 @@ function _azureOpenAIAccess(access: OpenAIAccessSchema, modelRefId: string | nul
       // require the model Id for traditional deployment-based routing
       if (!modelRefId)
         throw new TRPCError({ code: 'BAD_REQUEST', message: 'Azure OpenAI API needs a deployment id' });
+      // the deployment id is client-supplied and goes into the path next to the (possibly server) api-key: one plain segment only
+      if (!/^[A-Za-z0-9._-]+$/.test(modelRefId) || /^\.+$/.test(modelRefId))
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Azure OpenAI API deployment id is not valid' });
 
       const functionName = apiPath.replace('/v1/', ''); // e.g. 'chat/completions'
       apiPath = `/openai/deployments/${modelRefId}/${functionName}?api-version=${server.versionAzureOpenAI}`;

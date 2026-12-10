@@ -17,6 +17,7 @@ export function BlockPartImageRef(props: {
   disableViewer?: boolean,
   contentScaling: ContentScaling,
   onFragmentDelete?: (fragmentId: DMessageFragmentId) => void,
+  onFragmentInsertAfter?: (fragmentId: DMessageFragmentId, newFragment: DMessageContentFragment) => void,
   onFragmentReplace?: (fragmentId: DMessageFragmentId, newFragment: DMessageContentFragment) => void,
 }) {
 
@@ -24,7 +25,7 @@ export function BlockPartImageRef(props: {
   const [viewingImageRefPart, setViewingImageRefPart] = React.useState<DMessageImageRefPart | null>(null);
 
   // derived state
-  const { fragmentId, imageRefPart, onFragmentDelete, onFragmentReplace } = props;
+  const { fragmentId, imageRefPart, onFragmentDelete, onFragmentInsertAfter, onFragmentReplace } = props;
   const { dataRef } = imageRefPart;
 
   // event handlers
@@ -32,6 +33,11 @@ export function BlockPartImageRef(props: {
     if (fragmentId && onFragmentDelete)
       onFragmentDelete(fragmentId);
   }, [fragmentId, onFragmentDelete]);
+
+  const handleInsertFragmentAfter = React.useCallback((newImageFragment: DMessageContentFragment) => {
+    if (fragmentId && onFragmentInsertAfter)
+      onFragmentInsertAfter(fragmentId, newImageFragment);
+  }, [fragmentId, onFragmentInsertAfter]);
 
   const handleReplaceFragment = React.useCallback((newImageFragment: DMessageContentFragment) => {
     if (fragmentId && onFragmentReplace)
@@ -84,6 +90,7 @@ export function BlockPartImageRef(props: {
           imageRefPart={viewingImageRefPart}
           onClose={() => setViewingImageRefPart(null)}
           onDeleteFragment={onFragmentDelete ? handleDeleteFragment : undefined}
+          onInsertFragmentAfter={(onFragmentInsertAfter && fragmentId) ? handleInsertFragmentAfter : undefined}
           onReplaceFragment={onFragmentReplace ? handleReplaceFragment : undefined}
         />
       )}

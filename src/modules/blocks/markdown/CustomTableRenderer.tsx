@@ -1,9 +1,9 @@
 import * as React from 'react';
-import { stringify as csvStringify } from 'csv-stringify/browser/esm/sync';
 
 import { Box, Chip } from '@mui/joy';
 
 import { copyToClipboard } from '~/common/util/clipboardUtils';
+import { csvFromRows } from '~/common/util/csvUtils';
 import { downloadBlob } from '~/common/util/downloadUtils';
 
 
@@ -55,21 +55,8 @@ export function CustomTableRenderer({ children, node, ...props }: TableRendererP
     const tableData = extractTableDataFromDOM(tableRef.current);
     if (!tableData?.length) return;
 
-    // take all rows except the first one (header)
-    const dataRows = tableData.slice(1);
-
-    // convert to CSV
-    const csvString = csvStringify(dataRows, {
-      bom: true,                 // add BOM marker for UTF-8 detection in Excel
-      quoted: true,              // quote all fields
-      quote: '"',                // use double quotes
-      escape: '"',               // escape quotes with double quotes
-      header: true,
-      columns: tableData[0],
-    });
-
-    // create blob and trigger download
-    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    // the BOM marks the file as UTF-8 for Excel
+    const blob = new Blob(['\uFEFF' + csvFromRows(tableData)], { type: 'text/csv;charset=utf-8;' });
     downloadBlob(blob, 'table.csv');
   }, []);
 

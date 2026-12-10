@@ -29,7 +29,10 @@ type TRequest = AnthropicWire_API_Message_Create.Request;
  * body against its own schema and 400s on api.anthropic.com-only fields, so the adapter has to know
  * where the request is going. Keep every target-conditional field in the one block at the bottom.
  */
-export type AixAnthropicTarget = 'anthropic' | 'bedrock';
+export type AixAnthropicTarget =
+  | 'anthropic'
+  | 'bedrock'
+  | 'deepseek'; // [DeepSeek Messages] no branch of its own: prepared and rewritten around this adapter, in deepseek.messageCreate.ts
 
 
 /**
@@ -64,7 +67,6 @@ export function aixAnthropicHostedFeatures(model: AixAPI_Model, chatGenerate: Ai
   // system prompt) - https://platform.claude.com/docs/en/agents-and-tools/tool-use/server-tools#dynamic-filtering-with-code-execution
   return {
     disableAllHostedTools: !!(_hasAixCustomTools && _hasAixToolRestrictivePolicy),
-    enable1MContext: model.vndAnt1MContext === true,
     enableCodeExecution:
       model.vndAntCodeSandbox === 'auto' || // standalone user toggle (general-purpose hosted-container sandbox)
       !!model.vndAntSkills || // Skills execute inside the code execution container
@@ -213,7 +215,7 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
     // top_p: undefined,
   };
 
-  // Top-P instead of temperature (Opus 4.7+: HOTFIX_NoTemperature sets temperature=null; also strip top_p to avoid the 400)
+  // Top-P instead of temperature (Opus 4.7+: LLM_IF_NoTemperature sets temperature=null; also strip top_p to avoid the 400)
   if (model.topP !== undefined && model.temperature !== null) {
     payload.top_p = model.topP;
     delete payload.temperature;
@@ -287,10 +289,12 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
   // Not on 'between_tools' (400 'Extra inputs'): there, and on Haiku 5.x 'disabled', earlier turns' thinking is stripped instead (below).
   if (hostedFeatures.enableThinkingBindingControls && (payload.thinking?.type === 'adaptive' || payload.thinking?.type === 'enabled'))
     payload.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' };
+  // TODO: a caller that omits the thinking param sends no thinking, so no drop_block, and its second turn 400s on Fable 5.2
+  // (no app path omits it today)
 
   // [Anthropic, 2026-11-05, hypothesis: the 400 is documented, not reproduced - our key predates the cutoff] Haiku 5.x 'disabled' (or unset, with forced tools) and Sonnet 5.x 'between_tools' take no block_binding, yet replayed blocks
   // still face the prefix check: a 400 on accounts created on or after 2026-08-31 after any prefix change (routine here: the system prompt's
-  // hour tick, edits, tool changes). Strip earlier turns' thinking, the documented remedy; a tool loop in progress keeps its own, as required.
+  // date rolling after a pause, edits, tool changes). Strip earlier turns' thinking, the documented remedy; a tool loop in progress keeps its own, as required.
   if (payload.thinking?.type === 'between_tools' || (/claude-haiku-5/.test(model.id) && (payload.thinking?.type === 'disabled' || (!payload.thinking && areToolCallsRequired))))
     _stripThinkingBeforeCurrentTurn(chatMessages);
 
@@ -552,7 +556,7 @@ function _pairInteriorToolUseBlocks(chatMessages: TRequest['messages']): void {
     if (!orphanIds.length) continue;
 
     // head-insert, in tool_use order: tool_result blocks lead the user turn, ahead of any user content
-    console.warn(`[Anthropic] Pairing ${orphanIds.length} orphan tool_use block(s) with a placeholder tool_result (messages.${i})`);
+    console.log(`[Anthropic] Pairing ${orphanIds.length} orphan tool_use block(s) with a placeholder tool_result (messages.${i})`);
     resultsMessage.content.unshift(...orphanIds.map(id => AnthropicWire_Blocks.ToolResultBlock(
       id,
       [AnthropicWire_Blocks.TextBlock(AIX_MISSING_TOOL_RESULT_TEXT, 'pairing.orphan-tool-use')],

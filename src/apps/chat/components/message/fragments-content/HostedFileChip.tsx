@@ -19,7 +19,6 @@ const _styles = {
   sheet: {
     minHeight: '3rem',
     maxWidth: '100%',
-    mx: 1.5,
     px: 1.125,
     py: 0.5,
     border: '1px solid',

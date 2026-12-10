@@ -5,10 +5,10 @@ import KeyIcon from '@mui/icons-material/Key';
 import LinkIcon from '@mui/icons-material/Link';
 
 import { ExpanderSection } from '~/common/components/ExpanderSection';
+import { FormApiKeyFields } from '~/common/components/forms/FormApiKeyFields';
 import { FormChipControl } from '~/common/components/forms/FormChipControl';
 import { FormChipModelControl, FormChipModelLabels } from '~/common/components/forms/FormChipModelControl';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
-import { FormSecretField } from '~/common/components/forms/FormSecretField';
 import { FormSliderControl } from '~/common/components/forms/FormSliderControl';
 import { FormSwitchControl } from '~/common/components/forms/FormSwitchControl';
 import { FormTextField } from '~/common/components/forms/FormTextField';
@@ -16,8 +16,10 @@ import { GoodModal } from '~/common/components/modals/GoodModal';
 import { modelPickOrAuto } from '~/common/util/modelPickUtils';
 import { useToggleableBoolean } from '~/common/util/hooks/useToggleableBoolean';
 
-import type { DASRxEngine, DASRxEngineAny, DASRxVendorType, DCredentialsApiKey, DProfileDeepgram, DProfileGemini, DProfileOpenAI } from '../asrx.types';
+import type { DASRxEngine, DASRxEngineAny, DProfileAssemblyAI, DProfileDeepgram, DProfileGemini, DProfileOpenAI } from '../asrx.types';
 import { ASRX_DEFAULTS, ASRX_MODELS } from '../asrx.config';
+import { ASRxEngineTestButton, ASRxEngineTestResultLine, useASRxEngineTest } from './ASRxEngineTest';
+import { ASRxVendorAssemblyAI } from '../vendors/assemblyai.vendor';
 import { ASRxVendorDeepgram } from '../vendors/deepgram.vendor';
 import { ASRxVendorGemini } from '../vendors/gemini.vendor';
 import { ASRxVendorOpenAI } from '../vendors/openai.vendor';
@@ -39,8 +41,10 @@ export function ASRxConfigureEngineFull(props: {
   const isInvalid = !asrxAreCredentialsValid(engine.credentials);
 
   // Advanced toggle (manual only) lifted here so it can share the bottom row with Delete
-  // off-default values stay visible even with the toggle closed (see ManualCredentials)
-  const manualHasHost = isManual && engine.credentials.type === 'api-key' && !!engine.credentials.apiHost;
+  // off-default values stay visible even with the toggle closed
+  // AssemblyAI has no host field: the Region option picks the hosts of its three APIs
+  const manualHostField = isManual && engine.vendorType !== 'assemblyai';
+  const manualHasHost = manualHostField && engine.credentials.type === 'api-key' && !!engine.credentials.apiHost;
   const advanced = useToggleableBoolean();
 
 
@@ -64,12 +68,15 @@ export function ASRxConfigureEngineFull(props: {
         parent-grid cell so the Topic's grid gap only applies between sections. */}
     <div>
       <ExpanderSection
-        title={`${engine.label} transcription`}
+        title={`${engine.label} options`}
         initialExpanded={true}
         persistentDivider
+        isCollapsible={false}
       >
         <Box sx={_styles.sectionBody}>
-          {engine.vendorType === 'deepgram' ? (
+          {engine.vendorType === 'assemblyai' ? (
+            <AssemblyAIParameters engine={engine} onUpdate={onUpdate} isMobile={isMobile} />
+          ) : engine.vendorType === 'deepgram' ? (
             <DeepgramParameters engine={engine} onUpdate={onUpdate} />
           ) : engine.vendorType === 'gemini' ? (
             <GeminiParameters engine={engine} onUpdate={onUpdate} isMobile={isMobile} />
@@ -106,16 +113,22 @@ export function ASRxConfigureEngineFull(props: {
           )}
 
           {isManual && engine.credentials.type === 'api-key' && (
-            <ManualCredentials
-              engine={engine}
+            <FormApiKeyFields
               credentials={engine.credentials}
-              onUpdate={onUpdate}
-              advancedOn={advanced.on || manualHasHost}
+              onUpdate={credentials => onUpdate({ credentials })}
+              keyAutoCompleteId={`asrx-${engine.vendorType}-key`}
+              host={manualHostField && (advanced.on || manualHasHost) ? 'optional' : 'hidden'}
+              hostAutoCompleteId={`asrx-${engine.vendorType}-host`}
+              hostPlaceholder={
+                engine.vendorType === 'deepgram' ? 'https://api.deepgram.com'
+                  : engine.vendorType === 'gemini' ? 'https://generativelanguage.googleapis.com'
+                    : 'https://api.openai.com'
+              }
             />
           )}
 
-          {/* Advanced toggle (manual only) */}
-          {isManual && (
+          {/* Advanced toggle (manual, when there is a host field) */}
+          {manualHostField && (
             <Box sx={_styles.bottomRow}>
               <Typography
                 level='body-xs'
@@ -147,6 +160,7 @@ const _styles = {
   },
   bottomRow: {
     display: 'flex',
+    alignItems: 'center',
     justifyContent: 'flex-end',
   },
   advancedToggle: {
@@ -158,65 +172,20 @@ const _styles = {
 } as const;
 
 
-// --- Manual credentials (api-key + optional host) ---
-
-function ManualCredentials({ engine, credentials, onUpdate, advancedOn }: {
-  engine: DASRxEngineAny;
-  credentials: DCredentialsApiKey;
-  onUpdate: (updates: Partial<DASRxEngineAny>) => void;
-  advancedOn: boolean;
-}) {
-
-  const vendorType: DASRxVendorType = engine.vendorType;
-
-  const handleCredentialsUpdate = React.useCallback((patch: Partial<DCredentialsApiKey>) => {
-    onUpdate({ credentials: { ...credentials, ...patch } as DCredentialsApiKey });
-  }, [credentials, onUpdate]);
-
-  // const keyDescription = vendorType === 'deepgram' ? 'Deepgram' : 'OpenAI';
-  const hostDefault =
-    vendorType === 'deepgram' ? 'https://api.deepgram.com'
-      : vendorType === 'gemini' ? 'https://generativelanguage.googleapis.com'
-        : 'https://api.openai.com';
-
-  return <>
-
-    <FormSecretField
-      autoCompleteId={`asrx-${vendorType}-key`}
-      title='API Key'
-      // description={keyDescription}
-      value={credentials.apiKey}
-      onChange={value => handleCredentialsUpdate({ apiKey: value })}
-      required
-      startDecorator={credentials.apiKey ? false : undefined}
-      inputSx={{ maxWidth: 210 }}
-    />
-
-    {advancedOn && (
-      <FormTextField
-        autoCompleteId={`asrx-${vendorType}-host`}
-        title='API Host'
-        description='Optional'
-        value={credentials.apiHost ?? ''}
-        onChange={text => handleCredentialsUpdate({ apiHost: text || undefined })}
-        placeholder={hostDefault}
-        inputSx={{ maxWidth: 210 }}
-      />
-    )}
-
-  </>;
-}
-
-
 // --- Shared panel chrome ---
 
-/** Bottom row shared by every vendor panel: 'Advanced...' toggle left, 'Reset to defaults' right when off-default. */
-function PanelFooter({ advanced, showReset, onReset }: {
+/**
+ * Bottom row shared by every vendor panel: 'Advanced...' toggle left, 'Reset to defaults' when off-default,
+ * the engine Test right; the test result goes on the lines below.
+ */
+function PanelFooter({ engine, advanced, showReset, onReset }: {
+  engine: DASRxEngineAny;
   advanced: { on: boolean; toggle: () => void };
   showReset: boolean;
   onReset: () => void;
 }) {
-  return (
+  const test = useASRxEngineTest(engine);
+  return <>
     <Box sx={_styles.bottomRow}>
       <Typography
         level='body-xs'
@@ -235,8 +204,10 @@ function PanelFooter({ advanced, showReset, onReset }: {
           Reset to defaults ...
         </Link>
       )}
+      <ASRxEngineTestButton test={test} disabled={!asrxAreCredentialsValid(engine.credentials)} />
     </Box>
-  );
+    {test.result && <ASRxEngineTestResultLine result={test.result} />}
+  </>;
 }
 
 /**
@@ -271,6 +242,143 @@ function PersonalDictionaryRow({ show, terms, description, onSave }: {
         onClose={() => setOpen(false)}
       />
     )}
+  </>;
+}
+
+
+// --- AssemblyAI parameters ---
+
+// rates on hover, from the AssemblyAI pricing page - each API bills by the length of the audio
+const _ASSEMBLYAI_API_OPTIONS = [
+  { value: 'auto', label: 'Auto', description: 'Best fit', tooltip: 'Sync, $0.30 per hour; Pre-recorded past 20 min, for speaker labels and other languages' },
+  { value: 'dictation', label: 'Dictation', description: 'Cleaned up', tooltip: 'Fillers removed, $0.62 per hour; Pre-recorded past 20 min' },
+  { value: 'prerecorded', label: 'Pre-recorded', description: 'Cheapest', tooltip: '$0.21 per hour; dictionary +$0.05, context +$0.05, speaker labels +$0.02; slower on short takes' },
+] as const;
+
+function AssemblyAIParameters({ engine, onUpdate, isMobile }: {
+  engine: DASRxEngine<'assemblyai'>;
+  onUpdate: (updates: Partial<DASRxEngineAny>) => void;
+  isMobile: boolean;
+}) {
+
+  const { profile } = engine;
+  const isDictation = profile.api === 'dictation';
+
+  // advanced starts closed; features off their default stay visible individually below
+  const advanced = useToggleableBoolean();
+
+  const handleProfileUpdate = React.useCallback((patch: Partial<DProfileAssemblyAI>) => {
+    onUpdate({ profile: { ...profile, ...patch } });
+  }, [onUpdate, profile]);
+
+  // any parameter off its default (region, context, instruction and dictionary are kept by the reset)
+  const hasUserParameters = !!profile.api || !!profile.language || !!profile.rewriteMode || !!profile.diarize;
+
+  const handleResetParameters = React.useCallback(() => {
+    onUpdate({
+      profile: {
+        ...ASRxVendorAssemblyAI.getDefaultProfile(),
+        ...(profile.region && { region: profile.region }),
+        ...(profile.prompt && { prompt: profile.prompt }),
+        ...(profile.instruction && { instruction: profile.instruction }),
+        ...(profile.keywords?.length && { keywords: profile.keywords }),
+      },
+    });
+  }, [onUpdate, profile.instruction, profile.keywords, profile.prompt, profile.region]);
+
+  const keywordsCount = profile.keywords?.length ?? 0;
+
+  return <>
+
+    {/* API - the routing policy: any pick moves to Pre-recorded for what it cannot take */}
+    <FormChipControl<'auto' | NonNullable<DProfileAssemblyAI['api']>>
+      title='API'
+      alignEnd
+      options={_ASSEMBLYAI_API_OPTIONS}
+      value={profile.api ?? 'auto'}
+      onChange={value => handleProfileUpdate({ api: value === 'auto' ? undefined : value })}
+    />
+
+    {/* Language(s) */}
+    <FormTextField
+      autoCompleteId='asrx-assemblyai-language'
+      title='Language'
+      description={isMobile ? undefined : `'en' or 'en,it' - blank = auto`}
+      placeholder='(auto-detect)'
+      value={profile.language ?? ''}
+      onChange={text => handleProfileUpdate({ language: text || undefined })}
+      inputSx={{ maxWidth: 210 }}
+    />
+
+    {/* Context */}
+    <FormTextField
+      autoCompleteId='asrx-assemblyai-prompt'
+      title='Context'
+      description={isMobile ? undefined : 'What the audio is about'}
+      placeholder='Optional - topic or setting'
+      value={profile.prompt ?? ''}
+      onChange={text => handleProfileUpdate({ prompt: text || undefined })}
+      inputSx={{ maxWidth: 210 }}
+    />
+
+    {/* Dictation cleanup */}
+    {isDictation && (advanced.on || !!profile.rewriteMode) && (
+      <FormChipControl<NonNullable<DProfileAssemblyAI['rewriteMode']>>
+        title='Cleanup'
+        alignEnd
+        options={[
+          { value: 'fast', label: 'Fast', description: 'Lowest latency' },
+          { value: 'smart', label: 'Smart', description: 'Follows instructions', tooltip: 'Follows a detailed Instruction more reliably, at higher latency' },
+        ]}
+        value={profile.rewriteMode ?? 'fast'}
+        onChange={value => handleProfileUpdate({ rewriteMode: value === 'fast' ? undefined : value })}
+      />
+    )}
+
+    {isDictation && (advanced.on || !!profile.instruction) && (
+      <FormTextField
+        autoCompleteId='asrx-assemblyai-instruction'
+        title='Instruction'
+        description={isMobile ? undefined : 'Replaces the default cleanup'}
+        placeholder='e.g. A bulleted list'
+        value={profile.instruction ?? ''}
+        onChange={text => handleProfileUpdate({ instruction: text || undefined })}
+        inputSx={{ maxWidth: 210 }}
+      />
+    )}
+
+    {(advanced.on || !!profile.diarize) && (
+      <FormSwitchControl
+        title='Label Speakers'
+        description='Runs on Pre-recorded'
+        checked={!!profile.diarize}
+        onChange={checked => handleProfileUpdate({ diarize: checked || undefined })}
+      />
+    )}
+
+    {(advanced.on || !!profile.region) && (
+      <FormChipControl<'default' | NonNullable<DProfileAssemblyAI['region']>>
+        title='Region'
+        description='Data residency'
+        alignEnd
+        options={[
+          { value: 'default', label: 'Global' },
+          { value: 'us', label: 'US' },
+          { value: 'eu', label: 'EU' },
+        ]}
+        value={profile.region ?? 'default'}
+        onChange={value => handleProfileUpdate({ region: value === 'default' ? undefined : value })}
+      />
+    )}
+
+    <PersonalDictionaryRow
+      show={advanced.on || keywordsCount > 0}
+      terms={profile.keywords ?? []}
+      onSave={terms => handleProfileUpdate({ keywords: terms.length ? terms : undefined })}
+    />
+
+    <PanelFooter engine={engine} advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
+
   </>;
 }
 
@@ -377,7 +485,7 @@ function DeepgramParameters({ engine, onUpdate }: {
       onSave={terms => handleProfileUpdate({ keyterms: terms.length ? terms : undefined })}
     />
 
-    <PanelFooter advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
+    <PanelFooter engine={engine} advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
 
   </>;
 }
@@ -504,7 +612,7 @@ function GeminiParameters({ engine, onUpdate, isMobile }: {
       onSave={terms => handleProfileUpdate({ keywords: terms.length ? terms : undefined })}
     />
 
-    <PanelFooter advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
+    <PanelFooter engine={engine} advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
 
   </>;
 }
@@ -616,7 +724,7 @@ function OpenAIParameters({ engine, onUpdate, isMobile }: {
       onSave={terms => handleProfileUpdate({ keywords: terms.length ? terms : undefined })}
     />
 
-    <PanelFooter advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
+    <PanelFooter engine={engine} advanced={advanced} showReset={hasUserParameters} onReset={handleResetParameters} />
 
   </>;
 }

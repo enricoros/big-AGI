@@ -2,7 +2,6 @@ import type { SystemPurposeId } from '../../../data';
 
 import { nanoidToUuidV4 } from '~/common/util/idUtils';
 
-import type { DFolder } from '~/common/stores/folders/store-chat-folders';
 import type { LiveFileId } from '~/common/livefile/liveFile.types';
 import { liveFileGetAllValidIDs } from '~/common/livefile/store-live-file';
 
@@ -11,6 +10,8 @@ import type { DModelsService } from '~/common/stores/llms/llms.service.types';
 import { createDConversation, DConversation, type DConversationId } from './chat.conversation';
 import { createDMessageTextContent, DMessage, MESSAGE_FLAG_NOTIFY_COMPLETE, messageSetUserFlag } from './chat.message';
 import { createDMessageZyncAssetReferencePart, createErrorContentFragment, isAttachmentFragment, isContentOrAttachmentFragment, isDocPart, isImageRefPart, isTextContentFragment, isVoidPlaceholderFragment } from './chat.fragments';
+
+import { aixIssueFails, aixIssueIsWellFormed } from '~/modules/aix/shared/aix.issues';
 
 
 // configuration
@@ -53,7 +54,12 @@ export namespace V4ToHeadConverters {
       const fragment = m.fragments[i];
 
       // [SANITIZE] If the fragment is damaged (e.g. null or missing the 'ft' property), remove it
-      if (!fragment || !fragment.ft) {
+      if (
+        !fragment ||        // null or undefined
+        !fragment.ft ||     // missing fragment type
+        // [Aix.Issue Malformed Guard] an issue part without a readable record: its readers would throw
+        (fragment.ft === 'content' && fragment.part?.pt === 'aix.issue' && !aixIssueIsWellFormed(fragment.part.issue))
+      ) {
         m.fragments.splice(i, 1);
         i--; // Adjust index since we modified the array
         continue;
@@ -65,8 +71,12 @@ export namespace V4ToHeadConverters {
           delete fragment.liveFileId;
 
       // [Show Terminated] convert a Placeholder fragment [part.pt='ph'] to an Error fragment
-      const isLastFragment = (i === m.fragments.length - 1);
-      if (isLastFragment && isVoidPlaceholderFragment(fragment) && fragment.part.pType !== 'notice') // [PH-LIFECYCLE] - notices are user-dismissed, not incomplete
+      const isLastFragment = (i === m.fragments.length - 1) || m.fragments.slice(i + 1).every(f => f?.ft === 'content' && f.part?.pt === 'aix.issue' && !(aixIssueIsWellFormed(f.part.issue) && aixIssueFails(f.part.issue))); // issues that did not fail arrived live, before the cut; later fragments are not cleaned yet (a malformed one is removed above)
+      if (isLastFragment && isVoidPlaceholderFragment(fragment) && fragment.part.pType !== 'notice' // [PH-LIFECYCLE] - notices are user-dismissed, not incomplete
+        // a message that holds the issue that failed it is explained and settled: its last placeholder stays as it was shown, no second error on reload
+        && !m.fragments.some(f => f?.ft === 'content' && f.part?.pt === 'aix.issue' && aixIssueIsWellFormed(f.part.issue) && aixIssueFails(f.part.issue))
+        // so is a message the user stopped: nothing failed, and the error would be sent to the model as its own words on the next turn, from the reload on
+        && m.generator?.tokenStopReason !== 'client-abort')
         m.fragments[i] = createErrorContentFragment(
           'opLog' in fragment.part ? '(message incomplete)'
             : fragment.part.pText ? `(did not complete: ${fragment.part.pText})`
@@ -267,7 +277,7 @@ export namespace DataAtRestV1 {
 
   /// Rest V1 -> Head ///
 
-  /** Used by: AppLinkChat.fetchStoredChatV1, trade_client.loadSingleChatFromAtRestV1 */
+  /** Used by: AppLinkChat.fetchStoredChatV1, trade.adapters tradeAdapters */
   export function recreateConversation(chatJV1: RestChatJsonV1 & { tokenCount?: number }): DConversation | null {
 
     // sanity check
@@ -292,40 +302,10 @@ export namespace DataAtRestV1 {
     return V3StoreDataToHead.recreateConversation(chatJV1);
   }
 
-  /** Used by: trade_client.loadConversationsFromAtRestV1 */
-  export function recreateFolders(part: RestFolderJsonV1[]): DFolder[] {
-    return (part || []).map(_recreateFolder).filter((f) => f) as DFolder[];
-  }
-
-  function _recreateFolder(part: RestFolderJsonV1): DFolder | null {
-
-    // sanity check
-    if (!part || !part.id || !part.title || !part.conversationIds) {
-      console.warn('createFolderFromJsonV1: invalid folder json', part);
-      return null;
-    }
-
-    return {
-      id: part.id,
-      title: part.title,
-      conversationIds: part.conversationIds,
-      color: part.color,
-    };
-  }
-
 
   /// Head -> Rest V1 ///
 
-  /** Used by: downloadAllJsonV1B */
-  export function formatAllToJsonV1B(conversations: DConversation[], modelSources: DModelsService[], folders: DFolder[], enableFolders: boolean): RestAllJsonV1B {
-    return {
-      conversations: (conversations || []).map(formatChatToJsonV1),
-      models: { sources: modelSources },
-      folders: { folders, enableFolders },
-    };
-  }
-
-  /** Used by: ^, downloadSingleChat, ChatLinkExport.handleCreate */
+  /** Used by: ChatLinkExport.handleCreate */
   export function formatChatToJsonV1(ec: DConversation): RestChatJsonV1 {
     return {
       id: ec.id,

@@ -574,7 +574,8 @@ function NoAccessChip(props: { fileId: string }) {
 }
 
 
-export function BlockPartHostedResource(props: {
+/** Memoized: its chip renders once per file, not on every streaming update of the message around it (#1255) */
+export const BlockPartHostedResource = React.memo(function BlockPartHostedResource(props: {
   hostedResourcePart: DMessageHostedResourcePart,
   fragmentId: DMessageFragmentId,
   messageGeneratorLlmId?: string | null,
@@ -653,4 +654,4 @@ export function BlockPartHostedResource(props: {
 
   const fallbackLabel = !resource ? 'unknown' : 'fileId' in resource ? resource.fileId : 'fileName' in resource ? resource.fileName : 'unknown';
   return <NoAccessChip fileId={fallbackLabel} />;
-}
+});

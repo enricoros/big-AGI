@@ -1,5 +1,6 @@
 import { LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
+import type { LlmsDeepseekWire } from '../../../shared/llm.isomorphic';
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 
 import { llmsDefineManualMappings, fromManualMapping, llmsLabelUncurated } from '../../models.mappings';
@@ -9,6 +10,16 @@ export type LlmsDeepseekModelId = typeof _knownDeepseekChatModels[number]['idPre
 
 
 const IF_4 = [LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn];
+
+// [DeepSeek, 2026-11-13] Web tools: deepseek_web_search (quick with thinking off, a multi-step deep search with it on, by image when
+// the message has one) and deepseek_read_url (the links of the last user message) - https://api-docs.deepseek.com/guides/web_tools
+// - deepseek-flash only: a 400 on deepseek-v4-pro ("unavailable for model deepseek-v4-pro. Please use deepseek-flash instead")
+// - free: no per-call fee, the tokens of every inference step are billed (a deep search bills 20K-400K input tokens, mostly cache hits)
+// - wired on the Messages wire, so the two parameters are listed only when the service speaks it (deepseekModelToModelDescription);
+//   request and stream contract in kb/modules/LLM-deepseek-messages.md
+// - the same wire serves the standard web_search tool to both models (result lists, no citations, no pages): a model
+//   that does not take the web tools lists that one, llmVndAntWebSearch
+const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSearch', 'llmVndDeepseekReadUrl', 'llmVndAntWebSearch']);
 
 // [DeepSeek, 2026-10-17] V4.1-Flash-1017: re-post-trained, swapped IN PLACE - https://api-docs.deepseek.com/news/news261017/
 // - Same 'deepseek-flash' id, arch and price; the pricing page MODEL VERSION row reads DeepSeek-V4.1-Flash-1017. Self-feedback
@@ -65,8 +76,10 @@ const IF_4 = [LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn];
 //   Bench 2.1 72.1 -> 87.9), raw knowledge barely moved (HLE no-tools 37.7 -> 42.7).
 // - Pro's effort mapping now matches flash: 'low' is a real cheaper tier, skipping the ~79-token hidden agentic preamble
 //   (8 vs 87 prompt tokens on the same request). /responses serves pro too now (was 400 'available starting early August 2026').
-// - system_fingerprint is stable per model and the only tell of an in-place swap besides the pricing page (current
-//   baselines in the 2026-10-17 block). Self-report is worthless (pro claims to be V3, or Claude, or Qwen, depending on the host).
+// - system_fingerprint is stable per model between deploys but also moves on serving changes, so it hints at an in-place
+//   swap and the pricing page confirms it. Current baselines, both new by 2026-11-17 with MODEL VERSION unchanged: flash
+//   bc19ba97cbe016479903222bb1578db6, pro d400d062347a13495558bb956f2a0a0c. Self-report is worthless (pro claims to be V3,
+//   or Claude, or Qwen, depending on the host).
 
 // [DeepSeek, 2026-07-31] V4-Flash 0731: re-post-trained, swapped IN PLACE - https://api-docs.deepseek.com/updates/
 // - Same 'deepseek-v4-flash' id, same arch/size/pricing, public beta. Reported agentic gains are vs V4-Pro-Preview on
@@ -101,6 +114,8 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
       { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }, // documented low/high/max, live-ablated 2026-10-21
+      { paramId: 'llmVndDeepseekWebSearch' },
+      { paramId: 'llmVndDeepseekReadUrl' },
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
     chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card; images billed as input tokens by dimensions
@@ -115,10 +130,11 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     pubDate: '20260424',
     description: 'Premium reasoning model with 1M context, released GA by DeepSeek on 2026-08-13 with much stronger agentic and tool-use behavior. Supports extended thinking modes, JSON output, and function calling.',
     contextWindow: 1_048_576, // 1M
-    interfaces: [...IF_4, LLM_IF_OAI_Reasoning],
+    interfaces: [...IF_4, LLM_IF_OAI_Reasoning], // IF_4 strips images: pro accepts image parts but silently drops them
     parameterSpecs: [
       // 'low' keeps reasoning on yet skips the hidden agentic preamble (8 vs 87 prompt tokens), so it is cheaper per request
       { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
+      { paramId: 'llmVndAntWebSearch' }, // the standard web_search: DeepSeek's own web tools are a 400 on this model
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
     chatPrice: { input: 1.32, output: 3.96, cache: { read: 0.044 } }, // peak card
@@ -180,8 +196,9 @@ export function deepseekModelFilter(deepseekModelId: string) {
   return !_unsupportedModelIds.includes(deepseekModelId);
 }
 
-export function deepseekModelToModelDescription(deepseekModelId: string): ModelDescriptionSchema {
-  return fromManualMapping(_knownDeepseekChatModels, deepseekModelId, undefined, undefined, {
+/** `wire` is the one the service speaks (llmsDeepseekWire): what only the Messages wire carries is not listed on Chat Completions */
+export function deepseekModelToModelDescription(deepseekModelId: string, wire: LlmsDeepseekWire): ModelDescriptionSchema {
+  const description = fromManualMapping(_knownDeepseekChatModels, deepseekModelId, undefined, undefined, {
     idPrefix: deepseekModelId,
     label: llmsLabelUncurated(deepseekModelId.replaceAll(/[_-]/g, ' ')),
     description: 'New DeepSeek arrival, not yet curated - capabilities and context window unverified.',
@@ -189,6 +206,8 @@ export function deepseekModelToModelDescription(deepseekModelId: string): ModelD
     interfaces: [LLM_IF_OAI_Chat],
     hidden: true,
   });
+  return (wire === 'messages' || !description.parameterSpecs) ? description
+    : { ...description, parameterSpecs: description.parameterSpecs.filter(spec => !_messagesWireParamIds.has(spec.paramId)) };
 }
 
 export function deepseekModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema) {

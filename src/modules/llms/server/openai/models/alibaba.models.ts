@@ -1,4 +1,4 @@
-import { LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+import { LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 
@@ -7,54 +7,13 @@ import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from 
 // --- Alibaba Model ID inference (auto-derived from _knownAlibabaChatModels) ---
 export type LlmsAlibabaModelId = typeof _knownAlibabaChatModels[number]['idPrefix'];
 
-// Sources (verified 2026-11-05 against the live /v1/models list + docs):
+// Sources (updated 2026-12-04):
 // - Models:  https://www.alibabacloud.com/help/en/model-studio/models
 // - Pricing: https://www.alibabacloud.com/help/en/model-studio/model-pricing (International/Singapore, USD per 1M tokens)
 // - Per-model pages carry the authoritative caps + cache-hit price, e.g. https://www.alibabacloud.com/help/en/model-studio/qwen3-8-max
-// - Cache:   https://www.alibabacloud.com/help/en/model-studio/context-cache (implicit hit = 20% of input; explicit create 125% / hit 10%; deepseek-v4-pro and
-//            the qwen3.8 line excepted - their rates come off the model pages)
-// 2026-10-21 pass: deepseek-v4.1-flash-1017 curated visible (listed 2026-10-18, same card; model page + live probes); the undated
-//   deepseek-v4.1-flash hidden as superseded (OR's Alibaba endpoint still names it 20260910). No price drift on the Intl table or
-//   model pages. Non-model ids filtered: pre-mock_new_gateway_session_affinity (canned stub text), tongyi-skynet-llm-fd (RouteError).
-//   'ZHIPU/GLM-5.3' and 'kimi/kimi-k3' still 'product not activated'. lmarena 403, ELOs left as-is.
-// 2026-10-13 pass: glm-5.3-prime curated visible (GLM-5.3 on Alibaba's Fast mode 'Prime', listed 2026-09-28; no model page or price
-//   row yet - price from Alibaba's own OpenRouter endpoint, caps and params live-probed). qwen-turbo dropped (no longer listed, no
-//   price row). No price drift on the Intl table, DeepSeek busy/idle rows included; kimi-k3 gained its price-table row ($3/$15).
-//   'ZHIPU/GLM-5.3' and 'kimi/kimi-k3' still 403 'product not activated'. qwen3.8-max-prime is priced in Beijing only, not listed on
-//   Intl. New non-chat ids filtered as before: qwen3.8-omni-flash (+ -realtime), qwen-image-3.0 (+ -pro), qwen3.8-livetranslate-*.
-// 2026-09-14 pass (DeepSeek only): deepseek-v4.1-flash curated visible - DashScope's only route to V4.1 (it lists no undated
-//   'deepseek-flash'), peak card 0.3/1.2 with Alibaba's own 0.03 implicit cache-hit (Intl price table + model page).
-// 2026-09-02 pass: qwen3.8-max-0902 curated visible (upgraded snapshot listed today; the base id still serves the 08-03 checkpoint per
-//   Alibaba's OpenRouter endpoint name, and the price table prints no 'Currently equivalent to' on qwen3.8-max). DeepSeek GA snapshots
-//   repriced: deepseek-v4-pro-0813 and -flash-0731 moved to peak/off-peak billing on 2026-08-17 (Intl table + model pages), we carry
-//   the peak card like deepseek.models.ts. GLM-5.2 / -fast implicit cache-hit 25% -> 20% on the Singapore model pages. The Intl table
-//   finally lists the whole qwen3.8 line + qwen3.7-flash (no drift vs what we had). 'ZHIPU/GLM-5.3' and 'kimi/kimi-k3' still 403
-//   'product not activated' (the recommended list now names GLM-5.3; the table gained a Zhipu-hosted 'ZHIPU/GLM-5.2' row, not on our
-//   list). MiniMax-M2.5 is recommended + has a model page (Beijing-only, $0.304/$1.213, 200K ctx, text-only, thinking-only) but is
-//   absent from the Intl list and 404s live - nothing to curate. lmarena unreachable (301), ELOs left as-is.
-// 2026-08-31 pass: qwen3.8-flash curated (new Flash tier, listed 2026-08-26 - model page + OR's Alibaba endpoint + live
-//   probes all agree; flat pricing, no tiers). No retirements, no price drift on the curated rows. 'ZHIPU/GLM-5.3' still
-//   403s 'product not activated' (re-probed), and a namespaced 'kimi/kimi-k3' appeared with the same gate - both left
-//   uncurated (hidden) pending activation.
-// 2026-08-24 pass: two ids DashScope started serving after the 08-17 pass are curated - qwen3.8-27b (open weights Apache-2.0
-//   2026-08-14, model page 08-19 + live probes) and kimi-k3 (Moonshot flagship, model page 08-24; effort ladder live-ablated
-//   -> _PS_KimiEffort). No retirements and zero price drift on the Intl tables (which still predate the whole qwen3.8 line).
-//   'ZHIPU/GLM-5.3' now appears on the list but 403s with 'The product is not activated', has no model page (404) and no price
-//   row - left uncurated (hidden) pending activation.
-// 2026-08-17 pass (Qwen): live list identical to the 08-14 triage (no new ids, no retirements, zero uncurated) and no price drift
-//   on the Intl table; qwen3.8-* gain the real reasoning_effort ladder (_PS_Qwen38Effort, ablated) and qwen3.8-2.4t-a95b is
-//   thinking-compulsory, so it drops the Off value; that model page is now published and confirms the caps/price we had taken
-//   from OpenRouter. Qwen3.8-27B (open weights, Apache-2.0, 2026-08-14) is not served by DashScope - hosts only. ELOs refreshed.
-// 2026-08-16 pass (GLM only): glm-5.1 context 204800 -> 202745 (model page + probe); glm-5.2 gains the reasoning_effort ladder
-//   (_PS_GlmEffort, ablated).
-// 2026-08-14 triage: deny list added (retired 2025-era lines dropped from the list entirely) + short-form curation for every
-//   other live chat id: qwen3.8-2.4t-a95b (open-weights flagship) and qwen3-coder-next visible; the qwen3.5/3.6 generations,
-//   qwen3-max/-vl-flash/-coder-flash, and glm-5.1 hidden. Zero uncurated ('[?]') ids remain against the live list.
-// 2026-08-14 pass (DeepSeek only): deepseek-v4-pro-0813 curated + made visible by exception (see below); deepseek-v4-flash-0731
-//   curated but hidden; DeepSeek-V4 output cap 64K -> 128K house cap (both model pages state 393216). Qwen rows re-checked, unchanged.
-// 2026-08-06 pass: qwen3.7-flash repriced to its real 3-tier rates - the 0.25/1.50 was qwen3.6-flash's, the model is still absent from the
-//   Intl pricing page (tiers on its model page + Alibaba's own OpenRouter endpoint agree); qwen3.7-max output cap 64K -> 128K; DeepSeek-V4
-//   context 1,048,576 -> 1,000,000 (what Alibaba serves); arena ELOs refreshed; qwen3.8-max caps/price re-confirmed on its model page.
+// - Cache:   https://www.alibabacloud.com/help/en/model-studio/context-cache (implicit hit = 20% of input; explicit create 125% / hit 10%; DeepSeek,
+//            MindLab Macaron and the qwen3.8/qwen4 lines excepted - their rates come off the model pages)
+// - 'ZHIPU/GLM-5.3', 'kimi/kimi-k3' and 'mindlab/macaron-v1.1-venti-pro' are listed but 400 'The product is not activated' on our key: left uncurated (hidden).
 // NOTES:
 // - The live API returns only id/created/owned_by (no pricing/caps/context), so EVERYTHING here is editorial.
 // - Alibaba uses tiered pricing keyed on the request's INPUT token count (both input and output prices step up).
@@ -103,6 +62,12 @@ const _PS_Qwen38EffortAlwaysOn: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['low', 'max'] },
 ] as const;
 
+// Qwen4 defaults to high, below xhigh (API alias: max). The adapter's high sends only enable_thinking:true,
+// so unlike Qwen3.8 it is a distinct middle tier. Both Qwen4 models also support turning thinking off.
+const _PS_Qwen4Effort: ModelDescriptionSchema['parameterSpecs'] = [
+  { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
+] as const;
+
 // [Kimi, 2026-08-24] DashScope-hosted Kimi K3 honors 'reasoning_effort' as well (live-ablated, n=2/arm; the hidden-preamble
 // prompt-token fingerprint groups the values as: off {none, minimal} | reduced {low, medium, high} | top {xhigh, max, unset}).
 // Through the 'alibaba' dialect (reasoning_effort sent only for low/max) that is Off / Low / Max (= Default).
@@ -113,6 +78,33 @@ const _PS_KimiEffort: ModelDescriptionSchema['parameterSpecs'] = [
 const _knownAlibabaChatModels = llmsDefineManualMappings([
 
   // --- Qwen flagship / current generation ---
+  {
+    // Next-generation flagship, listed on OpenRouter 2026-11-16 (on /v1/models since 2026-11-18).
+    // Effort: DashScope accepts the 8-value enum, the model serves low < high (default) < xhigh = max.
+    idPrefix: 'qwen4-max',
+    label: 'Qwen4 Max',
+    parameterSpecs: _PS_Qwen4Effort,
+    pubDate: '20261116',
+    description: 'Next-generation Qwen flagship: multimodal (text, image, video input) with deep reasoning, for coding, frontend design and complex agentic tasks. 1M context.',
+    contextWindow: 1000000, // 1M (model page; live input cap 983,616 with thinking on)
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
+    maxCompletionTokens: 131072, // 128K (model page: 262,144 with thinking on)
+    chatPrice: { input: 1.50, output: 4.50, cache: { read: 0.075 } }, // cache-hit input per the price table (5%; write 5m 1.875 / 1h 3.00)
+  },
+  {
+    // https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b
+    // Live 2026-12-04: streaming, vision, tools, thinking off/low/high/max accepted. max_tokens validation is permissive;
+    // use the model page's output cap. Singapore prices agree with the live price table (search caches still show $0.48 out).
+    idPrefix: 'qwen4-35b-a3b',
+    label: 'Qwen4 35B-A3B',
+    parameterSpecs: _PS_Qwen4Effort,
+    pubDate: '20261204',
+    description: 'Open-weights Qwen4 multimodal model: 35B sparse MoE with 3B active parameters. 1M context, adjustable thinking, and image/video understanding.',
+    contextWindow: 1000000,
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
+    maxCompletionTokens: 131072, // 128K in either mode; model page allows 256K with thinking on
+    chatPrice: { input: 0.06, output: 0.36, cache: { read: 0.003 } },
+  },
   {
     // GA 2026-08-03 (id live in /v1/models); pubDate keeps the 2026-07-19 `qwen3.8-max-preview` Token-Plan availability.
     // Caps live-probed 2026-08-04: input cap 991,808, vision/fn/thinking all OK, thinking on by default.
@@ -194,9 +186,10 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     description: 'Flagship agent model with native extended thinking and 1M context. Text-only; strong at coding, productivity, and long-horizon autonomous tasks.',
     contextWindow: 1000000, // 1M
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning], // text-only (no vision)
-    maxCompletionTokens: 131072, // 128K (live-probed; docs still say 64K)
+    maxCompletionTokens: 131072, // 128K (model page + live probe)
     chatPrice: { input: 2.50, output: 7.50, cache: { read: 0.50 } }, // implicit cache hit 0.50 (explicit hit 0.25)
     benchmark: { cbaElo: 1474 }, // lmarena: qwen3.7-max-preview (same model, pre-GA id)
+    hidden: true, // superseded by qwen3.8-max and qwen4-max, both cheaper
   },
   {
     idPrefix: 'qwen3.7-plus',
@@ -206,7 +199,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     description: 'Multimodal agent model with 1M context, native thinking, and vision/video understanding. Lower cost than Max.',
     contextWindow: 1000000, // 1M
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
-    maxCompletionTokens: 131072, // 128K (live-probed; docs still say 64K)
+    maxCompletionTokens: 131072, // 128K (model page + live probe)
     chatPrice: {
       input: [{ upTo: 256000, price: 0.40 }, { upTo: null, price: 1.20 }],
       output: [{ upTo: 256000, price: 1.60 }, { upTo: null, price: 4.80 }],
@@ -221,14 +214,13 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     description: 'Latest fast multimodal model with 1M context, thinking (on by default), vision, and 128K output.',
     contextWindow: 1000000, // 1M (live-probed input cap: 983,616)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning], // all live-probed 2026-07-24
-    maxCompletionTokens: 131072, // 128K (max_tokens range live-probed; its model page and OpenRouter both say 64K)
+    maxCompletionTokens: 131072, // 128K (model page + max_tokens range probe; OpenRouter still says 64K)
     chatPrice: {
       input: [{ upTo: 32000, price: 0.03 }, { upTo: 256000, price: 0.10 }, { upTo: null, price: 0.20 }],
       output: [{ upTo: 32000, price: 0.13 }, { upTo: 256000, price: 0.40 }, { upTo: null, price: 0.80 }],
     }, // Intl price table (row added by 2026-09-02), model page and Alibaba's own OpenRouter endpoint agree. implicit cache: 0.006 / 0.02 / 0.04
   },
   {
-    // kept visible alongside qwen3.7-flash: still on Alibaba's recommended list 2026-08-06
     idPrefix: 'qwen3.6-flash',
     label: 'Qwen3.6 Flash',
     parameterSpecs: _PS_Thinking,
@@ -241,6 +233,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
       input: [{ upTo: 256000, price: 0.25 }, { upTo: null, price: 1.00 }],
       output: [{ upTo: 256000, price: 1.50 }, { upTo: null, price: 4.00 }],
     },
+    hidden: true, // superseded by qwen3.7-flash and qwen3.8-flash, both cheaper
   },
   {
     idPrefix: 'qwen3-vl-plus',
@@ -385,8 +378,8 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   // api.deepseek.com, which only exposes undated ids and swaps checkpoints in place behind them. Alibaba does not print the
   // "Currently equivalent to <snapshot>" note it uses for Qwen on the DeepSeek rows, so which checkpoint the undated ids
   // serve is undocumented - hence the 0813 and 1017 snapshots are curated visible, as the pinnable routes here.
-  // Prices: the GA snapshots (-0813, -0731) moved to peak/off-peak billing on 2026-08-17 (Intl table + model pages; the windows are
-  // in a Chinese-only notice, aliyun.com/notice/118555) at exactly DeepSeek-direct's card, off-peak = half. chatPrice carries the PEAK
+  // Prices: the GA snapshots (-0813, -0731) moved to peak/off-peak billing on 2026-08-17 (Intl table + model pages; peak is 08:00-22:00
+  // UTC+8 per the Intl table) at exactly DeepSeek-direct's card, off-peak = half. chatPrice carries the PEAK
   // card, as in deepseek.models.ts (no time dimension in the schema; off-peak requests are over-shown 2x). The undated deepseek-v4-pro
   // keeps its flat rate, above the 0813 snapshot; deepseek-v4.1-flash and its -1017 snapshot are peak/off-peak from their listing.
   {
@@ -402,7 +395,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     contextWindow: 1_000_000, // 1M (live-probed: 'Range of input length should be [1, 1000000]')
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
-    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.03 } }, // peak card, same as deepseek-v4.1-flash (Intl table + model page)
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // peak card, same as deepseek-v4.1-flash (Intl table + model page)
     benchmark: { cbaElo: 1476 }, // lmarena: deepseek-v4.1-flash-20260910-max (0910 checkpoint; no 1017 row)
   },
   {
@@ -417,7 +410,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     contextWindow: 1_000_000, // 1M (model page: 1,000,000 max input)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
-    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.03 } }, // peak card (Singapore: busy 0.3/1.2 hit 0.03, idle half); in/out match DeepSeek-direct, the cache-hit is Alibaba's own 10%
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // peak card (Singapore: busy 0.3/1.2 hit 0.006, idle half); matches DeepSeek-direct, cache-hit fixed in all regions per context-cache
     benchmark: { cbaElo: 1476 }, // lmarena: deepseek-v4.1-flash-20260910-max
   },
   {
@@ -461,6 +454,18 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     chatPrice: { input: 0.44, output: 1.32, cache: { read: 0.044 } }, // peak card (Singapore model page: busy 0.44/1.32 hit 0.044, idle 0.22/0.66 hit 0.022); was flat 0.20/0.40 before 2026-08-17
     benchmark: { cbaElo: 1435 }, // lmarena: deepseek-v4-flash
     hidden: true, // superseded by deepseek-v4.1-flash
+  },
+  {
+    // Live 2026-12-04: streaming, vision and tools work; thinking is compulsory, low/max accepted, max_tokens capped at 128K.
+    // Alibaba has no model-page or price-table row yet. Keep pricing unknown instead of copying another provider's rates.
+    idPrefix: 'glm-5.4',
+    label: 'GLM-5.4 (Alibaba)',
+    parameterSpecs: _PS_Qwen38EffortAlwaysOn,
+    pubDate: '20261123', // Z.ai release, not the DashScope listing
+    description: 'Z.ai GLM-5.4 served via Alibaba Model Studio. Loop Transformer flagship for coding and multi-step reasoning, with image input and always-on thinking. 1M context.',
+    contextWindow: 1048576, // upstream model limit, matching zai.models.ts
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
+    maxCompletionTokens: 131072,
   },
   {
     idPrefix: 'glm-5.3',
@@ -523,14 +528,14 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   },
   {
     // K3 with scaled-up post-training. Model page + Intl price table: Singapore $2/$10, cache hit 0.20, 1,048,576 in / out.
-    // Answers on the Intl endpoint but is not on /v1/models yet; curated so the listed id cannot prefix-match kimi-k3 ($3/$15).
+    // Curated so this id does not inherit kimi-k3 ($3/$15) by prefix match.
     idPrefix: 'kimi-k3.1-pro',
     label: 'Kimi K3.1 Pro (Alibaba)',
     parameterSpecs: _PS_KimiEffort, // same Off / Low / Max buckets as kimi-k3
     pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro' (Moonshot release, not the DashScope listing)
     description: 'Moonshot Kimi K3.1 Pro served via Alibaba Model Studio. K3 with scaled-up post-training: stronger coding and long-horizon agentic work. Multimodal, thinking on by default, 1M context.',
     contextWindow: 1048576, // 1M (live-probed: 'Range of input length should be [1, 1048576]')
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature], // temperature: same 400 as kimi-k3
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature], // temperature: same 400 as kimi-k3
     maxCompletionTokens: 131072, // house cap; live ceiling is 1,048,576 (= context window)
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } },
   },
@@ -543,7 +548,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     pubDate: '20260716', // = moonshot.models.ts 'kimi-k3' (Moonshot release, not the DashScope listing)
     description: 'Moonshot Kimi K3 flagship served via Alibaba Model Studio. Multimodal, thinking on by default, 1M context.',
     contextWindow: 1048576, // 1M (live-probed: 'Range of input length should be [1, 1048576]')
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_HOTFIX_NoTemperature], // temperature other than 0 / 0.6 / 1 400s: "Parameter 'temperature'=0.5 is not supported for kimi-k3 model"
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature], // temperature other than 0 / 0.6 / 1 400s: "Parameter 'temperature'=0.5 is not supported for kimi-k3 model"
     maxCompletionTokens: 131072, // house cap; live ceiling is 1,048,576 (= context window)
     chatPrice: { input: 3.00, output: 15.00, cache: { read: 0.30 } },
     benchmark: { cbaElo: 1489 }, // lmarena: kimi-k3-max

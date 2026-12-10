@@ -12,7 +12,7 @@ import VisibilityOffOutlinedIcon from '@mui/icons-material/VisibilityOffOutlined
 import { SystemPurposeId, SystemPurposes } from '../../data';
 
 import { llmsGetVendorIcon } from '~/modules/llms/components/LLMVendorIcon';
-import { t2iIsPainterName } from '~/modules/t2i/t2i.config';
+import { t2iIsPainterName } from '~/modules/t2i/vendors/vendors.painters';
 
 import type { MetricsChatGenerateCost_Md } from '~/common/stores/metrics/metrics.chatgenerate';
 import type { DMessage, DMessageGenerator, DMessageRole } from '~/common/stores/chat/chat.message';
@@ -220,6 +220,9 @@ export function useMessageAvatarLabel(
   // metrics ref changes only when token counts update (not every streaming tick), so depending on it
   // recomputes the memo when preliminary metrics arrive - without losing the per-update lag optimization
   const generatorMetrics = generator?.metrics;
+  // `updated` changes on every streaming update and is shown only once the message is complete: while pending, the label
+  // and tooltip keep their identity, so the memoized components taking them (the Beam ray controls) do not re-render
+  const updatedWhenSettled = pendingIncomplete ? undefined : updated;
 
   return React.useMemo(() => {
     if (created === undefined) {
@@ -285,13 +288,13 @@ export function useMessageAvatarLabel(
           {metrics && <div>{metrics}</div>}
           {stopReason && <div>{stopReason}</div>}
           {!!created && <Box sx={tooltipCreationTimeSx}>
-            {(updated && updated !== created) ? 'Updated' : 'Created'}{' '}
-            {_isToday(updated || created) ? <TimeAgo date={updated || created} /> : new Date(updated || created).toLocaleString()}
+            {(updatedWhenSettled && updatedWhenSettled !== created) ? 'Updated' : 'Created'}{' '}
+            {_isToday(updatedWhenSettled || created) ? <TimeAgo date={updatedWhenSettled || created} /> : new Date(updatedWhenSettled || created).toLocaleString()}
           </Box>}
         </Box>
       ),
     };
-  }, [complexity, created, generatorMetrics, generatorName, pendingIncomplete, updated]);
+  }, [complexity, created, generatorMetrics, generatorName, pendingIncomplete, updatedWhenSettled]);
 }
 
 /** Renders chat generation metrics as a grid. Exported for reuse in message info popup. */
@@ -311,6 +314,8 @@ export function prettyMessageMetrics(metrics: DMessageGenerator['metrics'], uiCo
   const $cHeadline = metrics.$cReported ?? metrics.$c;
   const $cEstimated = (metrics.$cReported !== undefined && metrics.$c !== undefined) ? metrics.$c : undefined;
   const costCode = metrics.$code ? _prettyCostCode(metrics.$code, $cHeadline !== undefined) : null;
+  // the multiplier is a fact about our own computation, so it sits on the estimate: the headline, unless a billed cost took its place
+  const tierLabel = (metrics.$xPrice !== undefined && metrics.$xPrice !== 1) ? <> at <b>{metrics.$xPrice}x</b> tier</> : null;
   // cost by class, when cache or tools are in play
   const showCostByClass = metrics.$cCacheR !== undefined || metrics.$cCacheW !== undefined || metrics.$cTools !== undefined;
   // hosted tool calls: counts on their own row; priced only where the vendor bills per call (searches)
@@ -363,7 +368,7 @@ export function prettyMessageMetrics(metrics: DMessageGenerator['metrics'], uiCo
           : <>cache surcharge: <b>{formatModelsCost(-metrics.$cdCache / 100)}</b></>
         })</small>
       </>}
-      {metrics.$xPrice !== undefined && metrics.$xPrice !== 1 && <>{' '}<small>at <b>{metrics.$xPrice}x</b> tier</small></>}
+      {$cEstimated === undefined && tierLabel}
     </div>}
     {showCostByClass && <div></div>}
     {showCostByClass && <div>
@@ -378,7 +383,7 @@ export function prettyMessageMetrics(metrics: DMessageGenerator['metrics'], uiCo
     {/* Add the local price-table estimate underneath, when the headline is the billed cost */}
     {$cEstimated !== undefined && <div></div>}
     {$cEstimated !== undefined && <div>
-      <small>estimated: {formatModelsCost($cEstimated / 100)}</small>
+      <small>estimated: {formatModelsCost($cEstimated / 100)}</small>{tierLabel}
     </div>}
     {/* Add the cost 'code' underneath, if any */}
     {costCode && <div>{$cHeadline !== undefined ? '' : 'Costs:'}</div>}
@@ -647,6 +652,9 @@ function _prettyGeminiModelName(cutModel: string): string {
     .replace('max', 'Max')
     .replace('lite', 'Lite')
     .replace('argon', 'Argon') // Gemini 4 tier name
+    .replace('carbon', 'Carbon')
+    .replace('hydrogen', 'Hydrogen')
+    .replace('neon', 'Neon')
     .replace(/(\d)b\b/g, '$1B') // size token: '31b' -> '31B' (e.g. Gemma 4 31B)
     // feature variants
     .replace('robotics er', 'Robotics')

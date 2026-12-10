@@ -8,6 +8,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 
 import { AutoBlocksRenderer } from '~/modules/blocks/AutoBlocksRenderer';
+import { blocksGutterSx } from '~/modules/blocks/BlocksContainers';
 import { enhancedCodePanelTitleTooltipSx, RenderCodePanelFrame } from '~/modules/blocks/code/RenderCodePanelFrame';
 
 import type { ContentScaling } from '~/common/app.theme';
@@ -374,6 +375,7 @@ export const DocAttachmentFragmentPane = React.memo(function DocAttachmentFragme
           initialText={fragmentDocPart.data.text}
           fragmentId={fragmentId}
           contentScaling={props.contentScaling}
+          editorLanguage={viewAsCode || props.disableMarkdownText || props.messageRole === 'system' ? 'plain' : 'markdown'}
           controlled={props.controlledEditor}
           editedText={editedText}
           setEditedText={props.setEditedText}
@@ -384,7 +386,7 @@ export const DocAttachmentFragmentPane = React.memo(function DocAttachmentFragme
         />
       ) : (
         // Document viewer, including the collapse/expand state inside
-        <Box py={1}>
+        <Box py={1} sx={blocksGutterSx /* the pane hosts its blocks, as a message does */}>
           <AutoBlocksRenderer
             // text={marshallWrapText(fragmentDocPart.data.text, /*part.meta?.srcFileName || part.ref*/ undefined, 'markdown-code')}
             text={fragmentDocPart.data.text}

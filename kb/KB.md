@@ -16,15 +16,23 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 #### Chat - Message rendering
 - **[CHAT-render-tree.md](modules/CHAT-render-tree.md)** - the render tree behind ChatMessage: rules in force (citation hoist, fused runs, tool pairing, edit mode shape, key continuity, layout), open work (attachments editor, edit session, block reordering, citation-split text), known limits
 
+#### Editor - The Text Editor
+- **[EDITOR.md](modules/EDITOR.md)** - the text editor module: why, its three modes (Source, Live, Reading), what a host does beyond the props, Live against the chat's stylesheet, loading and its fallback, spelling marks, measured sizes, gaps
+
 #### Trade - Export and Import
+- **[TRADE.md](modules/TRADE.md)** - the export file and the import that previews: the model (a file is a snapshot, import is a merge by id), the rules of the persisted file, relations by content, settings and credentials, files written before, gaps
 - **[TRADE-claude-code-export.md](modules/TRADE-claude-code-export.md)** - export for Claude Code: session and chat folder formats, measured Claude Code resume behavior, gaps
 
 #### News - What's New and the Docs Reader
 - **[NEWS.md](modules/NEWS.md)** - What's New (changelog, announcements), the per-user seen index, the build window, indicators, the docs reader and its search, the remote-feeds switch, the codeline seam, the dev rewind; open actions and the inventory of what it replaces
 
+#### T2I - Image Generation
+- **[T2I.md](modules/T2I.md)** - module layout and naming, engines (linked, own key), settings with Auto, the image protocol (server route or direct), saved data v4, gaps
+
 #### AIX - AI Communication Framework
 - **[AIX.md](modules/AIX.md)** - AIX streaming architecture documentation
-- **[aix/AIX-TODO-*.md](modules/aix/)** - planned AIX work, one input file per topic; [AIX-TODO-openai-context-compaction.md](modules/aix/AIX-TODO-openai-context-compaction.md): hosted-tool loops that outgrow the context window (#1211)
+- **[aix/AIX-TODO-*.md](modules/aix/)** - planned AIX work, one input file per topic; [AIX-TODO-errors.md](modules/aix/AIX-TODO-errors.md): AIX issues as built (the `DAixIssue` record, the `aix-issue` particle, the `aix.issue` part), decisions, open list; [AIX-TODO-openai-context-compaction.md](modules/aix/AIX-TODO-openai-context-compaction.md): hosted-tool loops that outgrow the context window (#1211)
+- **[aix/AIX-streaming-updates.md](modules/aix/AIX-streaming-updates.md)** - how a streaming reply gets to the screen: the path of an update, the pacer of all streams and its contract, lite rendering and the held-back signal, future improvements
 - **[AIX-ingestion.md](modules/AIX-ingestion.md)** - lossless parse/reassembly rule, checklist of open conflicts
 - **[AIX-callers-analysis.md](modules/AIX-callers-analysis.md)** - Analysis of AIX entry points, call chains, common and different rendering, error handling, etc.
 - **[AIX-outcome.md](modules/AIX-outcome.md)** - how a generation ended: the four outcomes (completed, truncated, failed, aborted), one derivation from the stored message, the wire stop-reason table, colors, Beam status, what is not done
@@ -32,7 +40,7 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[AIX-anthropic-code-execution.md](modules/AIX-anthropic-code-execution.md)** - Anthropic code execution: the three triggers + one container, the #1087 single-environment history, empirically-verified behavior (version-pin/400, coexist, container continuity), the shipped standalone Sandbox toggle + container decoupling, and the forward Sandbox/execution-environment direction
 
 #### CSF - Client-Side Fetch
-- **[CSF.md](systems/client-side-fetch.md)** - Direct browser-to-API communication for LLM requests
+- **[CSF.md](systems/client-side-fetch.md)** - Direct browser-to-API communication for chat, model listing, speech, transcription and images
 
 #### LLM - Language Model Metadata
 - **[LLM-editorial-control.md](modules/LLM-editorial-pubdate.md)** - Where we have editorial control over per-model metadata vs dynamic discovery; `pubDate` field semantics, propagation chain, resolution rules, per-vendor matrix
@@ -45,6 +53,7 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 #### LLM - Vendor APIs
 - **[LLM-openai-responses.md](modules/LLM-openai-responses.md)** - OpenAI direct over Responses: GPT-6 and GPT-5.6 tiers, request contract (effort, pro mode, temperature, tiers, 24h caching), reasoning continuity (what we capture and replay, the silent same-family rule, confabulation after a family switch), Chat Completions limits, OpenRouter and Bedrock notes, shipped-not-adopted features, Multi-agent beta and Sign in with ChatGPT contracts (measured, not adopted)
 - **[LLM-gemini-interactions.md](modules/LLM-gemini-interactions.md)** - Gemini Interactions API (Deep Research): endpoints, status taxonomy, two retrieval paths (SSE replay vs JSON GET), known failure modes (10-min cuts, zombies), UI surface
+- **[LLM-deepseek-messages.md](modules/LLM-deepseek-messages.md)** - DeepSeek direct over Anthropic Messages: wire choice (API Protocol, host rule, why not Chat Completions or Responses), request contract (untyped client tools, thinking on tool turns, forced calls, effort), stream (unsigned thinking, pings), web tools (search and URL reading on flash, quick or deep by thinking, dead next to client tools, link `signature`), errors and endings (start timeout, stalled stream), what is deliberately not wired
 - **[LLM-metaai-responses.md](modules/LLM-metaai-responses.md)** - Meta AI (Muse, the Meta Model API) over the Responses dialect: catalog and tiers, request contract (strict params, `tool_choice` auto-only, effort ladder, stateless reasoning replay), stream quirks, errors and CORS, what is deliberately not wired
 - **[LLM-openrouter-responses.md](modules/LLM-openrouter-responses.md)** - 🧭 OpenRouter over the Responses dialect: measured parity matrix vs every Chat Completions customization, reasoning item shapes per vendor, cache marker shapes, losses, port list
 
@@ -54,6 +63,9 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[app-routing.md](systems/app-routing.md)** - Next.js routing, provider stack, and display state hierarchy
 - **[LLM-parameters-system.md](systems/LLM-parameters-system.md)** - Language model parameter flow across the system
 - **[LLM-vendor-integration.md](modules/LLM-vendor-integration.md)** - Adding new LLM providers
+
+#### Contributions
+- **[contributions-policy.md](systems/contributions-policy.md)** - what `@claude policy check` applies to outside issues and pull requests: verdict line (ACCEPT, FIX FIRST, DECLINE, CLOSED), campaigns, providers, paid and affiliated work, code
 
 ### KB Guidelines
 

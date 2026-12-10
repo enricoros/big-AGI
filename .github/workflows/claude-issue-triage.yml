@@ -19,6 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
+    env:
+      # Public repo only: authors whose issues get the target label and no triage comment (the owner answers them).
+      # On the private repo triage writes code, and these authors' issues want that
+      LABEL_ONLY: ${{ !github.event.repository.private && contains(fromJSON('["enricoros", "Slava-256"]'), github.event.issue.user.login) }}
+
     permissions:
       contents: read
       issues: write
@@ -34,6 +39,7 @@ jobs:
           persist-credentials: ${{ github.event.repository.private }} # security: public repos leave no token in .git/config
 
       - name: Analyze issue and provide help
+        id: claude
         uses: anthropics/claude-code-action@v1
         env:
           CLAUDE_CODE_SUBAGENT_MODEL: claude-opus-5-5 # brains on Fable (--model below), delegated subagents on the latest Opus
@@ -52,6 +58,10 @@ jobs:
           prompt: |
             REPO: ${{ github.repository }}
             ISSUE NUMBER: #${{ github.event.issue.number }}
+            LABEL ONLY: ${{ env.LABEL_ONLY }}
+
+            If LABEL ONLY is true, the owner answers this author directly: read the issue and only as much code as the
+            target label needs, do step 2, then stop. No comment, no close, no web search; skip steps 0, 1 and 3.
 
             A user has reported an issue. Please help them by:
 
@@ -59,7 +69,8 @@ jobs:
                A campaign is 5+ issues by the same account, in unrelated repositories, within days, all the same shape: a question-form
                pitch for one product, service or URL, no bug, no repro, nothing specific to this codebase. A prolific reporter filing
                real bugs and requests is not a campaign; the signal is the same pitch replicated across repos.
-               If it is a campaign: skip steps 1-3, do no research or code reading, add no label, post the CAMPAIGN REPLY below and
+               If it is a campaign: skip steps 1-3, do no research or code reading, add only the `campaign` label
+               (`gh issue edit <number> --add-label campaign`), post the CAMPAIGN REPLY below and
                `gh issue close <number> --reason "not planned"`. If it reads as a pitch but the cross-repo evidence is missing, triage
                normally and say in one line that it reads as a vendor pitch.
 
@@ -75,7 +86,7 @@ jobs:
                - If possible also suggest fixes or workarounds for immediate relief
                - Suggest workarounds for immediate relief if applicable
                - Use web search to find similar issues and solutions
-               - Test selectively and even npm install and run build if needed to verify the solution
+               ${{ github.event.repository.private && '- Test selectively and even npm install and run build if needed to verify the solution' || '' }}
             2. Label the issue with 'target_MAIN' and/or 'target_DEV' (`gh issue edit <number> --add-label`), no other label; unsure -> none
             3. Comment with:
                - Very brief thank you note, if applicable
@@ -88,7 +99,8 @@ jobs:
               repositories in [days] days, each pitching [product]. That is a marketing campaign, not an issue against big-AGI,
               and it gets no engineering time. [One line on what already works for actual users, e.g. any OpenAI-compatible
               endpoint runs through Models > OpenAI with a custom host; or the contribution bar, e.g. a dynamic-backend PR per
-              kb/modules/LLM-vendor-integration.md with a sample model-list response attached.] Reference: enricoros/big-AGI#1215.
+              kb/modules/LLM-vendor-integration.md with a sample model-list response attached.] Policy:
+              https://github.com/enricoros/big-AGI/blob/main/kb/systems/contributions-policy.md
 
             TARGET LABEL: `main` (public) is the open-source app people self-host; `dev` (private) runs big-agi.com Free/Pro.
             `main` flows into `dev`, but `dev` has also rewritten Beam, composer, chat list, personas, export/import and storage,
@@ -112,6 +124,13 @@ jobs:
           # or https://docs.claude.com/en/docs/claude-code/cli-reference for available options
           # security: public repos get read-only tools - issue text is untrusted, and edits + 'npm run', 'find -exec' or Skill (repo commands may grant Bash) run code
           claude_args: |
-            --model claude-fable-5-1
+            --model claude-fable-5-2
             --max-turns 200
             --allowedTools "${{ github.event.repository.private && 'Edit,Read,Grep,Glob,Write,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(cp:*),Bash(find:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)' || 'Read,Grep,Glob,WebSearch,Agent,LSP,Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)' }}"
+
+      # The action skips some events (e.g. fork PRs without allow_fork_prs) with a warning and a green step: make that red
+      - name: Fail if Claude did not run
+        if: steps.claude.outputs.conclusion != 'success'
+        run: |
+          echo "::error::Claude did not run (conclusion: '${{ steps.claude.outputs.conclusion }}'). See the warning in the step above."
+          exit 1

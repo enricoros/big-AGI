@@ -4,9 +4,8 @@ import { persist } from 'zustand/middleware';
 import { agiUuidV4 } from '~/common/util/idUtils';
 import { llmsStoreState, useModelsStore } from '~/common/stores/llms/store-llms';
 
-import type { DT2ICredentialsAny, DT2IEngine, DT2IEngineAny, DT2IEngineId, DT2IVendorType } from './t2i.types';
-import { isDalleModelId } from './t2i.config';
-import { t2iFindVendor, t2iFindVendorForLLMVendor } from './t2i.vendors-registry';
+import type { DT2IEngine, DT2IEngineAny, DT2IEngineId, DT2IProfile, DT2IVendorType } from './t2i.types';
+import { t2iFindVendor, t2iFindVendorForLLMVendor } from './vendors/vendors.registry';
 
 
 interface T2IStoreState {
@@ -65,7 +64,7 @@ export const useT2IStore = create<T2IStore>()(persist(
         isAutoLinked: partial?.isAutoLinked ?? false,
         isDeleted: false,
         credentials: partial?.credentials ?? v.getDefaultCredentials(),
-        profile: partial?.profile ?? v.getDefaultProfile(),
+        profile: partial?.profile ?? {} as DT2IProfile<TVt>, // all Auto
         createdAt: now,
         updatedAt: now,
       } as const satisfies DT2IEngine<TVt>;
@@ -188,25 +187,29 @@ export const useT2IStore = create<T2IStore>()(persist(
 
   }), {
     name: 'app-module-t2i',
-    version: 3,
+    version: 4,
 
     // 2: engine-instance store (ASRx-style) - discard the v1 shape ({selectedT2IProviderId});
     //    auto-detection re-creates engines and re-resolves the active one
-    // 3: DALL·E 2/3 retired - null their model selection (-> auto) and drop their profile fields
+    // 4: vendor ids gain the 't2i-' prefix, and every profile resets to Auto ({}), its 'dialect' tag gone; ids,
+    //    credentials and the pinned engine stay. Supersedes 3 (DALL-E 2/3 retired: profile cleanup).
+    //    Idempotent: an older build that loads v4 data writes it back as v3 unchanged, so engines with a 't2i-' id
+    //    are already migrated and keep everything - also those of a vendor only a newer build knows
     migrate: (state: unknown, fromVersion) => {
       if (fromVersion < 2)
         return { engines: {}, activeEngineId: null, hasInitializedLlms: false };
-      if (fromVersion < 3) {
-        const engines = (state as T2IStoreState)?.engines ?? {};
-        for (const engine of Object.values(engines)) {
-          const profile: any = engine?.profile;
-          if (profile?.dialect !== 'dalle') continue;
-          if (!isDalleModelId(profile.dalleModelId)) profile.dalleModelId = null;
-          delete profile.dalleNoRewrite;
-          delete profile.dalleSizeD3;
-          delete profile.dalleQualityD3;
-          delete profile.dalleStyleD3;
-          delete profile.dalleSizeD2;
+      if (fromVersion < 4) {
+        const v3 = state as { engines?: Record<string, any>, activeEngineId?: string | null };
+        for (const [engineId, engine] of Object.entries(v3?.engines ?? {})) {
+          // already a v4 id: of a vendor we know, or of one a newer build added - never ours to drop
+          if (typeof engine?.vendorType === 'string' && engine.vendorType.startsWith('t2i-')) continue;
+          const vendorType = `t2i-${engine?.vendorType}` as DT2IVendorType;
+          if (!t2iFindVendor(vendorType)) {
+            delete v3.engines![engineId];
+            if (v3.activeEngineId === engineId) v3.activeEngineId = null;
+            continue;
+          }
+          v3.engines![engineId] = { ...engine, vendorType, profile: {} };
         }
       }
       return state;
@@ -244,13 +247,17 @@ export function t2iFindEngineById(engineId: DT2IEngineId | null): DT2IEngineAny 
 
 /**
  * Credential validity:
- * - 'llms-service' passes when the linked LLM service still exists; generation goes
- *   through the server with the service's transport access, so no CSF check is needed.
+ * - 'llms-service' passes when the linked LLM service still exists; generation uses the service's
+ *   transport access, which also decides direct (Direct Connection) or server.
+ * - 'api-key' passes with a key, or with the host where the vendor requires one (a local server needs no key).
  */
-export function t2iAreCredentialsValid(credentials: DT2ICredentialsAny): boolean {
+export function t2iAreCredentialsValid(engine: DT2IEngineAny): boolean {
+  const { credentials } = engine;
   switch (credentials.type) {
     case 'llms-service':
       const { sources: llmSources } = llmsStoreState();
       return llmSources.some(s => s.id === credentials.serviceId);
+    case 'api-key':
+      return t2iFindVendor(engine.vendorType)?.ownKey?.host === 'required' ? !!credentials.apiHost?.trim() : !!credentials.apiKey.trim();
   }
 }

@@ -1,10 +1,11 @@
 import * as React from 'react';
 
-import type { SxProps } from '@mui/joy/styles/types';
+import { styled } from '@mui/joy';
 
-import { BlocksTextarea } from '~/modules/blocks/BlocksContainers';
+import type { TextEditorHandle, TextEditorMode, TextEditorProps } from '~/modules/editor/editor.types';
+import { TextEditor, TextEditorModeSwitch } from '~/modules/editor/TextEditor';
 
-import type { ContentScaling } from '~/common/app.theme';
+import { type ContentScaling, lineHeightChatTextMd } from '~/common/app.theme';
 import type { DMessageFragmentId } from '~/common/stores/chat/chat.fragments';
 import { Is } from '~/common/util/pwaUtils';
 import { ShortcutKey, useGlobalShortcuts } from '~/common/components/shortcuts/useGlobalShortcuts';
@@ -24,37 +25,79 @@ import { useUIPreferencesStore } from '~/common/stores/store-ui';
 const FORCE_ENTER_IS_NEWLINE = !Is.Desktop ? true : undefined;
 
 
-const _textAreaSlotPropsEnter = {
-  textarea: {
-    enterKeyHint: 'enter' as const,
+/**
+ * The edit box: a soft warning field around the text editor, which draws no box. Colors, outline, focus ring, padding
+ * and a minimum height of 2.5 lines, per content scaling. The font size here sizes the label and the minimum height;
+ * the text takes the editor's own, from contentScaling.
+ */
+const EditorBox = styled('div')({
+  boxSizing: 'border-box',
+  width: 'calc(100% + 2 * var(--Blocks-gutter, 0px))', // edge to edge ('agi-blocks-bleed'): the gutters of its host included
+  minWidth: 0,
+  minHeight: `calc(2.5em * ${lineHeightChatTextMd} + 0.5rem)`,
+  cursor: 'text',
+  borderRadius: 'var(--joy-radius-sm)',
+  backgroundColor: 'var(--joy-palette-warning-softBg)',
+  color: 'var(--joy-palette-warning-softColor)',
+  boxShadow: 'inset 1px 0px 3px -2px var(--joy-palette-warning-softColor)',
+  outline: '1px solid var(--joy-palette-warning-solidBg)',
+  fontFamily: 'var(--joy-fontFamily-body)',
+  fontSize: 'var(--joy-fontSize-sm)',
+  '--TextEditor-paddingBlock': '0.25rem',
+  '--TextEditor-paddingInline': '0.5rem',
+  '&[data-scaling="md"]': {
+    fontSize: 'var(--joy-fontSize-md)',
+    '--TextEditor-paddingInline': '0.75rem',
   },
-  endDecorator: {
-    sx: {
-      fontSize: 'xs',
-      pl: 0.5,
-      mt: 1.5,
-    },
+  // scaling note: in Chat, this can go xs/sm/md, while in Beam, this is xs/xs/sm
+  '&[data-scaling="xs"]': {
+    fontSize: 'var(--joy-fontSize-xs)',
+    minHeight: 'calc(2.5em * var(--joy-lineHeight-md) + 0.5rem)',
+    '--TextEditor-paddingInline': '6px',
+    boxShadow: 'none', // too small to show this
   },
-};
-
-const _textAreaSlotPropsDone = {
-  ..._textAreaSlotPropsEnter,
-  textarea: {
-    enterKeyHint: 'done' as const,
+  '&:focus-within': {
+    boxShadow: 'inset 0 0 0 var(--joy-focus-thickness) var(--joy-palette-warning-500)',
   },
-};
-
-const _styles = {
-  squareTop: {
+  '&[data-scaling="xs"]:focus-within': {
+    boxShadow: 'inset 0 0 0 1px var(--joy-palette-warning-500)',
+  },
+  '&[data-square-top]': {
     borderTopLeftRadius: 0,
     borderTopRightRadius: 0,
-  } as const,
-} as const;
+  },
+});
+
+const EditorLabel = styled('small')({
+  display: 'block',
+  padding: '0.25rem',
+  color: 'var(--joy-palette-text-icon)',
+  cursor: 'initial',
+});
+
+/**
+ * The mode switch: at the end of the text, and at the bottom of the view while the text runs below it. Only the switch
+ * takes the pointer and covers what is under it, so the text beside it stays in reach.
+ */
+const EditorModeBar = styled('div')({
+  position: 'sticky',
+  bottom: 0,
+  display: 'flex',
+  justifyContent: 'flex-end',
+  paddingInline: 'var(--TextEditor-paddingInline)',
+  paddingBlockEnd: 'var(--TextEditor-paddingBlock)',
+  cursor: 'initial',
+  pointerEvents: 'none',
+  '& > *': {
+    pointerEvents: 'auto',
+    backgroundColor: 'var(--joy-palette-warning-softBg)',
+  },
+});
 
 
 /**
- * Very similar to <InlineTextArea /> but with externally controlled state rather than internal.
- * Made it for as the editing alternative for <ContentPartText />.
+ * The editor of a text part of a message and of the text of an attachment: the text editor in the edit box, with the
+ * Enter and Escape rules of message editing. The edited text is held by the caller.
  */
 export function BlockEdit_TextFragment(props: {
   // current value
@@ -65,10 +108,10 @@ export function BlockEdit_TextFragment(props: {
 
   // visual
   contentScaling: ContentScaling,
-  // endDecorator?: React.ReactNode
+  editorLanguage: TextEditorProps['language'], // Markdown or plain text, as the part is shown when not editing
   squareTopBorder?: boolean,
   placeholder?: string,
-  focusSeq?: number, // focuses the textarea whenever this changes (a new value per request)
+  focusSeq?: number, // focuses the text whenever this changes (a new value per request)
 
   // edited value
   controlled?: boolean, // if true, the editor will assume enter is new line, and not emit onSubmit
@@ -80,13 +123,14 @@ export function BlockEdit_TextFragment(props: {
 
   // state
   const [isFocused, setIsFocused] = React.useState(false);
-  const rootRef = React.useRef<HTMLDivElement>(null);
+  const [editorMode, setEditorMode] = React.useState<TextEditorMode>('source');
+  const editorRef = React.useRef<TextEditorHandle>(null);
 
   // [effect] focus on request (an already mounted editor, e.g. the empty block '+ Text' points at again)
   const { focusSeq } = props;
   React.useEffect(() => {
     if (focusSeq !== undefined)
-      rootRef.current?.querySelector('textarea')?.focus();
+      editorRef.current?.focus();
   }, [focusSeq]);
 
   // external
@@ -102,29 +146,32 @@ export function BlockEdit_TextFragment(props: {
   const { fragmentId, setEditedText, onSubmit, onEscapePressed } = props;
 
   // handlers
-  const handleEditTextChanged = React.useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    (e.target.value !== undefined) && setEditedText(fragmentId, e.target.value, false);
+
+  const handleTextChange = React.useCallback((text: string) => {
+    setEditedText(fragmentId, text, false);
   }, [fragmentId, setEditedText]);
 
-  const handleEditKeyDown = React.useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter') {
-      if (e.nativeEvent.isComposing)
-        return;
-      const withControl = e.ctrlKey;
-      if (enterIsNewline ? e.shiftKey : !e.shiftKey) {
-        e.preventDefault();
-        if (!isControlled && (!withControl || props.enableRestart))
-          onSubmit(withControl);
-      } // [Beam] eat up pure Ctrl+Enter, to not restart beams
-      else if (e.ctrlKey) {
-        e.stopPropagation(); // prevents the global shortcut
-      }
-    } else if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation(); // prevents the global shortcut, e.g. closing beam after this
-      onEscapePressed();
+  const handleEnter = React.useCallback(({ shift, ctrl }: { shift: boolean, ctrl: boolean }): boolean => {
+    if (enterIsNewline ? shift : !shift) {
+      if (!isControlled && (!ctrl || props.enableRestart))
+        onSubmit(ctrl);
+      return true;
     }
-  }, [enterIsNewline, isControlled, onEscapePressed, onSubmit, props.enableRestart]);
+    return ctrl; // [Beam] eat up pure Ctrl+Enter, to not restart beams
+  }, [enterIsNewline, isControlled, onSubmit, props.enableRestart]);
+
+  const handleEscape = React.useCallback(() => {
+    onEscapePressed();
+    return true; // not the global shortcut too, e.g. closing beam after this
+  }, [onEscapePressed]);
+
+  const handleFocusText = React.useCallback(() => editorRef.current?.focus(), []);
+
+  const handleBoxClick = React.useCallback((event: React.MouseEvent) => {
+    // a click on the box itself is under the last line of the text (beside the mode switch): the text goes on there
+    if (event.target === event.currentTarget)
+      editorRef.current?.focus('end');
+  }, []);
 
   // shortcuts
   const isEdited = props.editedText !== undefined;
@@ -135,54 +182,39 @@ export function BlockEdit_TextFragment(props: {
   ], [isControlled, isEdited, isFocused, onEscapePressed, onSubmit, props.enableRestart]));
 
 
-  // memo style
-  const sx = React.useMemo((): SxProps | undefined => {
-    // check sources of custom, and early outs
-    const isXS = props.contentScaling === 'xs';
-    const isSquareTop = !!props.squareTopBorder;
-    if (!isXS && !isSquareTop) return undefined;
-    if (isSquareTop && !isXS) return _styles.squareTop;
-
-    return {
-      // scaling note: in Chat, this can go xs/sm/md, while in Beam, this is xs/xs/sm
-      ...(isXS && {
-        fontSize: 'xs',
-        lineHeight: 'md', // was 1.75 on all
-        // '--Textarea-paddingBlock': 'calc(0.25rem - 0.5px - var(--variant-borderWidth, 0px))', // not used, overridden in BlocksTextarea
-        '--Textarea-paddingInline': '6px',
-        '--Textarea-minHeight': '1.75rem', // was 2rem on 'sm'
-        '--Icon-fontSize': 'lg', // was 'xl' on 'sm'
-        '--Textarea-focusedThickness': '1px',
-        boxShadow: 'none', // too small to show this
-      }),
-      ...(isSquareTop && _styles.squareTop),
-    };
-  }, [props.contentScaling, props.squareTopBorder]);
-
-
   return (
-    <BlocksTextarea
-      ref={rootRef}
-      variant={/*props.invertedColors ? 'plain' :*/ 'soft'}
-      color={/*props.uncolor ? undefined : props.invertedColors ? 'primary' :*/ 'warning'}
-      autoFocus
-      size={props.contentScaling !== 'md' ? 'sm' : undefined}
-      value={(!isControlled && props.editedText !== undefined) /* if Controlled, ignore any edited text overlay */
-        ? props.editedText /* self-text */
-        : props.initialText /* DMessageTextPart text */
-      }
-      startDecorator={props.inputLabel ? <small>{props.inputLabel}</small> : undefined}
-      placeholder={props.placeholder ?? 'Edit the message...'}
-      minRows={2.5}
+    <EditorBox
+      data-scaling={props.contentScaling}
+      data-square-top={props.squareTopBorder || undefined}
+      onClick={handleBoxClick}
       onFocus={isControlled ? undefined : () => setIsFocused(true)}
       onBlur={isControlled ? undefined : () => setIsFocused(false)}
-      // onBlur={props.disableAutoSaveOnBlur ? undefined : handleEditBlur}
-      onChange={handleEditTextChanged}
-      onKeyDown={handleEditKeyDown}
-      slotProps={enterIsNewline ? _textAreaSlotPropsEnter : _textAreaSlotPropsDone}
-      className={'block-edit-text-fragment'}
-      // endDecorator={props.endDecorator}
-      sx={sx}
-    />
+      className='block-edit-text-fragment agi-blocks-bleed'
+    >
+      {!!props.inputLabel && <EditorLabel>{props.inputLabel}</EditorLabel>}
+      <TextEditor
+        ref={editorRef}
+        value={(!isControlled && props.editedText !== undefined) /* if Controlled, ignore any edited text overlay */
+          ? props.editedText /* self-text */
+          : props.initialText /* DMessageTextPart text */
+        }
+        onChange={handleTextChange}
+        language={props.editorLanguage}
+        mode={editorMode}
+        layout='inline'
+        contentScaling={props.contentScaling}
+        autoFocus
+        placeholder={props.placeholder ?? 'Edit the message...'}
+        ariaLabel={props.inputLabel ?? 'Text'}
+        onEnter={handleEnter}
+        onEscape={handleEscape}
+        enterKeyHint={enterIsNewline ? 'enter' : 'done'}
+      />
+      {props.editorLanguage === 'markdown' && (
+        <EditorModeBar>
+          <TextEditorModeSwitch mode={editorMode} onModeChange={setEditorMode} focusText={handleFocusText} />
+        </EditorModeBar>
+      )}
+    </EditorBox>
   );
 }

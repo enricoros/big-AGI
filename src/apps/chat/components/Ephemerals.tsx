@@ -94,7 +94,6 @@ const leftPaneSx = {
   overflowWrap: 'anywhere',
   whiteSpace: 'break-spaces',
   // 'undo' some of the github-markdown CSS customizations
-  '.markdown-body': { mx: '0!important' },
   '.markdown-body p': { mb: 0 },
 };
 

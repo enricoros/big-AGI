@@ -4,9 +4,9 @@ import { safeErrorString } from '~/server/wire';
 
 import type { AixAPIChatGenerate_Request, AixWire_Particles } from '../../../api/aix.wiretypes';
 import type { ChatGenerateParseContext, ChatGenerateParseFunction } from '../chatGenerate.dispatch';
-import type { IParticleTransmitter } from './IParticleTransmitter';
-import { IssueSymbols } from '../ChatGenerateTransmitter';
+import type { IParticleTransmitter, ParticleDialectIssue } from './IParticleTransmitter';
 import { aixResilientUnknownValue } from '../../../api/aix.resilience';
+import { aixIssueCodeShaped } from '../../../../shared/aix.issues';
 
 import { AnthropicWire_API_Message_Create, AnthropicWire_Blocks, AnthropicWire_Messages } from '../../wiretypes/anthropic.wiretypes';
 import { DispatchContinuationSignal } from '../chatGenerate.continuation';
@@ -18,21 +18,6 @@ const ANTHROPIC_DEBUG_EVENT_SEQUENCE = false; // true: shows the sequence of eve
 // NOTE: the following weakens protocol validation - remove if possible. testing with web search active to see if blocks come out of order
 // NOTE: 2026-03-23: disabled, not useful any longer
 const ANTHROPIC_FIX_REUSED_BLOCK_INDEX = false; // [Anthropic, 2026-01-12] Block Start Index issue workaround
-
-/**
- * [Anthropic, Opus-4.6] First text packet is '\n\n' - elide it
- *
- * NOTE: disabled because the sequence seems:
- * {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}
- * {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"\\n\\n"}
- * {"type":"content_block_stop","index":0 }
- */
-const hotFixAntElideLeadingDoubleNewline = false;
-/**
- * This was needed because tools and text were too close together
- * FIXME: check if this is still needed with 4.6
- */
-const hotFixAntInjectToolsTextSpacer = true;
 
 
 /**
@@ -85,7 +70,24 @@ const hotFixAntInjectToolsTextSpacer = true;
 // here) - noted in this file as the spot we track Anthropic protocol deltas pending wider model support past Opus 4.8.
 // See: https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
 
-export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicThinkingOrigins): ChatGenerateParseFunction {
+/**
+ * Extensions of a vendor that serves this wire with its own additions: the parser stays Anthropic's, the vendor plugs in.
+ * [DeepSeek Messages] is the one user (deepseek.messages.parser.ts).
+ */
+export type AnthropicParserPlugin = {
+  /** Thinking signatures are not sent to the client, so none is stored or replayed: for a vendor whose signature signs nothing */
+  dropThinkingSignatures?: boolean;
+  /**
+   * A server tool of the vendor's own: show its operation and return true, or false for this parser's handling.
+   * `block.input` is the object in non-streaming, and its JSON string in streaming when the block starts complete.
+   */
+  onServerToolUse?: (pt: IParticleTransmitter, block: AnthropicServerToolUseBlock, op: { opId: string, parentOpId?: string }) => boolean;
+};
+
+export type AnthropicServerToolUseBlock = Extract<AnthropicWire_API_Message_Create.Response['content'][number], { type: 'server_tool_use' }>;
+
+
+export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicThinkingOrigins, plugin?: AnthropicParserPlugin): ChatGenerateParseFunction {
   const parserCreationTimestamp = Date.now();
   let responseMessage: AnthropicWire_API_Message_Create.Response;
   let hasErrored = false;
@@ -93,16 +95,6 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
   let messageStartTime: number | undefined = undefined;
   let chatInTokens: number | undefined = undefined;
   let lastUsage: Parameters<typeof _fromAnthropicUsage>[0] | undefined = undefined; // the request's final usage, for the pause divider
-  let needsTextSeparator = false; // insert text separator when text follows server tool
-
-  let elideFirstTextBlock = hotFixAntElideLeadingDoubleNewline;
-  const elisionCheck = (fullText: string) => {
-    if (!elideFirstTextBlock) return false;
-    elideFirstTextBlock = false;
-    if (fullText !== '\n\n') return false;
-    console.log('[DEV] Anthropic: 🔷 Eliding leading \\n\\n text block');
-    return true;
-  };
 
   return function(pt: IParticleTransmitter, eventData: string, eventName?: string, context?: ChatGenerateParseContext): void {
 
@@ -206,17 +198,14 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
 
         switch (contentBlock.type) { // .content_block_start.type
           case 'text':
-            // Hotfix Opus-4.6: elide first text block if it's '\n\n'
-            if (elisionCheck(contentBlock.text)) break;
-            // add separator when text follows server tool execution
-            pt.appendText(!needsTextSeparator ? contentBlock.text : '\n\n' + contentBlock.text);
-            needsTextSeparator = false;
+            pt.appendText(contentBlock.text);
             // Note: In streaming mode, citations arrive via citations_delta events, not on content_block_start
             break;
 
           case 'thinking':
-            pt.appendReasoningText(contentBlock.thinking);
-            if (contentBlock.signature)
+            // a thinking block is its own reasoning fragment: without the restart, unsigned text joins the block before it
+            pt.appendReasoningText(contentBlock.thinking, { restart: true });
+            if (contentBlock.signature && !plugin?.dropThinkingSignatures)
               pt.setReasoningSignature(contentBlock.signature);
             break;
 
@@ -247,7 +236,7 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
             if (contentBlock && contentBlock.input && typeof contentBlock.input === 'object')
               contentBlock.input = _antStreamingToolInputToString(contentBlock.input);
 
-            _handleCBS_ServerToolUse(pt, contentBlock);
+            _handleCBS_ServerToolUse(pt, contentBlock, plugin);
             break;
 
           case 'web_search_tool_result':
@@ -290,10 +279,6 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
             break;
         }
 
-        // set separator flag when server tools complete (text after tools needs visual separation)
-        if (contentBlock.type.includes('tool_use') || contentBlock.type.includes('tool_result'))
-          needsTextSeparator = hotFixAntInjectToolsTextSpacer;
-
         break;
       }
 
@@ -322,7 +307,7 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
             : delta.type === 'input_json_delta' ? `json_len=${delta.partial_json.length}`
               : delta.type === 'thinking_delta' ? `len=${delta.thinking.length}`
                 : delta.type === 'signature_delta' ? `sig=${delta.signature}`
-                  : delta.type === 'citations_delta' ? `citation_type=${delta.citation.type}`
+                  : delta.type === 'citations_delta' ? `citation_type=${(delta.citation as { type?: unknown } | null)?.type}`
                     : (delta as any)?.type;
           console.log(`ant content_block_delta[${index}]: type=${delta.type}, ${debugInfo}`);
         }
@@ -330,8 +315,6 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
         switch (delta.type) {
           case 'text_delta':
             if (contentBlock.type === 'text') {
-              // Hotfix Opus-4.6: elide first text block if it's '\n\n'
-              if (elisionCheck(delta.text)) break;
               contentBlock.text += delta.text;
               pt.appendText(delta.text);
             } else
@@ -363,7 +346,8 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
           case 'signature_delta':
             if (contentBlock.type === 'thinking') {
               contentBlock.signature = delta.signature;
-              pt.setReasoningSignature(delta.signature);
+              if (!plugin?.dropThinkingSignatures)
+                pt.setReasoningSignature(delta.signature);
             } else
               throw new Error('Unexpected signature delta');
             break;
@@ -371,13 +355,13 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
           case 'citations_delta':
             // Citations arrive incrementally during streaming - add to current text block
             if (contentBlock.type === 'text') {
-              const citation = delta.citation;
+              const citation = AnthropicWire_Blocks._TextBlockCitations_schema.safeParse(delta.citation).data; // undefined: a type this build does not read
               // Keep the citation on the accumulated block: a pause_turn continuation echoes this block, and the
               // preserved-thinking check binds every later thinking block to the turn's content as generated -
               // a cited text block replayed without its citations reads as an edit and drops all thinking after it
               // (verified 2026-09-23: 'prefix_binding_mismatch' on the next thinking block; clean with citations kept)
-              (contentBlock.citations ??= []).push(citation);
-              if (citation.type === 'web_search_result_location') {
+              (contentBlock.citations ??= []).push(delta.citation);
+              if (citation?.type === 'web_search_result_location') {
                 // Web search citation from server-side search
                 pt.appendUrlCitation(
                   citation.title || citation.url,
@@ -453,7 +437,7 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
         // -> Token Stop Reason
         const tokenStopReason = _fromAnthropicStopReason(delta.stop_reason, 'message_delta');
         if (tokenStopReason !== null)
-          pt.setTokenStopReason(tokenStopReason, _formatAnthropicStopError(delta.stop_details));
+          _setAnthropicStop(pt, tokenStopReason, delta.stop_details);
 
         // NOTE: we have more fields we're not parsing yet - https://platform.claude.com/docs/en/api/typescript/messages#message_delta_usage
         // Metrics: timing is emitted whenever we have a start reference, independent of upstream usage; token
@@ -537,8 +521,10 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
             console.log(`[Aix.Anthropic] ⛔ No retries available for error '${errorText}'`);
         }
 
-        // Non-retryable errors (or no retries left): show to user
-        return pt.setDialectTerminatingIssue(errorText || 'unknown server issue.', IssueSymbols.Generic, 'srv-warn');
+        // Non-retryable errors (or no retries left): show to user, and stop reading - the error event ends the stream.
+        // Billing arrives as an invalid_request_error, told apart by the text: the user's account, logged; the rest can be our request, warned
+        pt.addDialectIssue(_fromAnthropicErrorEvent(error), /credit balance is too low/i.test(errorText ?? '') ? 'srv-log' : 'srv-warn');
+        return pt.setDialectEnded('issue-dialect');
 
       default:
         if (ANTHROPIC_DEBUG_EVENT_SEQUENCE) console.log(`ant unknown event: ${eventName}`);
@@ -549,18 +535,8 @@ export function createAnthropicMessageParser(thinkingOrigins?: () => AnthropicTh
 }
 
 
-export function createAnthropicMessageParserNS(thinkingOrigins?: () => AnthropicThinkingOrigins): ChatGenerateParseFunction {
+export function createAnthropicMessageParserNS(thinkingOrigins?: () => AnthropicThinkingOrigins, plugin?: AnthropicParserPlugin): ChatGenerateParseFunction {
   const parserCreationTimestamp = Date.now();
-  let needsTextSeparator = false; // insert text separator when text follows server tool
-
-  let elideFirstTextBlock = hotFixAntElideLeadingDoubleNewline;
-  const elisionCheck = (fullText: string) => {
-    if (!elideFirstTextBlock) return false;
-    elideFirstTextBlock = false;
-    if (fullText !== '\n\n') return false;
-    console.log('[DEV] Anthropic: 🔷 Eliding leading \\n\\n text block');
-    return true;
-  };
 
   return function(pt: IParticleTransmitter, fullData: string /*, eventName?: string, context?: ChatGenerateParseContext */): void {
 
@@ -607,15 +583,12 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
 
       switch (contentBlock.type) { // .content_block (non-streaming)
         case 'text':
-          // Hotfix Opus-4.6: elide first text block if it's '\n\n'
-          if (elisionCheck(contentBlock.text)) break;
-          // add separator when text follows server tool execution
-          pt.appendText(!needsTextSeparator ? contentBlock.text : '\n\n' + contentBlock.text);
-          needsTextSeparator = false;
+          pt.appendText(contentBlock.text);
           // Handle citations if present (non-streaming mode has all citations attached)
           if (contentBlock.citations && Array.isArray(contentBlock.citations)) {
-            for (const citation of contentBlock.citations) {
-              if (citation.type === 'web_search_result_location') {
+            for (const sentCitation of contentBlock.citations) {
+              const citation = AnthropicWire_Blocks._TextBlockCitations_schema.safeParse(sentCitation).data; // undefined: a type this build does not read
+              if (citation?.type === 'web_search_result_location') {
                 pt.appendUrlCitation(
                   citation.title || citation.url,
                   citation.url,
@@ -632,8 +605,9 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
           break;
 
         case 'thinking':
-          pt.appendReasoningText(contentBlock.thinking);
-          contentBlock.signature && pt.setReasoningSignature(contentBlock.signature);
+          pt.appendReasoningText(contentBlock.thinking, { restart: true }); // its own reasoning fragment, as in streaming
+          if (contentBlock.signature && !plugin?.dropThinkingSignatures)
+            pt.setReasoningSignature(contentBlock.signature);
           break;
 
         case 'redacted_thinking':
@@ -653,7 +627,7 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
           break;
 
         case 'server_tool_use':
-          _handleCBS_ServerToolUse(pt, contentBlock);
+          _handleCBS_ServerToolUse(pt, contentBlock, plugin);
           break;
 
         case 'web_search_tool_result':
@@ -695,10 +669,6 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
           aixResilientUnknownValue('Anthropic-NS', 'contentBlockType', (contentBlock as any)?.type);
           break;
       }
-
-      // set separator flag when server tools complete (text after tools needs visual separation)
-      if (contentBlock.type.includes('tool_use') || contentBlock.type.includes('tool_result'))
-        needsTextSeparator = hotFixAntInjectToolsTextSpacer;
     }
 
     // -> Stats: timing always (measured locally); token/cache fields only when the usage block is present (#1149)
@@ -720,7 +690,7 @@ export function createAnthropicMessageParserNS(thinkingOrigins?: () => Anthropic
     // -> Token Stop Reason (pause_turn already thrown above)
     const tokenStopReason = _fromAnthropicStopReason(stop_reason, 'parser_NS');
     if (tokenStopReason !== null)
-      pt.setTokenStopReason(tokenStopReason, _formatAnthropicStopError(stop_details));
+      _setAnthropicStop(pt, tokenStopReason, stop_details);
   };
 }
 
@@ -838,7 +808,7 @@ function _sendInputTransforms(pt: IParticleTransmitter, transforms: NonNullable<
   const droppedAll = new Set([...pathsByReason.values()].flat()); // every reason's drops: none of them is kept
   for (const [reason, paths] of pathsByReason) {
     // NOTE: Anthropic's 'prefix_binding_mismatch' fires identically for an edited/deleted message, a changed
-    // tool selection, or a changed system prompt (e.g. our own {{LocaleNow}} ticking to a new hour) - it does
+    // tool selection, or a changed system prompt (e.g. our own date rolling after a pause, PROMPT_MIXER_CHAT_CLOCK) - it does
     // NOT tell us which. Empirically verified live (2026-09-21): a pure tool toggle and a pure system-prompt
     // change both return this exact reason with zero message edits. Don't claim "History edited" here, it's
     // provably wrong in those cases - stay cause-neutral instead.
@@ -915,18 +885,68 @@ function _numberRanges(sorted: number[]): string {
   return ranges.join(', ');
 }
 
-/** Compose a human-readable error string from Anthropic's stop_details. Returns undefined when nothing useful to surface. */
-function _formatAnthropicStopError(stopDetails: { type: string; category?: string | null; explanation?: string | null; recommended_model?: string | null } | null | undefined): string | undefined {
+type _AnthropicStopDetails = { type: string; category?: string | null; explanation?: string | null; recommended_model?: string | null } | null | undefined;
+
+/** The stop reason, and for a refusal the one issue that explains its filter stop */
+function _setAnthropicStop(pt: IParticleTransmitter, tokenStopReason: AixWire_Particles.GCTokenStopReason, stopDetails: _AnthropicStopDetails): void {
+  pt.setTokenStopReason(tokenStopReason);
+  const refusal = tokenStopReason.startsWith('filter-') && _fromAnthropicStopDetails(stopDetails);
+  if (refusal)
+    pt.addDialectIssue({ code: 'model-filter', ...refusal });
+}
+
+/**
+ * A refusal's facts. `causeCode` is the category (the most specific code), `detail` the vendor's explanation and the model
+ * it suggests. The category is an open set: one that is not code-shaped would be dropped from `causeCode`, so it leads the
+ * detail and the type is the code.
+ */
+function _fromAnthropicStopDetails(stopDetails: _AnthropicStopDetails): Pick<ParticleDialectIssue, 'causeCode' | 'detail'> | undefined {
   if (!stopDetails) return undefined;
   if (stopDetails.type !== 'refusal') {
     aixResilientUnknownValue('Anthropic', 'stopDetailsType', stopDetails.type);
     return undefined;
   }
-  const parts: string[] = [];
-  if (stopDetails.category) parts.push(`[${stopDetails.category}]`);
-  if (stopDetails.explanation) parts.push(stopDetails.explanation);
-  if (stopDetails.recommended_model) parts.push(`(consider retrying with ${stopDetails.recommended_model})`);
-  return parts.length ? `Refusal: ${parts.join(' ')}` : undefined;
+  const categoryCode = aixIssueCodeShaped(stopDetails.category);
+  const detail = [
+    stopDetails.category && !categoryCode && `category: ${stopDetails.category}`,
+    stopDetails.explanation,
+    stopDetails.recommended_model && `recommended_model: ${stopDetails.recommended_model}`,
+  ].filter(Boolean).join(' - ');
+  return { causeCode: categoryCode || stopDetails.type, ...(detail && { detail }) };
+}
+
+/**
+ * The in-stream `error` event, which fails the generation: the vendor's message, and its most specific code (`details.error_code`, as the HTTP
+ * path reads it, else the type; the type then goes to `detail`). Bedrock's exception frames carry their body as a JSON string in
+ * `message`: its own message is the text, its other fields the detail as `name: value`, a body without a message the detail.
+ * No message at all: our sentence, the error object as the detail. `transform_error` is our Bedrock demuxer's own decode failure.
+ */
+function _fromAnthropicErrorEvent(error: { type?: unknown; message?: unknown; details?: { error_code?: unknown } | null }): ParticleDialectIssue {
+  if (error.type === 'transform_error')
+    return { code: 'dispatch-parse', ...(typeof error.message === 'string' && error.message && { detail: error.message }) };
+  const errorCode = error.details?.error_code;
+  const causeCode = typeof errorCode === 'string' ? errorCode : typeof error.type === 'string' ? error.type : undefined;
+  if (typeof error.message !== 'string' || !error.message)
+    return { detail: safeErrorString(error) || undefined, causeCode };
+  const facts = typeof errorCode === 'string' && typeof error.type === 'string' && error.type !== errorCode ? [`type: ${error.type}`] : [];
+  let text = error.message;
+  if (error.message.startsWith('{')) {
+    let body: unknown;
+    try {
+      body = JSON.parse(error.message);
+    } catch {
+      // not JSON: the message as sent
+    }
+    if (body && typeof body === 'object') {
+      const { message: bodyMessage, ...others } = body as Record<string, unknown>;
+      if (typeof bodyMessage !== 'string' || !bodyMessage)
+        return { detail: error.message, causeCode };
+      text = bodyMessage;
+      facts.push(...Object.entries(others).map(([name, value]) => `${name}: ${typeof value === 'string' ? value : JSON.stringify(value)}`));
+    }
+  }
+  const detail = facts.join(', ');
+  return { text, causeCode, ...(detail && { detail }) };
 }
 
 
@@ -945,7 +965,7 @@ function _serverToolInput<TInput>(schema: z.ZodType<TInput>, input: unknown): TI
 
 const _serverToolInputs = AnthropicWire_Blocks.ServerToolUseInput_schemas;
 
-function _handleCBS_ServerToolUse(pt: IParticleTransmitter, block: Extract<_ContentBlock, { type: 'server_tool_use' }>): void {
+function _handleCBS_ServerToolUse(pt: IParticleTransmitter, block: AnthropicServerToolUseBlock, plugin?: AnthropicParserPlugin): void {
   // Server-side tool execution (e.g., web_search, web_fetch, Skills API tools)
   // NOTE: We don't create tool invocations for server tools - just show operation state
 
@@ -954,6 +974,10 @@ function _handleCBS_ServerToolUse(pt: IParticleTransmitter, block: Extract<_Cont
     opId: block.id,
     ...((block.caller?.type && block.caller.type !== 'direct') && { parentOpId: block.caller.tool_id }),
   };
+
+  // a vendor's own server tools are shown by its plugin
+  if (plugin?.onServerToolUse?.(pt, block, srvOp))
+    return;
 
   switch (block.name) { // .server_tool_use.name
     case 'web_search':
@@ -1103,7 +1127,11 @@ function _handleCBS_WebSearchToolResult(pt: IParticleTransmitter, block: Extract
   // NOTE: We don't add citations for bulk search results (too noisy - could be 20+ URLs)
   //       Only high-quality citations that appear in text annotations should be shown
   const opId = block.tool_use_id;
-  if (Array.isArray(block.content)) {
+  // [DeepSeek Messages] a failed search is the error inside an array, where Anthropic sends the error object
+  const errorInArray = Array.isArray(block.content) ? block.content.find(result => result.type === 'web_search_tool_result_error') : undefined;
+  if (errorInArray?.type === 'web_search_tool_result_error') {
+    pt.sendOperationState('search-web', `Search error: ${errorInArray.error_code}`, { opId, state: 'error' });
+  } else if (Array.isArray(block.content)) {
     // Success - array of search results
     const oTexts = block.content.map((r: any) => r.url).filter(Boolean);
     pt.sendOperationState('search-web', `Search completed: ${block.content.length} results`, { opId, state: 'done', ...oTexts.length ? { oTexts } : undefined });
@@ -1126,6 +1154,7 @@ function _handleCBS_WebFetchToolResult(pt: IParticleTransmitter, block: Extract<
 
       // Add citation for the fetched content
       const fetchedContent = block.content.content;
+      const fetchedTs = Date.parse(block.content.retrieved_at ?? block.content.published_at ?? '');
       pt.appendUrlCitation(
         fetchedContent?.title || 'Web Content',
         block.content.url,
@@ -1133,7 +1162,8 @@ function _handleCBS_WebFetchToolResult(pt: IParticleTransmitter, block: Extract<
         undefined, // startIndex
         undefined, // endIndex
         undefined, // textSnippet
-        block.content.retrieved_at ? Date.parse(block.content.retrieved_at) : undefined,
+        // [DeepSeek Messages] sends the page's own date (published_at), in no fixed format on a link read: a date that does not parse is left out
+        Number.isFinite(fetchedTs) ? fetchedTs : undefined,
       );
       break;
 

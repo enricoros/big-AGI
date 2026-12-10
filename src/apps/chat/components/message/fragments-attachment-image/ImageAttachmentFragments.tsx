@@ -56,8 +56,6 @@ const _styles = {
 
   // style for each image card
   imageCard: {
-    // undo the RenderImageURL default style
-    m: 0,
     minWidth: CARD_MIN_SQR,
     minHeight: CARD_MIN_SQR,
     boxShadow: 'xs',

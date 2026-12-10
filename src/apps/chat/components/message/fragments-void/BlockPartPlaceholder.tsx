@@ -59,7 +59,6 @@ const _styles = {
   },
 
   noticeChip: {
-    // mx: 1.5,
     my: '1px',
     pl: 1.5,
     pr: 1.75,
@@ -114,8 +113,6 @@ const _styles = {
   },
 
   opList: {
-    // backgroundColor: 'red',
-    px: 1.5,
     display: 'flex',
     flexDirection: 'column',
   },
@@ -134,8 +131,6 @@ const _styles = {
     minWidth: 100, // safety floor, constant across active/done states
     // fontWeight: 500,
     minHeight: '1.75rem',
-    // replaced by Box with px: 2
-    // mx: 1.5, // example: RenderPlainText has _styles.typography.mx = 1.5
     pl: 1.5,
     pr: 1.75,
     boxShadow: 'inset 1px 1px 4px -2px rgba(0, 0, 0, 0.2)',
@@ -262,10 +257,14 @@ function RenderChipAixControl({ aixControl, text }: {
     const { rCalm, rCauseConn, rCauseHttp, rScope } = aixControl;
     // calm (from the retry profile): an expected condition, e.g. a busy best-effort tier - the icon instead of a cause, and the color of connection retries
     startText = rCalm ? undefined : rCauseHttp || rCauseConn || rScope;
-    color = rCalm ? 'primary'
-      : rScope === 'srv-dispatch' ? 'primary'
-        : rScope === 'srv-op' ? 'warning'
-          : 'danger';
+    // a retry that is over ('Gave up after N attempts', 'Stopped at attempt N') is history beside the record that says
+    // what failed: neutral. Pending is read off the text, as the reassembler does when it rewrites it at the end
+    const pending = text.includes('Retrying ');
+    color = !pending ? 'neutral'
+      : rCalm ? 'primary'
+        : rScope === 'srv-dispatch' ? 'primary'
+          : rScope === 'srv-op' ? 'warning'
+            : 'danger';
     Icon = RepeatIcon;
   } else
     color = 'danger';
@@ -277,7 +276,6 @@ function RenderChipAixControl({ aixControl, text }: {
       variant='soft'
       startDecorator={startText ? <div style={{ opacity: 0.75, textWrap: 'nowrap' }}>{startText}</div> : Icon ? <Icon style={{ opacity: 0.75 }} /> : undefined}
       sx={{
-        mx: 1.5, // usual, esp for the looks into Beam
         gap: 1.5,
         px: 1.5,
         py: 0.375,
@@ -374,7 +372,8 @@ function RenderChipListModelOps(props: {
   );
 }
 
-function ModelOperationChip(props: {
+/** Memoized: unchanged entries of the log keep their identity, so a growing list renders its new chip only */
+const ModelOperationChip = React.memo(function ModelOperationChip(props: {
   op: DVoidPlaceholderMOp,
   contentScaling: ContentScaling,
   messagePendingIncomplete: boolean,
@@ -470,7 +469,7 @@ function ModelOperationChip(props: {
       {chipElement}
     </Tooltip>
   );
-}
+});
 
 function OperationsHarakiriChip(props: {
   label: string,
@@ -525,8 +524,9 @@ interface BlockPartPlaceholderProps {
 
 /**
  * Transient placeholder: follow-ups, retries, model-op progress (with PFC nesting), dismissible notices, or italic text.
+ * Memoized: a long list of steps does not re-render on every streaming update of the message around it (#1255).
  */
-export function BlockPartPlaceholder({ placeholderPart, contentScaling, messagePendingIncomplete, showAsDataStreamViz, zenMode, showNotices, fragmentId, onFragmentDelete }: BlockPartPlaceholderProps){
+export const BlockPartPlaceholder = React.memo(function BlockPartPlaceholder({ placeholderPart, contentScaling, messagePendingIncomplete, showAsDataStreamViz, zenMode, showNotices, fragmentId, onFragmentDelete }: BlockPartPlaceholderProps) {
 
   // state
   const [showVisualization, setShowVisualization] = React.useState(false);
@@ -548,7 +548,7 @@ export function BlockPartPlaceholder({ placeholderPart, contentScaling, messageP
 
   // Alternative placeholder visualization
   if (shouldShowViz && showVisualization)
-    return <DataStreamViz height={1 + 8 * 4} />;
+    return <Box className='agi-blocks-bleed'><DataStreamViz height={1 + 8 * 4} /></Box>;
 
   // 1. autoChatFollowUps's 'Follow Up' notices
   if (pType === 'chat-gen-follow-up')
@@ -586,4 +586,4 @@ export function BlockPartPlaceholder({ placeholderPart, contentScaling, messageP
       showAsItalic={true}
     />
   );
-}
+});

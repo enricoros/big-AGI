@@ -298,7 +298,7 @@ export const createGatherSlice: StateCreator<RootStoreSlice & ScatterStoreSlice 
     // start the fusion
     const chatMessages = inputHistory ? [...inputHistory] : [];
     const onUpdate = (update: FusionUpdateOrFn) => _fusionUpdate(fusion.fusionId, update);
-    gatherStartFusion(fusion, chatMessages, gatherInputsFromRays(rays).messages, onUpdate);
+    gatherStartFusion(fusion, chatMessages, gatherInputsFromRays(rays).messages, fusions.length, onUpdate);
   },
 
   stopGatheringAllWaiting: () =>

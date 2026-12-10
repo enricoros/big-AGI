@@ -24,7 +24,7 @@ export function copyToClipboard(text: string, typeLabel: string) {
       });
     })
     .catch((err) => {
-      alert(`Failed to message to clipboard${err?.name ? ' (' + err.name + ')' : ''}.\n\n${err?.message || 'Unknown error, likely a permission issue.'}`);
+      alert(`Failed to copy to clipboard${err?.name ? ' (' + err.name + ')' : ''}.\n\n${err?.message || 'Unknown error, likely a permission issue.'}`);
     });
 }
 
@@ -118,6 +118,9 @@ export function clipboardCopyDOMSelectionOrFallback(containerElement: HTMLElemen
  */
 export function clipboardInterceptCtrlCForCleanup(event: ReactClipboardEvent): boolean {
   if (!isBrowser) return false;
+
+  // not over a clipboard that is already written: the text editor copies its text, also the lines it does not draw
+  if (event.defaultPrevented) return false;
 
   // require a valid selection
   const selection = window.getSelection();

@@ -96,6 +96,7 @@ export const LLMS_DEFS_EXTRA_BUCKETS = {
       'llm.server.types.ts',
       'listModels.dispatch.ts',
     ],
+    epoch: 1, // 1: models listed before carry the 0.5 temperature the client used to write into each one
   },
 
   // OpenAI-lookalike gateways, selected by host heuristics under the 'openai' dialect.
@@ -119,6 +120,7 @@ export const LLMS_DEFS_EXTRA_BUCKETS = {
       'openai/models/nvidianim.models.ts',
       'openai/models/openai.models.ts',
       'openai/models/openrouter.models.ts',
+      'openai/models/sarvam.models.ts',
       'openai/wiretypes/baseten.wiretypes.ts',
       'openai/wiretypes/fireworksai.wiretypes.ts',
       'openai/wiretypes/llmapi.wiretypes.ts',

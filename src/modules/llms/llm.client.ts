@@ -1,14 +1,15 @@
 import { hasGoogleAnalytics, sendGAEvent } from '~/common/components/3rdparty/GoogleAnalytics';
 
 import type { DModelsService, DModelsServiceId } from '~/common/stores/llms/llms.service.types';
-import { DLLM, DLLMId, DModelInterfaceV1, LLM_IF_HOTFIX_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn } from '~/common/stores/llms/llms.types';
+import { DLLM, DLLMId, DModelInterfaceV1, LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn } from '~/common/stores/llms/llms.types';
 import { DModelsChangelogVia, llmsChangelogErrorText } from '~/common/stores/llms/llms.changelog';
 import { abortSignalReason } from '~/common/util/abortUtils';
-import { applyModelParameterSpecsInitialValues, DModelParameterSpecAny, LLMImplicitParametersRuntimeFallback } from '~/common/stores/llms/llms.parameters';
+import { agiCustomId } from '~/common/util/idUtils';
+import { applyModelParameterSpecsInitialValues, DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 import { isLLMChatPricingFree } from '~/common/stores/llms/llms.pricing';
 import { llmsStoreActions } from '~/common/stores/llms/store-llms';
 
-import type { ModelDescriptionSchema } from './server/llm.server.types';
+import type { ListModelsResponse, ModelDescriptionSchema } from './server/llm.server.types';
 import { findServiceAccessOrThrow } from './vendors/vendor.helpers';
 import { llmsDefsVersionFor } from './llm.client.defs';
 
@@ -61,6 +62,7 @@ export async function llmsUpdateModelsForServiceOrThrow(
 
   // fetch models
   let models: ModelDescriptionSchema[];
+  let accessStatus: ListModelsResponse['accessStatus'];
 
   // a listing failure is logged as an entry, then rethrown verbatim (callers match the messages)
   try {
@@ -76,11 +78,11 @@ export async function llmsUpdateModelsForServiceOrThrow(
 
     // LLMs [CSM] Direct Execution
     if (clientSideListModels)
-      models = await clientSideListModels(transportAccess);
+      ({ models, accessStatus } = await clientSideListModels(transportAccess));
 
     // LLMs tRPC Execution
     else
-      models = (await vendor.rpcUpdateModelsOrThrow(transportAccess)).models;
+      ({ models, accessStatus } = await vendor.rpcUpdateModelsOrThrow(transportAccess));
 
   } catch (error) {
     if (!signal?.aborted)
@@ -93,6 +95,14 @@ export async function llmsUpdateModelsForServiceOrThrow(
     throw abortSignalReason(signal);
 
 
+  // the host serves no models list: a distinct outcome, not an empty list - the service keeps its listed models, user
+  // edits and custom models untouched (an empty list would drop them); the setup words it from the access status
+  if (accessStatus?.modelsListUnavailable) {
+    llmsStoreActions().setServiceAccessStatus(service.id, accessStatus);
+    llmsStoreActions().stampServiceDefs(service.id, llmsDefsVersionFor(vendor.id, service.setup));
+    return { models: [] };
+  }
+
   // update the global models store
   const factoryLLMs: ReadonlyArray<DLLM> = models.map(
     (model: ModelDescriptionSchema) => _createDLLMFromModelDescription(model, service),
@@ -104,6 +114,9 @@ export async function llmsUpdateModelsForServiceOrThrow(
     false,
     changelog,
   );
+
+  // what the vendor told about the key is stored with the service, as its models are
+  llmsStoreActions().setServiceAccessStatus(service.id, accessStatus);
 
   // the service is now listed with the current model definitions (see llm.client.defs.ts)
   llmsStoreActions().stampServiceDefs(service.id, llmsDefsVersionFor(vendor.id, service.setup));
@@ -134,6 +147,8 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
   const llmResponseTokens = !maxOutputTokens ? null
     : Math.min(d.maxCompletionTokens ?? Math.round(maxOutputTokens / 4), _INITIAL_RESPONSE_TOKENS_CAP);
 
+  const interfaces = d.interfaces?.length ? d.interfaces as DModelInterfaceV1[] : _fallbackInterfaces;
+
 
   // DLLM is a fundamental type in our application
   const dllm: DLLM = {
@@ -152,7 +167,7 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
     // hard properties
     contextTokens,
     maxOutputTokens,
-    interfaces: d.interfaces?.length ? d.interfaces as DModelInterfaceV1[] : _fallbackInterfaces,
+    interfaces,
     benchmark: d.benchmark,
     // pricing?: ..., // set below, since it needs some adaptation
 
@@ -163,10 +178,10 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
     initialParameters: {
       llmRef: d.id, // CONST - this is the vendor model id
       llmResponseTokens: llmResponseTokens, // number | null
-      llmTemperature: // number | null
-        d.interfaces.includes(LLM_IF_HOTFIX_NoTemperature) ? null
-          : d.initialTemperature !== undefined ? d.initialTemperature
-            : LLMImplicitParametersRuntimeFallback.llmTemperature,
+      ...(interfaces.includes(LLM_IF_NoTemperature) && {
+        // `llmTemperature: null` used only as a flag on the models that take none - synonym of having the NoTemperature interface
+        llmTemperature: null,
+      }),
     },
 
     // references
@@ -219,7 +234,7 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
  *
  * @param sourceLlm - The source LLM to clone
  * @param cloneLabel - Display label for the clone
- * @param cloneVariant - Variant suffix for the clone ID (will be appended as `-{variant}`)
+ * @param cloneVariant - Variant suffix for the clone ID (will be appended as `::{variant}`)
  * @returns The new DLLM object ready to be added to the store
  */
 export function createDLLMUserClone(sourceLlm: DLLM, cloneLabel: string, cloneVariant: string): DLLM {
@@ -267,13 +282,16 @@ export function createDLLMUserClone(sourceLlm: DLLM, cloneLabel: string, cloneVa
 }
 
 /**
- * Creates a user-defined DLLM for a service, for models the service does not list (e.g. no /v1/models).
- * It is a user clone without a source, so model refreshes preserve it and its Model ID stays editable.
- * Capabilities are unknown: chat + function calling, no context/output limits, default temperature.
+ * Creates a custom DLLM for a service: a model the service does not list (e.g. a host with no /v1/models), added by
+ * its Model ID. Capabilities are unknown: chat + function calling, no context/output limits, the vendor's default temperature.
+ *
+ * Persisted shape: `isUserCustom: true` names it; `isUserClone: true` keeps it a user-made model everywhere (kept across
+ * listings, removed with the user models, editable Model ID), in this build and in builds that predate the marker.
+ * The id is opaque and never derived from the Model ID, which stays editable: `<serviceId>::custom-<nanoid>`.
  */
 export function createDLLMUserCustom(service: Pick<DModelsService, 'id' | 'vId'>, label: string, llmRef: string): DLLM {
   return {
-    id: getDLLMCustomId(service.id, llmRef),
+    id: `${service.id}::custom-${agiCustomId(10)}` as DLLMId,
     label,
     created: 0,
     updated: 0,
@@ -287,19 +305,20 @@ export function createDLLMUserCustom(service: Pick<DModelsService, 'id' | 'vId'>
     initialParameters: {
       llmRef,
       llmResponseTokens: null,
-      llmTemperature: LLMImplicitParametersRuntimeFallback.llmTemperature,
+      // llmTemperature: unset, as on listed models: not sent, the vendor's default applies
     },
 
     sId: service.id,
     vId: service.vId,
 
     isUserClone: true,
+    isUserCustom: true,
   };
 }
 
-/** The ID of a user-defined model; the variant suffix keeps it apart from a listed model with the same id. */
-export function getDLLMCustomId(serviceId: DModelsServiceId, llmRef: string): DLLMId {
-  return getDLLMCloneId(`${serviceId}-${llmRef}` as DLLMId, 'custom');
+/** The custom model of a service that calls this Model ID, if any: one custom model per Model ID and service. */
+export function findDLLMUserCustomByRef(llms: ReadonlyArray<DLLM>, serviceId: DModelsServiceId, llmRef: string): DLLM | undefined {
+  return llms.find(llm => llm.sId === serviceId && llm.isUserCustom === true && llm.initialParameters?.llmRef === llmRef);
 }
 
 /**

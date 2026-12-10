@@ -22,7 +22,6 @@ function extractPlainTextCommand(text: string) {
 const _styles = {
 
   typography: {
-    mx: 1.5,
     // display: 'flex', // Commented on 2023-12-29: the commands were drawn as columns
     alignItems: 'baseline',
     overflowWrap: 'anywhere',

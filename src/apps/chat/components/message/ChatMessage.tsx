@@ -13,6 +13,7 @@ import type { AixReattachMode } from '~/modules/aix/client/aix.client';
 import type { AutoBlocksHtmlRenderVariant } from '~/modules/blocks/AutoBlocksRenderer';
 import { ModelVendorAnthropic } from '~/modules/llms/vendors/anthropic/anthropic.vendor';
 import { useERCDiffActions } from '~/modules/blocks/enhanced-code/ERCDiffContext';
+import { blocksGutterSx } from '~/modules/blocks/BlocksContainers';
 import { vertexLinksInFragments } from '~/modules/google/vertexai.client';
 
 import { DMessage, DMessageGenerator, DMessageId, DMessagePresentation, DMessageRole, DMessageUserFlag, DMetaReferenceItem, MESSAGE_FLAG_AIX_SKIP, MESSAGE_FLAG_NOTIFY_COMPLETE, MESSAGE_FLAG_STARRED, MESSAGE_FLAG_VND_ANT_CACHE_AUTO, MESSAGE_FLAG_VND_ANT_CACHE_USER, messageFragmentsInFluxId, messageFragmentsReduceText, messageHasUserFlag } from '~/common/stores/chat/chat.message';
@@ -22,6 +23,7 @@ import { TooltipOutlined } from '~/common/components/TooltipOutlined';
 import { adjustContentScaling, themeScalingMap } from '~/common/app.theme';
 import { avatarIconSx, makeMessageAvatarIcon, messageBackground, useMessageAvatarLabel } from '~/common/util/dMessageUtils';
 import { clipboardCopyDOMSelectionOrFallback, copyToClipboard } from '~/common/util/clipboardUtils';
+import { closestTextField } from '~/common/components/dontBlurTextarea';
 import { createTextContentFragment, DMessageFragment, DMessageFragmentId, isContentFragment, isTextContentFragment, reorderFragmentsInSlots, updateFragmentWithEditedText } from '~/common/stores/chat/chat.fragments';
 import { findFirstUserPromptFragment } from '~/common/stores/chat/chat.fragment-order';
 import { resolveMessagePresentation } from '~/common/stores/chat/chat.message.presentation';
@@ -37,6 +39,7 @@ import { ChatMessageInfoPopup } from './ChatMessageInfoPopup';
 import { ChatMessageMenu } from './ChatMessageMenu';
 import { ChatMessageTimestamp } from './ChatMessageTimestamp';
 import type { CMBuildOptions } from './render-tree/cmRenderTree.build';
+import { BlockAccentBar } from './fragments-content/BlockAccentBar';
 import { CMRenderTreeNodes } from './render-tree/CMRenderTreeNodes';
 import { InReferenceToList } from './in-reference-to/InReferenceToList';
 import { useCMRenderTree } from './render-tree/useCMRenderTree';
@@ -155,6 +158,9 @@ const fragmentsListSx: SxProps = {
   display: 'flex',
   flexDirection: 'column',
   gap: 1.5,     // we give a bit more space between the 'classes' of fragments (in-reply-to, images, content, attachments, etc.)
+
+  // the message hosts its blocks: they line up on the gutter
+  ...blocksGutterSx,
 };
 
 
@@ -411,7 +417,7 @@ export function ChatMessage(props: {
 
   // Text editing state (handlers below): a working copy of the fragments, shown by the render tree in edit mode
   const { onMessageFragmentsReplace } = props;
-  const { onMessageFragmentDelete, onMessageFragmentReplace } = useCMHostFragmentCalls(messageRef, onMessageFragmentsReplace);
+  const { onMessageFragmentDelete, onMessageFragmentInsertAfter, onMessageFragmentReplace } = useCMHostFragmentCalls(messageRef, onMessageFragmentsReplace);
   const { editable: editableFragments, editedFragmentIds, drafts: editDrafts, draftsBusy, update: editFragments, apply: editApply, begin: editBegin, cancel: handleEditsCancel } =
     useCMEditSession(messageId, messageFragments, !!messagePendingIncomplete, onMessageFragmentsReplace);
   const [editFocus, setEditFocus] = React.useState<{ fragmentId: DMessageFragmentId, seq: number } | null>(null);
@@ -474,6 +480,11 @@ export function ChatMessage(props: {
     if (isEditingText) editFragments(fragments => fragments.filter(fragment => fragment.fId !== fragmentId));
     else onMessageFragmentDelete?.(messageId, fragmentId);
   }, [editFragments, isEditingText, messageId, onMessageFragmentDelete]);
+
+  const handleFragmentInsertAfter = React.useCallback((fragmentId: DMessageFragmentId, newFragment: DMessageFragment) => {
+    if (isEditingText) editFragments(fragments => fragments.flatMap(fragment => fragment.fId === fragmentId ? [fragment, newFragment] : [fragment]));
+    else onMessageFragmentInsertAfter?.(messageId, fragmentId, newFragment);
+  }, [editFragments, isEditingText, messageId, onMessageFragmentInsertAfter]);
 
   const handleFragmentReplace = React.useCallback((fragmentId: DMessageFragmentId, newFragment: DMessageFragment) => {
     if (isEditingText) editFragments(fragments => fragments.map(fragment => fragment.fId !== fragmentId ? fragment : newFragment.fId === fragmentId ? newFragment : { ...newFragment, fId: fragmentId }));
@@ -584,6 +595,9 @@ export function ChatMessage(props: {
     const selectionRange = selection.getRangeAt(0);
     const blocksElement = blocksRendererRef.current;
     if (!blocksElement || !blocksElement.contains(selectionRange.commonAncestorContainer)) return;
+
+    // not in text being edited, in any mode of the editor (a text area's selection is not a document selection)
+    if (closestTextField(selectionRange.commonAncestorContainer)) return;
 
     const rangeRects = selectionRange.getClientRects();
     if (rangeRects.length <= 0) return;
@@ -965,14 +979,14 @@ export function ChatMessage(props: {
 
           {/* (optional) Message date */}
           {(props.showBlocksDate === true && !!(messageUpdated || messageCreated)) && (
-            <Typography level='body-sm' sx={{ mx: 1.5, textAlign: fromAssistant ? 'left' : 'right' }}>
+            <Typography level='body-sm' sx={{ textAlign: fromAssistant ? 'left' : 'right' }}>
               <TimeAgo date={messageUpdated || messageCreated} />
             </Typography>
           )}
 
           {/* (special case) System modified warning */}
           {fromSystem && messageHasBeenEdited && (
-            <Typography level='body-sm' color='warning' sx={{ mt: 1, mx: 1.5, textAlign: 'end' }}>
+            <Typography level='body-sm' color='warning' sx={{ mt: 1, textAlign: 'end' }}>
               modified by user - auto-update disabled
             </Typography>
           )}
@@ -996,6 +1010,7 @@ export function ChatMessage(props: {
             messageRole={messageRole}
             messageGeneratorLlmId={messageGenerator?.mgt === 'aix' ? messageGenerator.aix?.mId : undefined}
             messagePendingIncomplete={messagePendingIncomplete}
+            messageGeneratorVendorId={messageGenerator?.mgt === 'aix' ? messageGenerator.aix?.vId : undefined}
             disableMarkdownText={textMode === 'plain'}
             disableMarkdownDocuments={disableMarkdown}
             htmlRenderVariant={props.htmlRenderVariant}
@@ -1009,6 +1024,7 @@ export function ChatMessage(props: {
 
             onFragmentAddText={!onMessageFragmentsReplace ? undefined : handleFragmentNew}
             onFragmentDelete={!onMessageFragmentsReplace ? undefined : handleFragmentDelete}
+            onFragmentInsertAfter={!onMessageFragmentsReplace ? undefined : handleFragmentInsertAfter}
             onFragmentReplace={!onMessageFragmentsReplace ? undefined : handleFragmentReplace}
             onFragmentsReorder={!onMessageFragmentsReplace ? undefined : handleFragmentsReorder}
             onMessageDelete={!onMessageDelete ? undefined : handleMessageDelete}
@@ -1016,6 +1032,16 @@ export function ChatMessage(props: {
             onDoubleClick={(onMessageFragmentsReplace /*&& doubleClickToEdit disabled, as we may have shift too */) ? handleBlocksDoubleClick : undefined}
             onReattachAsFile={props.onReattachAsFile}
           />
+
+          {/* Out of tokens: said at the end of the content, where the reply was cut. Derived from the outcome, nothing
+              stored; here so that every surface that renders a message shows it (chat, Beam rays and merges) */}
+          {msgGenOutOfTokens && !messagePendingIncomplete && !isEditingText && (
+            <BlockAccentBar tint='warning'>
+              <Typography component='div' color='warning' sx={{ fontWeight: 'md', fontSize: themeScalingMap[adjContentScaling]?.blockFontSize, lineHeight: themeScalingMap[adjContentScaling]?.blockLineHeight }}>
+                <b>Out of tokens</b>: the response was cut short.
+              </Typography>
+            </BlockAccentBar>
+          )}
 
           {/* [#1114] Resolve the Vertex AI grounding redirect links in place */}
           {vertexLinksCount > 0 && !isEditingText && !!onMessageFragmentsReplace && (

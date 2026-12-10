@@ -7,6 +7,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 
 import { AutoBlocksRenderer } from '~/modules/blocks/AutoBlocksRenderer';
+import { blocksGutterSx } from '~/modules/blocks/BlocksContainers';
 import { useScaledTypographySx } from '~/modules/blocks/blocks.styles';
 
 import { ConfirmationModal } from '~/common/components/modals/ConfirmationModal';
@@ -26,10 +27,6 @@ const ANTHROPIC_REDACTED_EXPLAINER = //  https://docs.anthropic.com/en/docs/buil
 
 
 const _styles = {
-
-  block: {
-    mx: 1.5,
-  },
 
   chip: {
     pl: 1.5,
@@ -70,7 +67,7 @@ const _styles = {
     // boxShadow: 'inset 1px 1px 3px -3px var(--joy-palette-neutral-solidBg)',
     mt: 1,
     py: 1,
-    // px: 0.5, // the blocks carry their own inline margin (text 1.5, code 0), as in messages
+    ...blocksGutterSx, // hosts its blocks, as a message does
 
     // layout
     display: 'flex',
@@ -210,7 +207,7 @@ function BlockPartModelAux(props: {
   // create up to 3 dots '.' based on the length of the auxText (1 dot per 100 characters)
   // const dots = '.'.repeat(Math.floor(props.auxText.length / 100) % 5);
 
-  return <Box sx={_styles.block}>
+  return <Box>
 
     {/* Chip to expand/collapse */}
     <Box data-agi-no-copy /* do not copy these buttons */ sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center', justifyContent: 'space-between' }}>
@@ -271,7 +268,7 @@ function BlockPartModelAux(props: {
       {renderedBlocks && (
         <Box sx={textSx}>
           {renderedBlocks}
-          {!!props.auxRedactedDataCount && <Box component='span' sx={{ color: 'text.disabled', mx: 1.5 }}>{ANTHROPIC_REDACTED_EXPLAINER}{'.'.repeat(props.auxRedactedDataCount % 5)}</Box>}
+          {!!props.auxRedactedDataCount && <Box component='span' sx={{ color: 'text.disabled' }}>{ANTHROPIC_REDACTED_EXPLAINER}{'.'.repeat(props.auxRedactedDataCount % 5)}</Box>}
         </Box>
       )}
 

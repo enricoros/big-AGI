@@ -57,9 +57,10 @@ export interface DLLM {
   userPricing?: DModelPricing;
   userParameters?: DModelParameterValues;
 
-  // clone metadata - user-created duplicates of models with independent settings
-  isUserClone?: boolean;        // true if this is a user-created clone
-  cloneSourceId?: DLLMId;       // original model ID (for reference)
+  // user-made models - kept across listings, independent settings; isUserClone marks every user-made model
+  isUserClone?: boolean;        // true on every user-made model: a duplicate, or a custom model
+  cloneSourceId?: DLLMId;       // duplicates: the model duplicated (for reference)
+  isUserCustom?: true;          // custom models: added by Model ID, no source (always with isUserClone, no cloneSourceId)
 }
 
 
@@ -108,7 +109,7 @@ export function isLLMCustomUserParameters(llm: DLLM): boolean {
 
 /**
  * Returns the effective context token limit for a model.
- * Checks user override first, then vendor-specific parameters, then falls back to model default.
+ * Checks user override first, then falls back to model default.
  */
 export function getLLMContextTokens(llm: DLLM | null): DLLMContextTokens | undefined {
   if (!llm)
@@ -118,15 +119,7 @@ export function getLLMContextTokens(llm: DLLM | null): DLLMContextTokens | undef
   if (llm.userContextTokens !== undefined)
     return llm.userContextTokens;
 
-  // 2. Check vendor-specific parameter overrides
-  // [Anthropic, 1M] Check if this is an Anthropic model with 1M context enabled
-  if (llm.vId === 'anthropic') {
-    const vndAnt1MContext = llm.userParameters?.llmVndAnt1MContext ?? llm.initialParameters?.llmVndAnt1MContext;
-    if (vndAnt1MContext === true)
-      return 1_000_000;
-  }
-
-  // 3. Fall back to model default
+  // 2. Fall back to model default
   return llm.contextTokens; // null if unknown
 }
 
@@ -281,7 +274,7 @@ export const LLM_IF_GEM_Interactions: DModelInterfaceV1 = 'gem-interactions';
 export const LLM_IF_OAI_PromptCaching: DModelInterfaceV1 = 'oai-prompt-caching';
 export const LLM_IF_OAI_Responses: DModelInterfaceV1 = 'oai-responses';
 export const LLM_IF_HOTFIX_NoStream: DModelInterfaceV1 = 'hotfix-no-stream';
-export const LLM_IF_HOTFIX_NoTemperature: DModelInterfaceV1 = 'hotfix-no-temperature';
+export const LLM_IF_NoTemperature: DModelInterfaceV1 = 'hotfix-no-temperature';
 export const LLM_IF_HOTFIX_NoWebP: DModelInterfaceV1 = 'hotfix-no-webp';
 export const LLM_IF_HOTFIX_StripImages: DModelInterfaceV1 = 'hotfix-strip-images';
 export const LLM_IF_HOTFIX_StripSys0: DModelInterfaceV1 = 'hotfix-strip-sys0';
@@ -311,7 +304,7 @@ export const LLMS_ALL_INTERFACES = [
   LLM_IF_OAI_Responses,       // [OpenAI] Responses API (new) support
   // Hotfixes to patch specific model quirks
   LLM_IF_HOTFIX_NoStream,     // disable streaming (e.g., o1-preview(old))
-  LLM_IF_HOTFIX_NoTemperature,// disable temperature parameter (e.g., deepseek-r1)
+  LLM_IF_NoTemperature,// disable temperature parameter (e.g., deepseek-r1)
   LLM_IF_HOTFIX_NoWebP,       // convert WebP images to PNG (e.g. LM Studio)
   LLM_IF_HOTFIX_StripImages,  // remove images from input (e.g. o3-mini-2025-01-31)
   LLM_IF_HOTFIX_StripSys0,    // strip system instruction (e.g. Gemini Image Generation 2025-03-13), excludes Sys0ToUsr0

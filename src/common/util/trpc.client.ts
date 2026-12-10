@@ -15,6 +15,7 @@ import { transformer } from '~/server/trpc/trpc.transformer';
 
 import { getBaseUrl } from './urlUtils';
 import { reactQueryClientSingleton } from '../app.queryclient';
+import { TRPCClientFetchError } from './fetchFailures';
 
 
 // configuration
@@ -31,11 +32,14 @@ const enableLoggerLink = (opts: any) => {
  * Fetch wrapper for the STREAMING links only (httpBatchStreamLink).
  *
  * Detects transport-layer failures by HTTP status / content-type, BEFORE tRPC's JSONL parser turns them into
- * engine-specific `SyntaxError`s (which are only string-matchable on V8 - see aix.client.errors.ts). We tag a typed,
- * engine-independent marker (`error.cause.aixTransportCode`), read by [Error Channel 1] aixClassifyStreamingError - see the channel map in aix.client.errors.ts.
+ * engine-specific `SyntaxError`s (which are only string-matchable on V8 - see aix.client.errors.ts). We throw a typed,
+ * engine-independent TRPCClientFetchError (fetchFailures.ts), which callers read with getTRPCClientFetchErrorCode - e.g. [Error Channel 1] aixClassifyStreamingError, see the channel map in aix.client.errors.ts.
  * - 413 from whatever sits in front of the function: the hosted Vercel edge (~4.5MB, as `text/plain`), OR a
  *   self-hosted reverse proxy (nginx `client_max_body_size`, etc.). The classifier emits host-appropriate copy.
  * - text/html where a JSON(L) stream is expected (captive portals / proxies / gateway error pages)
+ * - any other non-2xx that tRPC did not write: the stream link answers 200 for every failure of a procedure (validation,
+ *   a throw before or while streaming), so an error status is the answer of what sits in front - a gateway's 502/504, a
+ *   firewall's 403, a platform's 429. A non-2xx that carries tRPC's own error envelope passes through, for tRPC to read.
  *
  * NOTE: only the server-side tRPC path passes through here. CSF (client-side-fetch, direct browser->provider) has its
  * own error surface and structurally cannot hit a front-door 413 (there is no edge/proxy hop), so it bypasses this.
@@ -43,13 +47,23 @@ const enableLoggerLink = (opts: any) => {
 const streamingTransportFetch: typeof fetch = async (input, init) => {
   const res = await fetch(input, init);
   if (res.status === 413)
-    throw Object.assign(new Error('AIX transport: request entity too large'), { aixTransportCode: 'request-exceeded' as const });
+    throw new TRPCClientFetchError('request-exceeded', 'tRPC fetch: request entity too large');
   // A legitimate tRPC stream is always application/json - any text/html means a captive portal / proxy / gateway error
   // page (commonly non-2xx), regardless of status. We flag it before the JSONL parser chokes on the '<!DOCTYPE'.
   if ((res.headers.get('content-type') ?? '').includes('text/html'))
-    throw Object.assign(new Error('AIX transport: captive/HTML response'), { aixTransportCode: 'response-captive' as const });
+    throw new TRPCClientFetchError('response-captive', 'tRPC fetch: captive/HTML response');
+  if (!res.ok && !(await _hasTRPCErrorEnvelope(res)))
+    throw new TRPCClientFetchError('response-status', `tRPC fetch: HTTP ${res.status}`, res.status);
   return res;
 };
+
+/** tRPC's error envelope: `{ error: { ..., data: { code } } }`, under `json` with the transformer. Read off a clone: the body stays for tRPC */
+async function _hasTRPCErrorEnvelope(res: Response): Promise<boolean> {
+  if (!(res.headers.get('content-type') ?? '').includes('application/json')) return false;
+  const body = await res.clone().json().catch(() => null);
+  const error = body?.error?.json ?? body?.error;
+  return typeof error?.data?.code === 'string';
+}
 
 
 /// Edge APIs: async, query, and stream

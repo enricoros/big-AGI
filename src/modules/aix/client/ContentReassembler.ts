@@ -4,14 +4,15 @@ import type { DMessageGenerator } from '~/common/stores/chat/chat.message';
 import { messageTerminalOutcome } from '~/common/stores/chat/chat.message.outcome';
 import type { MaybePromise } from '~/common/types/useful.types';
 import { convert_Base64WithMimeType_To_Blob } from '~/common/util/blobUtils';
-import { create_CodeExecutionInvocation_ContentFragment, create_CodeExecutionResponse_ContentFragment, create_FunctionCallInvocation_ContentFragment, createAnnotationsVoidFragment, createDMessageDataRefDBlob, createDVoidWebCitation, createErrorContentFragment, createHostedResourceContentFragment, createModelAuxVoidFragment, createPlaceholderVoidFragment, createTextContentFragment, createZyncAssetReferenceContentFragment, DMessageErrorPart, DVoidModelAuxPart, DVoidPlaceholderMOp, isContentFragment, isModelAuxPart, isTextContentFragment, isVoidAnnotationsFragment, isVoidFragment, isVoidPlaceholderFragment } from '~/common/stores/chat/chat.fragments';
+import { create_CodeExecutionInvocation_ContentFragment, create_CodeExecutionResponse_ContentFragment, create_FunctionCallInvocation_ContentFragment, createAixIssueContentFragment, createAnnotationsVoidFragment, createDMessageDataRefDBlob, createDVoidWebCitation, createHostedResourceContentFragment, createModelAuxVoidFragment, createPlaceholderVoidFragment, createTextContentFragment, createZyncAssetReferenceContentFragment, DVoidModelAuxPart, DVoidPlaceholderMOp, isAixIssuePart, isContentFragment, isModelAuxPart, isTextContentFragment, isVoidAnnotationsFragment, isVoidFragment, isVoidPlaceholderFragment } from '~/common/stores/chat/chat.fragments';
 import { downloadBlob } from '~/common/util/downloadUtils';
 import { ellipsizeMiddle } from '~/common/util/textUtils';
-import { imageBlobTransform, PLATFORM_IMAGE_MIMETYPE } from '~/common/util/imageUtils';
+import { imageBlobTransform, imagePngBlobHasTransparency, PLATFORM_IMAGE_MIMETYPE } from '~/common/util/imageUtils';
 import { metricsChatGenerateLgToMd, metricsFinishChatGenerateLg, metricsPendChatGenerateLg } from '~/common/stores/metrics/metrics.chatgenerate';
 import { nanoidToUuidV4 } from '~/common/util/idUtils';
 
 import { AixWire_Particles, AixWire_Vendors } from '../server/api/aix.wiretypes';
+import { aixIssue, aixIssueFails, aixIssueIsWellFormed, aixIssuePlainText, type DAixIssue } from '../shared/aix.issues';
 
 import type { AixClientDebugger, AixFrameId } from './debugger/memstore-aix-client-debugger';
 import { aixClientDebugger_completeFrame, aixClientDebugger_init, aixClientDebugger_recordParticleReceived, aixClientDebugger_setProfilerMeasurements, aixClientDebugger_setRequest } from './debugger/reassembler-debug';
@@ -24,9 +25,11 @@ import { aixClassifyReassemblyError } from './aix.client.errors';
 const DEBUG_FLOW = false; // logs client-side checkpoint/retry/continuation flow control
 const GENERATED_IMAGES_CONVERT_TO_COMPRESSED = true; // converts PNG to WebP or JPEG to save IndexedDB space
 const GENERATED_IMAGES_COMPRESSION_QUALITY = 0.98;
-const ELLIPSIZE_DEV_ISSUE_MESSAGES = 4096; // for _appendReassemblyDevError and _appendUnknownParticleNotice
-const MERGE_ISSUES_INTO_TEXT_PART_IF_OPEN = false; // 2025-10-10: put errors in the dedicated part
-const VP_PERSISTENCE_DELAY = 500; // persistence of vision for voidPlaceholders
+// a PNG that shows transparency is an asset, kept exact: lossless WebP (quality 1: a 1K image is 555-630 KB against 2 MB as received,
+// pixel-exact in Firefox 160 and Chrome 158) - or the PNG itself where the target is JPEG, which has no alpha (Safari)
+const GENERATED_IMAGES_KEEP_TRANSPARENT_EXACT = true;
+const ELLIPSIZE_DEV_ISSUE_MESSAGES = 4096; // for _appendWarnNotice
+const VP_PERSISTENCE_DELAY = 300; // persistence of vision for voidPlaceholders: awaited in the particle chain, once per placeholder removed
 
 /** Placeholders the reassembler manages (progress, follow-ups, controls) - 'notice' placeholders are user-dismissed: never auto-removed or recycled */
 const _isTransientPlaceholder = (f: Parameters<typeof isVoidPlaceholderFragment>[0]) => isVoidPlaceholderFragment(f) && f.part.pType !== 'notice';
@@ -43,12 +46,16 @@ const _isClosedReasoningFragment = (f: Parameters<typeof isVoidFragment>[0]): bo
 
 /** The status chip of a server retry, see onAixRetryReset */
 const _isRetryStatus = (f: Parameters<typeof isVoidPlaceholderFragment>[0]) => isVoidPlaceholderFragment(f) && f.part.aixControl?.ctl === 'ec-retry';
-const _RETRY_COUNTDOWN = 'Retrying in ';
+const _RETRY_PENDING = 'Retrying '; // 'Retrying in 0.7s' through the wait, then 'Retrying now': finalizeReassembly rewrites from here when the run ends on it
 /** Output of the attempt a retry status announced, once connected: heartbeats, connect failures and the end are not */
 const _isAttemptOutput = (op: AixWire_Particles.ChatGenerateOp): boolean => !('cg' in op) ? !('p' in op && op.p === '❤')
-  : op.cg === 'issue' ? op.issueId !== 'dispatch-prepare' && op.issueId !== 'dispatch-fetch'
+  : op.cg === 'aix-issue' ? op.issue?.code !== 'dispatch-prepare' && op.issue?.code !== 'dispatch-connect' && op.issue?.code !== 'dispatch-http'
     : op.cg !== 'end' && op.cg !== 'aix-retry-reset' && op.cg !== '_debugDispatchRequest' && op.cg !== '_debugProfiler';
-const _STREAM_ENDED_EARLY = 'The stream ended before a final response status was received. The answer may be incomplete.';
+
+// Input this build cannot place: a warn notice, never an issue record - the response may well be complete
+const _UNKNOWN_PARTICLE = 'Part of the response is unknown to this version of the app.'; // a newer server
+const _UNAPPLIED_PARTICLE = 'Part of the response could not be applied.'; // a particle that does not fit the message so far
+const _UNKNOWN_END = 'Response may be incomplete - the end reason is unknown to this version of the app.'; // a newer server
 
 // Future: Reassembly Policies
 // type ReassemblyPolicyVoidPlaceholder =
@@ -73,9 +80,12 @@ export interface ReassemblerParticleTransforms {
 /**
  * Internal reassembly state - extends the streaming type with reassembly-internal fields.
  * Checkpointing/restore is atomic over this entire object.
- * External code sees only AixChatGenerateContent_LL (structural subtype).
+ * External code sees only AixChatGenerateContent_LL, the readonly view (`accumulator`).
  */
-type ReassemblyState = AixChatGenerateContent_LL & {
+type ReassemblyState = {
+  // the AixChatGenerateContent_LL values, writable here only. Deeply immutable: a write replaces, never alters in place
+  fragments: AixChatGenerateContent_LL['fragments'];
+  generator: AixChatGenerateContent_LL['generator'];
   // reassembly-internal fields
   /** Cursor: index of the open text fragment for appending, or null if none is open */
   _textFragmentIndex: number | null;
@@ -106,7 +116,7 @@ export class ContentReassembler {
   private processingPromise = Promise.resolve();
 
   // owned reassembly state - coherent and with checkpointing support
-  readonly S: ReassemblyState;
+  private readonly S: ReassemblyState;
   private checkpointState?: ReassemblyState; // for continuation reset
   private readonly initialState: ReassemblyState; // for full reset
 
@@ -149,15 +159,20 @@ export class ContentReassembler {
     this.onStreamingUpdate = callback;
   }
 
+  /** The live accumulator, as its readonly view: the same object throughout, its values replaced as particles apply */
+  get accumulator(): AixChatGenerateContent_LL {
+    return this.S;
+  }
+
 
   // PUBLIC: wire queueing and processing
 
   enqueueWireParticle(op: AixWire_Particles.ChatGenerateOp): void {
     if (this.#wireIsAborted) {
-      // WARN about dropping particles; note that this should not happen besides CSF 'end' particles,
-      //      which are ignored anyways becuse we hande end with the '.throwIfAborted()' outside here
-      const isEndParticle = 'cg' in op && op.cg === 'end';
-      if (!isEndParticle)
+      // a Stop stays a Stop: nothing is applied after it. Under Direct Connection the executor still closes the aborted run
+      // with its 'dispatch-aborted' issue and the end; anything else arriving here is unexpected
+      const isClosingParticle = 'cg' in op && (op.cg === 'end' || op.cg === 'aix-issue');
+      if (!isClosingParticle)
         console.log('⚠️ [ContentReassembler] enqueueWireParticle: received particle after wire abortion, ignoring', op);
       return;
     }
@@ -171,18 +186,48 @@ export class ContentReassembler {
     this.#continueWireBacklogProcessing();
   }
 
+  /**
+   * Resolves once no run is in flight and the backlog is empty, or the wire was aborted (an aborted backlog is never drained).
+   * A run that ends chains the next one for what arrived meanwhile: wait on each in turn. The chain never rejects.
+   */
   async waitForWireComplete(): Promise<void> {
-    return this.processingPromise;
+    while (true) {
+      if (!this.isProcessing) {
+        if (!this.#hasBacklog || this.#wireIsAborted) return;
+        this.#continueWireBacklogProcessing();
+        if (!this.isProcessing) return;
+      }
+      await this.processingPromise;
+    }
+  }
+
+  /** The wire's end particle was applied: the executor said how the generation ended */
+  get hasWireEnd(): boolean {
+    const end = this.S.terminationReason;
+    return end !== undefined && end !== 'done-client-aborted' && end !== 'issue-client-rpc';
+  }
+
+  /** The verdict is in: a termination was applied, or an issue that failed the generation. A later throw says nothing about it */
+  get hasVerdict(): boolean {
+    return this.S.terminationReason !== undefined || this.#hasFailedIssue;
   }
 
 
   finalizeReassembly(): AixChatGenerateContent_LL_Result {
 
-    // Termination -> what the stored message carries: the stop reason, and an error fragment or a display-only notice
-    const { tsr, errorMessage, notice } = this._storedTermination();
+    // A missing end: neither a client termination nor the wire's end particle, and no failure that explains the silence
+    if (this.S.terminationReason === undefined && !this.#hasFailedIssue) {
+      // SEVERE - AIX BUG: either client terminations or an 'end' particle must be received
+      console.warn(`⚠️ [ContentReassembler] finished without 'terminationReason' - possible missing 'end' particle.`);
+      this.addIssue(aixIssue('aix-unknown', 'failed', { causeCode: 'no-end', text: 'The response ended without a completion signal.' }));
+    }
+
+    // Termination -> the stored stop reason. A stored issue that failed makes the message at least failed ('filter' stays):
+    // the executor's stop reason does not see the client's own failures, and a Stop after a failure ends a generation that
+    // had already failed
+    const endStopReason = this._storedStopReason();
+    const tsr = this.#hasFailedIssue && endStopReason !== 'filter' ? 'issue' : endStopReason;
     this.S.generator = { ...this.S.generator, tokenStopReason: tsr, endedAt: Date.now() };
-    if (errorMessage) this._appendErrorFragment(errorMessage);
-    if (notice) this._pushFragment(createPlaceholderVoidFragment(notice, 'notice', undefined, undefined, undefined, 'no-stop-reason', 'warn'));
 
     // The outcome is read back from the message: one function for the LL result, the stored message and every surface
     const outcome = messageTerminalOutcome({ generator: this.S.generator, fragments: this.S.fragments });
@@ -205,11 +250,11 @@ export class ContentReassembler {
     // - mark active operations as errored on non-clean terminations
     if (!vendorEnded) {
       this.S.fragments = this.S.fragments.map(fragment => {
-        // a retry countdown left behind by a stop or by the final failure is no longer true: say what happened
-        if (isVoidPlaceholderFragment(fragment) && fragment.part.aixControl?.ctl === 'ec-retry' && fragment.part.pText.includes(_RETRY_COUNTDOWN)) {
+        // a pending retry left behind by a stop or by the final failure is no longer true: say what happened
+        if (isVoidPlaceholderFragment(fragment) && fragment.part.aixControl?.ctl === 'ec-retry' && fragment.part.pText.includes(_RETRY_PENDING)) {
           const { pText, aixControl: { rAttempt = '-' } } = fragment.part;
           const ending = outcome === 'aborted' ? `Stopped at attempt ${rAttempt}` : `Gave up after ${rAttempt} attempts`;
-          return { ...fragment, part: { ...fragment.part, pText: pText.slice(0, pText.indexOf(_RETRY_COUNTDOWN)) + ending } };
+          return { ...fragment, part: { ...fragment.part, pText: pText.slice(0, pText.indexOf(_RETRY_PENDING)) + ending } };
         }
         if (!isVoidPlaceholderFragment(fragment) || !fragment.part.opLog?.length) return fragment;
         const updatedOpLog = fragment.part.opLog.map(entry => {
@@ -249,7 +294,7 @@ export class ContentReassembler {
     if (DEBUG_PARTICLES)
       console.log('-> aix.p: abort-client');
 
-    // normal user cancellation does not require error fragments
+    // a user Stop is no failure: no issue record
 
     if (this.S.terminationReason)
       console.warn(`⚠️ [ContentReassembler] setClientAborted: overriding server termination '${this.S.terminationReason}' (wire stop: ${this.S.dialectStopReason ?? 'none'})`);
@@ -258,25 +303,33 @@ export class ContentReassembler {
     this.S.dialectStopReason = undefined; // reset, as we assume we can't know (alt: jsut leave it)
   }
 
-  setClientExcepted(errorAsText: string, errorHint?: DMessageErrorPart['hint']): void {
+  /** A throw out of the stream loop, as the record that fails the generation (aixClassifyStreamingError) */
+  setClientExcepted(issue: DAixIssue): void {
     if (DEBUG_PARTICLES)
-      console.log('-> aix.p: issue:', errorAsText);
+      console.log('-> aix.p: issue:', issue);
 
-    // the dialect already ended with a clean or truncated stop reason: the content is final, so a transport error after it
-    // (e.g. the connection dropping before tRPC's closing chunk) is only logged - same rule as the server's late issue (ChatGenerateTransmitter._addIssue)
-    if (this.S.terminationReason === 'done-dialect' && this.S.dialectStopReason !== undefined && AixWire_Particles.gcStopReasonRow(this.S.dialectStopReason)?.class !== 'error') {
-      console.warn(`⚠️ [ContentReassembler] setClientExcepted: transport error after the response ended ('${this.S.dialectStopReason}'), keeping it: ${errorAsText}`);
+    // after the verdict (the wire end, or an issue that failed the generation) a relay failure says nothing about the
+    // generation: e.g. the connection dropping before tRPC's closing chunk. No record, the termination stands
+    if (this.hasVerdict) {
+      console.warn(`⚠️ [ContentReassembler] setClientExcepted: after the verdict ('${this.S.terminationReason ?? 'failed issue'}', wire stop: ${this.S.dialectStopReason ?? 'none'}), logged only: ${aixIssuePlainText(issue)}`);
       return;
     }
 
-    // add the error fragment with the given message
-    this._appendErrorFragment(errorAsText, errorHint);
-
-    if (this.S.terminationReason)
-      console.warn(`⚠️ [ContentReassembler] setClientExcepted: overriding server termination '${this.S.terminationReason}' (wire stop: ${this.S.dialectStopReason ?? 'none'})`);
-
+    this.addIssue(issue);
     this.S.terminationReason = 'issue-client-rpc';
-    this.S.dialectStopReason = undefined; // reset, as we can't assume we know (alt: jsut leave it)
+  }
+
+  /**
+   * The one entry for every issue record (aix.issues.ts), whatever door it came through: a particle of the executor, a throw
+   * the client classified, this reassembler's own work. Stored as an `aix.issue` part at its place in the stream, stamped
+   * with its time; it never changes the termination.
+   * One rule, over the whole generation, which no producer sees (the client's own failures): at most one issue fails, a
+   * later one is a notice.
+   */
+  private addIssue(issue: DAixIssue): void {
+    const effect = aixIssueFails(issue) && this.#hasFailedIssue ? 'notice' : issue.effect;
+    this.S._textFragmentIndex = null;
+    this._pushFragment(createAixIssueContentFragment({ ...issue, effect, atMs: issue.atMs ?? (Date.now() - this.wallStartTs) }));
   }
 
   async setClientRetrying(strategy: 'reconnect' | 'resume', errorMessage: string, attempt: number, maxAttempts: number, delayMs: number, causeHttp?: number, causeConn?: string) {
@@ -289,7 +342,7 @@ export class ContentReassembler {
       rClearStrategy: strategy === 'reconnect' ? 'all' // client starts from scratch, clear everything
         : 'none', // [resume]: TODO: UNVERIFIED - keep everything assuming the next streaming is incremental (akin to the server-side continuation?)
       reason: strategy === 'resume' ? `Resuming - ${errorMessage}` : `Reconnecting - ${errorMessage}`,
-      attempt, maxAttempts, delayMs, causeHttp, causeConn,
+      attempt, maxAttempts, phase: 'waiting', delayMs, causeHttp, causeConn,
     });
   }
 
@@ -304,44 +357,37 @@ export class ContentReassembler {
 
     this.isProcessing = true;
 
-    // schedule processing as a promise chain
-    // Key insight: the .then modifies the processingPromise in place, so we can chain it
-    this.processingPromise = this.processingPromise.then(() => this.#processWireBacklog());
-
-    // NOTE: we let errors propagate to the caller, as here we're too down deep to handle them
-    // .catch((error) => console.error('ContentReassembler: processing error', error));
+    // schedule processing as a promise chain, which never rejects: a rejected link would skip every later one, and the
+    // processing flag would stay set (waitForWireComplete relies on both)
+    this.processingPromise = this.processingPromise
+      .then(() => this.#processWireBacklog())
+      .catch((error) => console.error('[ContentReassembler] processing chain error', error));
   }
 
   async #processWireBacklog(): Promise<void> {
-    // try...finally does not stop the error propagation (grat because we handle errors in the caller)
-    // but allows this to continue processing the backlog
     try {
 
       while (this.#hasBacklog && !this.#wireIsAborted) {
 
         // worker function, may be sync or async
         const particle = this.wireParticlesBacklog.shift()!;
-        await this.#reassembleParticle(particle);
+        try {
+          await this.#reassembleParticle(particle);
+        } catch (error) {
+          // [Error Channel 2] particle-PROCESSING errors (see the channel map in aix.client.errors.ts): the particle may have
+          // carried content, now lost - a record that fails the generation; the backlog goes on
+          console.warn('[ContentReassembler] particle processing failed', { error, particle });
+          this.addIssue(aixClassifyReassemblyError(error));
+        }
 
-        // signal all updates
-        await this.onStreamingUpdate?.(this.S, this.updateContentStarted ||= this.S.fragments.length > 0);
+        // signal all updates; a failing update callback is the caller's problem, not the generation's: logged, no record
+        try {
+          await this.onStreamingUpdate?.(this.S, this.updateContentStarted ||= this.S.fragments.length > 0);
+        } catch (error) {
+          console.error('[ContentReassembler] update callback failed', error);
+        }
 
       }
-
-    } catch (error) {
-
-      //
-      // [Error Channel 2] Classify/display particle-PROCESSING errors (see channel map in aix.client.errors.ts;
-      // [Error Channel 1] transport/connection errors are handled by the stream-loop catch in aix.client.ts).
-      //
-      // NOTE: we cannot throw here as we are part of a detached promise chain
-      // READ the `aixClassifyReassemblyError` that explains this in detail
-      //
-      const showAsBold = !!this.S.fragments.length;
-      const { errorMessage } = aixClassifyReassemblyError(error, showAsBold);
-
-      this._appendReassemblyDevError(errorMessage, true);
-      await this.onStreamingUpdate?.(this.S, this.updateContentStarted ||= true)?.catch(console.error);
 
     } finally {
 
@@ -358,6 +404,11 @@ export class ContentReassembler {
 
   get #wireIsAborted(): boolean {
     return !!this.wireAbortSignal?.aborted;
+  }
+
+  /** An issue that failed the generation is stored. Read from the fragments, so a clearing retry reset takes it back with them */
+  get #hasFailedIssue(): boolean {
+    return this.S.fragments.some(f => isContentFragment(f) && isAixIssuePart(f.part) && aixIssueFails(f.part.issue));
   }
 
 
@@ -452,7 +503,7 @@ export class ContentReassembler {
           default:
             // noinspection JSUnusedLocalSymbols
             const _exhaustiveCheck: never = op;
-            this._appendUnknownParticleNotice(`unexpected PartParticleOp: ${JSON.stringify(op)}`);
+            this._appendWarnNotice(_UNKNOWN_PARTICLE, `unexpected PartParticleOp: ${JSON.stringify(op)}`);
         }
         break;
 
@@ -470,8 +521,13 @@ export class ContentReassembler {
           case 'end':
             this.onCGEnd(op);
             break;
-          case 'issue':
-            this.onCGIssue(op);
+          case 'aix-issue':
+            // [Aix.Issue Malformed Guard] the wire door: a record the readers could not read is not stored (they would throw on
+            // the live message, and the load repair would delete it). It is a particle this build cannot place: the notice
+            if (aixIssueIsWellFormed(op.issue))
+              this.addIssue(op.issue);
+            else
+              this._appendWarnNotice(_UNKNOWN_PARTICLE, `malformed aix-issue: ${JSON.stringify(op)}`);
             break;
           case 'aix-info':
             if (op.ait === 'flow-cont') {
@@ -489,7 +545,8 @@ export class ContentReassembler {
             this.onAixInfo(op); // creates a voidPlaceholder
             break;
           case 'aix-retry-reset':
-            await this._removeLastVoidPlaceholderDelayed();
+            if (op.phase !== 'started') // the attempt begins: its countdown is replaced at once
+              await this._removeLastVoidPlaceholderDelayed();
             this.onAixRetryReset(op); // creates a voidPlaceholder
             break;
           case 'set-metrics':
@@ -507,14 +564,14 @@ export class ContentReassembler {
           default:
             // noinspection JSUnusedLocalSymbols
             const _exhaustiveCheck: never = op;
-            this._appendUnknownParticleNotice(`unexpected ChatGenerateOp: ${JSON.stringify(op)}`);
+            this._appendWarnNotice(_UNKNOWN_PARTICLE, `unexpected ChatGenerateOp: ${JSON.stringify(op)}`);
         }
         break;
 
       default:
         // noinspection JSUnusedLocalSymbols
         const _exhaustiveCheck: never = op;
-        this._appendUnknownParticleNotice(`unexpected particle: ${JSON.stringify(op)}`);
+        this._appendWarnNotice(_UNKNOWN_PARTICLE, `unexpected particle: ${JSON.stringify(op)}`);
     }
   }
 
@@ -579,22 +636,18 @@ export class ContentReassembler {
       return;
     }
 
-    // if for some reason there's no ModelAuxVoidFragment, create one
+    // no ModelAuxVoidFragment to sign: create one - it ends the open text, as reasoning text does, so that text after it
+    // starts its own fragment after it instead of growing the one before
+    this.S._textFragmentIndex = null;
     const fragment = createModelAuxVoidFragment('reasoning', '', signature);
     this._pushFragment(fragment);
   }
 
   private onAddRedactedDataParcel({ _data }: Extract<AixWire_Particles.PartParticleOp, { p: 'trr_' }>): void {
 
-    // add to existing ModelAuxVoidFragment if possible
-    const currentFragment = this.S.fragments[this.S.fragments.length - 1];
-    if (currentFragment && isVoidFragment(currentFragment) && isModelAuxPart(currentFragment.part)) {
-      const appendedPart = { ...currentFragment.part, redactedData: [...(currentFragment.part.redactedData || []), _data] } satisfies DVoidModelAuxPart;
-      this._replaceFragmentAt(this.S.fragments.length - 1, { ...currentFragment, part: appendedPart });
-      return;
-    }
-
-    // create a new ModelAuxVoidFragment for redacted thinking
+    // one ModelAuxVoidFragment per redacted block, as the vendor sent it: never appended to the reasoning before it, so
+    // a stored fragment is one vendor block. It ends the open text, as reasoning text does
+    this.S._textFragmentIndex = null;
     const fragment = createModelAuxVoidFragment('reasoning', '', undefined, [_data]);
     this._pushFragment(fragment);
   }
@@ -626,7 +679,9 @@ export class ContentReassembler {
       };
       this._replaceFragmentAt(this.S.fragments.length - 1, { ...fragment, part: updatedPart });
     } else
-      this._appendReassemblyDevError('unexpected _fc particle without a preceding function-call');
+      // not a notice: the call these arguments belong to would stand complete with part of them, and be handed over as
+      // such. A processing failure: the record fails the message (#processWireBacklog), the stream goes on
+      throw new Error('function-call arguments arrived with no function call open');
   }
 
   private onAddCodeExecutionInvocation(cei: Extract<AixWire_Particles.PartParticleOp, { p: 'cei' }>): void {
@@ -698,8 +753,8 @@ export class ContentReassembler {
 
     } catch (error: any) {
       console.warn('[DEV] Failed to add inline audio to DBlobs:', { label: safeLabel, error, mimeType, size: base64Data.length });
-      // Add an error fragment instead
-      this._appendErrorFragment(`Failed to process audio: ${error?.message || 'Unknown error'}`, 'aix-audio-processing');
+      // an issue record instead: the response goes on, the audio is missing
+      this._addMediaIssue('audio', error);
     }
   }
 
@@ -726,7 +781,7 @@ export class ContentReassembler {
 
     } catch (error: any) {
       console.warn('[DEV] Failed to process inline video:', { label: safeLabel, error, mimeType, size: base64Data.length });
-      this._appendErrorFragment(`Failed to process video: ${error?.message || 'Unknown error'}`, 'aix-video-processing');
+      this._addMediaIssue('video', error);
     }
   }
 
@@ -744,10 +799,12 @@ export class ContentReassembler {
       let inputImage = await convert_Base64WithMimeType_To_Blob(inputBase64, inputType, 'ContentReassembler.onAppendInlineImage');
 
       // perform resize/type conversion if desired, and find the image dimensions
-      const shallConvert = GENERATED_IMAGES_CONVERT_TO_COMPRESSED && !this.skipImageCompression && !hintSkipResize && inputType === 'image/png';
+      const isTransparent = GENERATED_IMAGES_KEEP_TRANSPARENT_EXACT && inputType === 'image/png' && await imagePngBlobHasTransparency(inputImage);
+      const shallConvert = GENERATED_IMAGES_CONVERT_TO_COMPRESSED && !this.skipImageCompression && !hintSkipResize && inputType === 'image/png'
+        && !(isTransparent && PLATFORM_IMAGE_MIMETYPE === 'image/jpeg');
       const { blob: imageBlob, height: imageHeight, width: imageWidth } = await imageBlobTransform(inputImage, {
         convertToMimeType: shallConvert ? PLATFORM_IMAGE_MIMETYPE : undefined,
-        convertToLossyQuality: GENERATED_IMAGES_COMPRESSION_QUALITY,
+        convertToLossyQuality: isTransparent ? 1 : GENERATED_IMAGES_COMPRESSION_QUALITY,
         throwOnTypeConversionError: true,
         debugConversionLabel: `ContentReassembler(ii)`,
       });
@@ -788,8 +845,8 @@ export class ContentReassembler {
       this._pushFragment(zyncImageAssetFragmentWithLegacy);
     } catch (error: any) {
       console.warn('[DEV] Failed to add inline image to DBlobs:', { label, error, inputType, base64Length: inputBase64.length });
-      // User-visible error fragment so a silent dblob/resize failure doesn't look like "image just didn't arrive"
-      this._appendErrorFragment(`Failed to process image: ${error?.message || 'Unknown error'}`, 'aix-image-processing');
+      // a visible issue record, so a silent dblob/resize failure doesn't look like "image just didn't arrive"
+      this._addMediaIssue('image', error);
     }
   }
 
@@ -917,6 +974,10 @@ export class ContentReassembler {
 
     // This operation does not require removal of existing VoidPlaceholder fragments, as it recycles the last one if any
 
+    // A hosted operation ends the open text unit: text after it is the vendor's next text unit, so it starts its own
+    // fragment - render places the gap between the two, and a replay keeps the vendor's text boundaries
+    this.S._textFragmentIndex = null;
+
     // destructure
     const { text, mot, opId, state, parentOpId, iTexts, oTexts } = os;
 
@@ -954,10 +1015,6 @@ export class ContentReassembler {
 
       // New placeholder with initial opLog entry (root level = 0)
       this._pushFragment(createPlaceholderVoidFragment(text, undefined, undefined, [newEntry]));
-
-      // Placeholders don't affect text fragment indexing (push to end doesn't shift existing indices)
-      // NOTE: we could have placeholders breaking text accumulation into new fragments with `this.S._textFragmentIndex = null;`, however
-      // since placeholders are used a lot with hosted tool calls, this could lead to way too many fragments being created
       return;
     }
 
@@ -1117,9 +1174,9 @@ export class ContentReassembler {
   /// Rest of the data ///
 
   /**
-   * Stores raw termination data from the wire - classification deferred to finalizeReassembly()
+   * Stores raw termination data from the wire - facts only: every explanation arrived before it, as an aix-issue
    */
-  private onCGEnd({ terminationReason, tokenStopReason, tokenStopError }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'end' }>): void {
+  private onCGEnd({ terminationReason, tokenStopReason }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'end' }>): void {
     // Diagnostic: detect late 'end' particles overriding a prior termination (parser bug, replayed wire, or upstream advisory after a clean end).
     // Behavior unchanged - we still apply the override - but the warning makes the override visible client-side, mirroring the server-side
     // 'setDialectEnded ... (overriding)' warning in ChatGenerateTransmitter and the existing setClientAborted/setClientExcepted warnings here.
@@ -1128,107 +1185,54 @@ export class ContentReassembler {
 
     this.S.terminationReason = terminationReason;
     this.S.dialectStopReason = tokenStopReason;
-    // Vendor-composed stop error, surfaced as a complementary error fragment alongside the generic classification message
-    if (tokenStopError)
-      this._appendErrorFragment(tokenStopError);
-    // STOPGAP #1288 - REVERT with the typed errors (AIX-TODO-errors.md, "Stream mechanics"): this guesses "an error the vendor reported,
-    // on a stream that then closed without its final event" from three fields of the end. Two facts, neither implies the other;
-    // done properly the error is an issue of its own and the end only says how the read ended
-    if (tokenStopError && tokenStopReason === 'cg-issue' && terminationReason === 'done-dispatch-closed')
-      this._appendErrorFragment(_STREAM_ENDED_EARLY);
   }
 
   /**
-   * Termination -> what the stored message will carry: the stop reason (DMessageGenerator.tokenStopReason), and either an
-   * error fragment text or a display-only notice. No outcome is decided here: finalizeReassembly() reads it back from the
-   * message with messageTerminalOutcome(), so the LL result, the stored message and every surface share one function.
+   * The stored stop reason (DMessageGenerator.tokenStopReason), from the end facts. No outcome is decided here:
+   * finalizeReassembly() reads it back from the message with messageTerminalOutcome(), so the LL result, the stored message
+   * and every surface share one function. The explanations are the issue records, already stored.
    */
-  private _storedTermination(): { tsr: DMessageGenerator['tokenStopReason']; errorMessage?: string; notice?: string } {
+  private _storedStopReason(): DMessageGenerator['tokenStopReason'] {
     const { terminationReason: endReason, dialectStopReason: dialectTokenStopReason } = this.S;
 
     // -- Client-set terminations --
 
     if (endReason === 'done-client-aborted')
-      return { tsr: 'client-abort' };
+      return 'client-abort';
     if (endReason === 'issue-client-rpc')
-      return { tsr: 'issue' /* error fragment already appended by setClientExcepted() */ };
+      return 'issue';
 
     // -- Dialect-set dispatch terminations (model responded with an explicit stop reason at the end) --
 
     if (dialectTokenStopReason) {
       // one row per wire reason, shared with the edge: gcStopReasonRow in aix.wiretypes
       const stopRow = AixWire_Particles.gcStopReasonRow(dialectTokenStopReason);
-      // TODO: port to the new typed errors system, otherwise replace with the following code: the row's message becomes a fallback,
-      //       skipped when the stop arrived with its own text (today a Gemini filter stop, and an Anthropic refusal with details,
-      //       store two error fragments: the vendor's text and this generic one)
-      //   - ReassemblyState, false at init:  dialectStopExplained: boolean;
-      //   - onCGEnd, where dialectStopReason is set:  this.S.dialectStopExplained = !!tokenStopError || terminationReason === 'issue-dialect';
-      //   - here:  return { tsr: stopRow.stored, ...(stopRow.message && !this.S.dialectStopExplained && { errorMessage: stopRow.message }) };
       if (stopRow)
-        return { tsr: stopRow.stored, ...(stopRow.message && { errorMessage: stopRow.message }) };
+        return stopRow.stored;
       console.warn(`[ContentReassembler] Unmapped dialectStopReason: ${dialectTokenStopReason}. Falling back to terminationReason.`);
-    }
-
-    // -- Unexpected: no termination reason nor token stop reason --
-
-    if (endReason === undefined) {
-      // SEVERE - AIX BUG: either client terminations or an 'end' particle must be received
-      console.warn(`⚠️ [ContentReassembler] finished without 'terminationReason' - possible missing 'end' particle.`);
-      return { tsr: 'issue', errorMessage: 'Response may be incomplete - missing completion signal.' };
     }
 
     // -- Dispatch-set terminations: AixWire_Particles.CGEndReason --
 
     switch (endReason) {
       case 'done-dialect':
-        // the dialect said done without a stop reason (parser gap, or a gateway omitting finish_reason): completeness unknown, assumed
-        // complete - a dismissible warning notice, not an error fragment (error fragments are content and may reach the model)
-        console.warn(`⚠️ [ContentReassembler] termination by dialect without 'dialectStopReason' - possible dialect parser issue.`);
-        return { tsr: undefined, notice: 'Response may be incomplete - the finish reason was not provided by the model.' };
+        // the dialect said done without a stop reason (parser gap, or a gateway omitting finish_reason): completeness unknown,
+        // assumed complete; the executor sent its 'model-unfinished' notice
+        return undefined;
 
-      case 'done-dispatch-closed': // (!) VERY COMMON
-        // BROKEN - Stream EOF before the dialect sent a termination signal - provider closed the connection early
-        console.warn(`⚠️ [ContentReassembler] done-dispatch-closed without dialectStopReason - possible truncation`);
-        return { tsr: 'issue', errorMessage: _STREAM_ENDED_EARLY };
-
+      case undefined: // no end at all
+      case 'done-dispatch-closed': // (!) VERY COMMON - Stream EOF before the dialect sent a termination signal
       case 'done-dispatch-aborted':
-        // BROKEN - Infrastructure abort (not user-initiated) - dispatch connection severed
-        console.warn(`⚠️ [ContentReassembler] done-dispatch-aborted - connection lost, not user-initiated.`);
-        return { tsr: 'issue', errorMessage: 'Response interrupted - the server cancelled the request.' };
-
       case 'issue-dialect':
       case 'issue-dispatch-rpc':
-        return { tsr: 'issue' /* error fragments already added by upstream issue particles */ };
+        return 'issue';
 
       default:
-        // a termination this build does not know (a newer server): completeness unknown, assumed complete, as above
+        // a termination this build does not know (a newer server): completeness unknown, assumed complete
         const _exhaustiveCheck: never = endReason;
-        console.warn(`⚠️ [ContentReassembler] unmapped termination reason: ${endReason}`);
-        return { tsr: undefined, notice: 'Response may be incomplete - the end reason is unknown to this version of the app.' };
+        this._appendWarnNotice(_UNKNOWN_END, `unmapped termination reason: ${endReason}`);
+        return undefined;
     }
-  }
-
-  private onCGIssue({ issueId: _issueId /* Redundant as we add an Error Fragment already */, issueText, issueHint }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'issue' }> & { issueHint?: DMessageErrorPart['hint'] }): void {
-    // Diagnostic: detect issue particles arriving after a clean termination (e.g. OpenAI rate-limit advisory after response.completed).
-    // Behavior unchanged - the issue is still appended - but the warning surfaces that we are mutating a finished message.
-    if (this.S.terminationReason && this.S.terminationReason === 'done-dialect')
-      console.warn(`[DEV] [ContentReassembler] onCGIssue: appending issue after clean '${this.S.terminationReason}' (wire stop: ${this.S.dialectStopReason ?? 'none'}): ${issueText}`);
-
-    // NOTE: not sure I like the flow at all here
-    // there seem to be some bad conditions when issues are raised while the active part is not text
-    if (MERGE_ISSUES_INTO_TEXT_PART_IF_OPEN) {
-      const currentTextFragment = this.S._textFragmentIndex === null ? null
-        : this.S.fragments[this.S._textFragmentIndex];
-      if (currentTextFragment && isTextContentFragment(currentTextFragment)) {
-        const idx = this.S._textFragmentIndex!;
-        this._replaceFragmentAt(idx, {
-          ...currentTextFragment,
-          part: { ...currentTextFragment.part, text: currentTextFragment.part.text + (currentTextFragment.part.text ? '\n' : ' ') + issueText },
-        });
-        return;
-      }
-    }
-    this._appendErrorFragment(issueText, issueHint);
   }
 
   private onAixInfo({ ait, text }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'aix-info' }>): void {
@@ -1239,7 +1243,7 @@ export class ContentReassembler {
     }));
   }
 
-  private onAixRetryReset({ rScope, rClearStrategy, attempt, maxAttempts, delayMs, reason, causeHttp, causeConn, calm }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'aix-retry-reset' }>): void {
+  private onAixRetryReset({ rScope, rClearStrategy, attempt, maxAttempts, phase: sentPhase, delayMs, reason, causeHttp, causeConn, calm }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'aix-retry-reset' }>): void {
     const _prevFragments = DEBUG_FLOW ? this.S.fragments.length : 0;
     switch (rClearStrategy) {
       case 'none':
@@ -1249,9 +1253,9 @@ export class ContentReassembler {
 
       case 'since-checkpoint':
         // atomic restore: to the last continuation checkpoint ('flow-cont'), keeping the turns before the failed one; with no
-        // checkpoint this is the first turn, and restarting the answer from the initial state is the intended reset
+        // checkpoint this is the first turn, and restarting the answer from the initial state is the intended reset.
+        // The backlog is left alone: what is queued behind the reset belongs to the next attempt
         Object.assign(this.S, structuredClone(this.checkpointState ?? this.initialState));
-        this.wireParticlesBacklog.length = 0; // should have been drained/completed already
         if (DEBUG_FLOW) console.log(`[DEV] [flow] retry-reset ${rScope}: since-checkpoint (${_prevFragments} -> ${this.S.fragments.length} fragments) - ${reason}`);
         break;
 
@@ -1259,7 +1263,6 @@ export class ContentReassembler {
         // full wipe for reconnect scenarios (L4 client reconnect)
         Object.assign(this.S, structuredClone(this.initialState));
         this.checkpointState = undefined;
-        this.wireParticlesBacklog.length = 0; // should have been drained/completed already
         if (DEBUG_FLOW) console.log(`[DEV] [flow] retry-reset ${rScope}: all (${_prevFragments} -> 0 fragments, checkpoint discarded) - ${reason}`);
         break;
 
@@ -1274,9 +1277,10 @@ export class ContentReassembler {
       this._spliceFragment(idx);
 
     // -> ph: show retry status
-    const retryMessage =  delayMs > 0
-      ? `${reason ? `${reason} - ` : ''}${_RETRY_COUNTDOWN}${Math.round(delayMs / 100) / 10}s - ${attempt}/${maxAttempts}`
-      : `Connection failed (${attempt} attempts)`;
+    const phase = sentPhase ?? (delayMs > 0 ? 'waiting' : 'gave-up'); // a server older than `phase` says it with delayMs
+    const retryMessage = phase !== 'gave-up'
+      ? `${reason ? `${reason} - ` : ''}${_RETRY_PENDING}${phase === 'started' ? 'now' : `in ${Math.round(delayMs / 100) / 10}s`} - ${attempt}/${maxAttempts}`
+      : `${reason ? `${reason} - ` : ''}Gave up after ${attempt} attempts`; // as the operation retry's last status reads (finalizeReassembly): a rate limit that ran out is no failed connection
     this._pushFragment(createPlaceholderVoidFragment(retryMessage, undefined, {
       ctl: 'ec-retry',
       rScope: rScope,
@@ -1285,7 +1289,7 @@ export class ContentReassembler {
       ...(causeConn ? { rCauseConn: causeConn } : undefined),
       ...(calm && { rCalm: true }),
     }));
-    this.retrySettlesOnOutput = delayMs > 0 && attempt < maxAttempts;
+    this.retrySettlesOnOutput = phase !== 'gave-up' && attempt < maxAttempts;
   }
 
   private onMetrics({ metrics }: Extract<AixWire_Particles.ChatGenerateOp, { cg: 'set-metrics' }>): void {
@@ -1311,7 +1315,7 @@ export class ContentReassembler {
     // validate the handle
     const knownUht = handle?.uht === 'vnd.oai.responses' || handle?.uht === 'vnd.gem.interactions';
     if (!knownUht || !handle?.runId || handle.createdAt === undefined || handle.expiresAt === undefined) {
-      this._appendReassemblyDevError(`Invalid response handle received: ${JSON.stringify(handle)}`);
+      this._appendWarnNotice(_UNAPPLIED_PARTICLE, `Invalid response handle received: ${JSON.stringify(handle)}`);
       return;
     }
 
@@ -1351,26 +1355,16 @@ export class ContentReassembler {
 
   // utility
 
-  private _appendReassemblyDevError(errorText: string, omitPrefix?: boolean): void {
-    if (ELLIPSIZE_DEV_ISSUE_MESSAGES) {
-      const excess = errorText.length - ELLIPSIZE_DEV_ISSUE_MESSAGES;
-      const truncationMessage = `\n\n ... (truncated ${excess?.toLocaleString()} characters) ... \n\n`;
-      if (excess > 0)
-        errorText = ellipsizeMiddle(errorText, ELLIPSIZE_DEV_ISSUE_MESSAGES - truncationMessage.length, truncationMessage);
-    }
-    this._appendErrorFragment((omitPrefix ? '' : 'AIX Content Reassembler: ') + errorText);
+  /** Input this build cannot place (see the texts at the top): a warn notice at its stream position, the stream goes on */
+  private _appendWarnNotice(text: string, detail: string): void {
+    console.warn(`⚠️ [ContentReassembler] ${detail}`);
+    this.S._textFragmentIndex = null;
+    this._pushFragment(createPlaceholderVoidFragment(text, 'notice', undefined, undefined, ellipsizeMiddle(detail, ELLIPSIZE_DEV_ISSUE_MESSAGES, ' ... '), undefined, 'warn'));
   }
 
-  /** A particle this build does not know (a newer server): a warn notice, not an error fragment - the response may well be complete. */
-  private _appendUnknownParticleNotice(particleText: string): void {
-    console.warn(`⚠️ [ContentReassembler] ${particleText}`);
-    this.S._textFragmentIndex = null;
-    this._pushFragment(createPlaceholderVoidFragment('Part of the response is unknown to this version of the app.', 'notice', undefined, undefined, ellipsizeMiddle(particleText, ELLIPSIZE_DEV_ISSUE_MESSAGES, ' ... '), undefined, 'warn'));
-  }
-
-  private _appendErrorFragment(errorText: string, errorHint?: DMessageErrorPart['hint']): void {
-    this._pushFragment(createErrorContentFragment(errorText, errorHint));
-    this.S._textFragmentIndex = null;
+  /** A generated media item that could not be processed: the response goes on, the item is lost */
+  private _addMediaIssue(kind: 'image' | 'audio' | 'video', error: any): void {
+    this.addIssue(aixIssue('aix-media', 'lost', { text: `The generated ${kind} could not be processed.`, causeCode: kind, detail: error?.message || 'Unknown error' }));
   }
 
 }

@@ -13,10 +13,12 @@ import { FormSliderControl } from '~/common/components/forms/FormSliderControl';
 import { FormSwitchControl } from '~/common/components/forms/FormSwitchControl';
 import { FormTextField } from '~/common/components/forms/FormTextField';
 import { InlineError } from '~/common/components/InlineError';
+import { llmChatPricing_enumValueMultiplier } from '~/common/stores/llms/llms.pricing';
 import { webGeolocationRequest } from '~/common/util/webGeolocationUtils';
 
 import { AnthropicSkillsConfig } from './AnthropicSkillsConfig';
 import { OpenRouterWebToolsConfig } from './OpenRouterWebToolsConfig';
+import { TooltipOutlined } from '~/common/components/TooltipOutlined';
 
 
 const _UNSPECIFIED = '_UNSPECIFIED' as const;
@@ -34,7 +36,8 @@ const _antEffortOptions = [
 ] as const;
 
 const _gemEffortOptions = [
-  { value: 'high', label: 'High', description: 'Maximum reasoning depth' } as const,
+  { value: 'xhigh', label: 'X-High', description: 'Deepest reasoning' } as const,
+  { value: 'high', label: 'High', description: 'Deep reasoning' } as const,
   { value: 'medium', label: 'Medium', description: 'Balanced reasoning' } as const,
   { value: 'low', label: 'Low', description: 'Quick responses' } as const,
   { value: 'minimal', label: 'Minimal', description: 'Fastest, least reasoning' } as const,
@@ -95,11 +98,12 @@ const _oaiReasoningModeLegacyOptions = [
   { value: 'standard', label: 'Standard', description: 'Regular reasoning' } as const,
 ] as const;
 
+// the price follows per model, from the parameter spec over the registry (llmChatPricing_enumValueMultiplier)
 const _oaiServiceTierOptions = [
   { value: _UNSPECIFIED, label: 'Standard', description: 'Standard processing' } as const,
-  { value: 'flex', label: 'Flex', description: 'Slower, half price' } as const,
-  { value: 'fast', label: 'Fast', description: 'Up to 2.5x faster, 2x price' } as const,
-  { value: 'ultrafast', label: 'Ultrafast', description: 'Up to 6x faster, 6x price' } as const,
+  { value: 'flex', label: 'Flex', description: 'Slower' } as const,
+  { value: 'fast', label: 'Fast', description: 'Up to 2.5x faster' } as const,
+  { value: 'ultrafast', label: 'Ultrafast', description: 'Up to 6x faster' } as const,
 ] as const;
 
 const _verbosityOptions = [
@@ -193,6 +197,16 @@ const _antWebFetchOptions = [
   { value: _UNSPECIFIED, label: 'Off', description: 'Disabled (default)' },
 ] as const;
 
+const _deepseekWebSearchOptions = [
+  { value: 'auto', label: 'On', description: 'Search and cite; deeper with thinking on' },
+  { value: _UNSPECIFIED, label: 'Off', description: 'Disabled (default)' },
+] as const;
+
+const _deepseekReadUrlOptions = [
+  { value: 'auto', label: 'On', description: 'Read the links in the message' },
+  { value: _UNSPECIFIED, label: 'Off', description: 'Disabled (default)' },
+] as const;
+
 // const _moonshotWebSearchOptions = [
 //   { value: 'auto', label: 'On', description: 'Enable Kimi $web_search ($0.005 per search)' },
 //   { value: _UNSPECIFIED, label: 'Off', description: 'Disabled (default)' },
@@ -272,6 +286,7 @@ export function LLMParametersEditor(props: {
     // bare on/off web_search), relabel that lone level as a plain "On" (the "Off" entry is kept as-is).
     const ws = llmParametersFilterEffortOptions(_webSearchContextOptions, modelParamSpec['llmVndOaiWebSearchContext'], 'llmVndOaiWebSearchContext');
     const wsOnOff = ws?.filter(o => o.value !== _UNSPECIFIED).length === 1;
+    const tierSpec = modelParamSpec['llmVndOaiServiceTier'];
     return {
       antEffortOptions: llmParametersFilterEffortOptions(_antEffortOptions, modelParamSpec['llmVndAntEffort'], 'llmVndAntEffort'),
       gemEffortOptions: llmParametersFilterEffortOptions(_gemEffortOptions, modelParamSpec['llmVndGemEffort'], 'llmVndGemEffort'),
@@ -279,7 +294,10 @@ export function LLMParametersEditor(props: {
       gemImageSizeOptions: llmParametersFilterEffortOptions(_geminiImageSizeOptions, modelParamSpec['llmVndGeminiImageSize'], 'llmVndGeminiImageSize'),
       oaiEffortOptions: llmParametersFilterEffortOptions(_oaiEffortOptions, modelParamSpec['llmVndOaiEffort'], 'llmVndOaiEffort'),
       miscEffortOptions: llmParametersFilterEffortOptions(_miscEffortOptions, modelParamSpec['llmVndMiscEffort'], 'llmVndMiscEffort'),
-      oaiServiceTierOptions: llmParametersFilterEffortOptions(_oaiServiceTierOptions, modelParamSpec['llmVndOaiServiceTier'], 'llmVndOaiServiceTier'),
+      oaiServiceTierOptions: llmParametersFilterEffortOptions(_oaiServiceTierOptions, tierSpec, 'llmVndOaiServiceTier')?.map(o => {
+        const m = o.value !== _UNSPECIFIED && tierSpec && llmChatPricing_enumValueMultiplier(tierSpec, o.value);
+        return !m ? o : { ...o, description: `${o.description}, ${m === 0.5 ? 'half' : `${m}x`} price` };
+      }) ?? null,
       oaiWebSearchOptions: ws?.map(o => (wsOnOff && o.value !== _UNSPECIFIED) ? { ...o, label: 'On' } : o) ?? null,
     };
   }, [modelParamSpec]);
@@ -289,9 +307,8 @@ export function LLMParametersEditor(props: {
   const allParameters = getAllModelParameterValues(props.baselineParameters, props.parameters);
   const {
     llmResponseTokens = LLMImplicitParametersRuntimeFallback.llmResponseTokens, // fallback for undefined, result is number | null
-    llmTemperature, // null: no temperature, number: temperature value, undefined: shall not happen, we treat is similarly to null
+    llmTemperature, // number: sent, unless the control is locked; null: the model takes none; undefined: not set - neither is sent, and the vendor's default applies
     llmForceNoStream,
-    llmVndAnt1MContext,
     llmVndAntCodeSandbox,
     llmVndAntEffort,
     llmVndAntInfSpeed,
@@ -302,6 +319,8 @@ export function LLMParametersEditor(props: {
     llmVndAntWebFetchMaxUses,
     llmVndAntWebSearch,
     llmVndAntWebSearchMaxUses,
+    llmVndDeepseekReadUrl,
+    llmVndDeepseekWebSearch,
     llmVndGemEffort,
     llmVndGeminiAgentViz,
     llmVndGeminiAspectRatio,
@@ -370,8 +389,9 @@ export function LLMParametersEditor(props: {
   const antThinkingEnabled_Adaptive = antThinkingEnabled && llmVndAntThinkingBudget === -1;
   const antThinkingShown = _antThinkingDefined && !modelParamSpec['llmVndAntThinkingBudget']?.hidden;
   const antThinkingAdaptiveOnly = modelParamSpec['llmVndAntThinkingBudget']?.initialValue === -1; // 4.6+ adaptive sentinel: a Thinking switch, not a budget slider
-  const antInfSpeedTier = modelParamSpec['llmVndAntInfSpeed']?.enumValues?.[0];
-  const antInfSpeedMult = antInfSpeedTier && DModelParameterRegistry['llmVndAntInfSpeed'].enumPriceMultiplier?.[antInfSpeedTier];
+  const antInfSpeedSpec = modelParamSpec['llmVndAntInfSpeed'];
+  const antInfSpeedTier = antInfSpeedSpec?.enumValues?.[0];
+  const antInfSpeedMult = antInfSpeedSpec && antInfSpeedTier && llmChatPricing_enumValueMultiplier(antInfSpeedSpec, antInfSpeedTier);
 
   const gemThinkingAuto = llmVndGeminiThinkingBudget === undefined;
   const gemThinkingOff = llmVndGeminiThinkingBudget === 0;
@@ -388,6 +408,9 @@ export function LLMParametersEditor(props: {
   // [2026-07-09, OpenAI] reasoning models unlock temperature at effort 'none' (mirrors the hotfixOmitTemperature bypass in aix.client)
   const oaiTempUnlockedByNoReasoning = !!props.parameterOmitTemperature && llmVndOaiEffort === 'none';
 
+  // locked on the models that take no temperature (LLM_IF_NoTemperature, unless effort 'none' unlocks it), and while Anthropic thinking is on
+  const tempLocked = (!!props.parameterOmitTemperature && !oaiTempUnlockedByNoReasoning) || antThinkingEnabled;
+
   return <>
 
     {!(props.simplified && props.parameterOmitTemperature) && <FormSliderControl
@@ -400,27 +423,40 @@ export function LLMParametersEditor(props: {
                 : llmTemperature > 1 ? 'Extra hot ♨️'
                   : llmTemperature > 0.67 ? 'Larger freedom' : 'Creativity'
       }
-      disabled={(props.parameterOmitTemperature && !oaiTempUnlockedByNoReasoning) /* set when LLM_IF_HOTFIX_NoTemperature, unless effort 'none' unlocks it */ || antThinkingEnabled}
+      disabled={tempLocked}
       min={0}
       max={overheat ? 2 : 1}
       step={0.1}
       defaultValue={0.5 /* FIXME: this wasn't FALLBACK_LLM_PARAM_TEMPERATURE, but we shall not need this */}
-      valueLabelDisplay={props.parameters?.llmTemperature === undefined || antThinkingEnabled ? 'auto' : 'on'} // detect user-overridden or not
-      value={llmTemperature ?? ( // nullish: single thumb when interactive (unlocked), collapsed two-thumb 'empty' look only when disabled - an array on a live slider becomes a range control
-        oaiTempUnlockedByNoReasoning ? 0.5 // default when unlocked by OpenAI + effort 'none'
+      valueLabelDisplay={typeof llmTemperature !== 'number' ? 'off' // no value is sent: none to show
+        : props.parameters?.llmTemperature === undefined || antThinkingEnabled ? 'auto' : 'on'} // detect user-overridden or not
+      value={llmTemperature ?? ( // nullish: single thumb when interactive (not set, or unlocked), collapsed two-thumb 'empty' look only when disabled - an array on a live slider becomes a range control
+        !tempLocked ? 0.5 // where the thumb rests while no temperature is sent
           : overheat ? [1, 1] : [0.5, 0.5]
       )}
       onChange={value => onChangeParameter({ llmTemperature: Array.isArray(value) ? value[0] : value })}
+      styleNoTrack={typeof llmTemperature !== 'number'} // no value is sent: no filled track
+      startAdornment={
+        // the only way back to no temperature: any touch of the slider sets a value
+        <TooltipOutlined title='Model default'>
+          <IconButton
+            disabled={props.parameters?.llmTemperature === undefined}
+            onClick={() => onRemoveParameter('llmTemperature')} sx={{ ml: -1, mr: 1.5 }}
+          >
+            <ClearIcon />
+          </IconButton>
+        </TooltipOutlined>
+      }
       endAdornment={
-        <Tooltip arrow disableInteractive title={overheat ? 'Disable LLM Overheating' : 'Increase Max LLM Temperature to 2'} sx={{ p: 1 }}>
+        <TooltipOutlined title={overheat ? 'Disable LLM Overheating' : 'Increase Max LLM Temperature to 2'}>
           <IconButton
             disabled={!showOverheatButton}
             variant={overheat ? 'soft' : 'plain'} color={overheat ? 'danger' : 'neutral'}
-            onClick={handleOverheatToggle} sx={{ ml: 2 }}
+            onClick={handleOverheatToggle} sx={{ ml: 1.5, mr: -1 }}
           >
             <LocalFireDepartmentIcon />
           </IconButton>
-        </Tooltip>
+        </TooltipOutlined>
       }
     />}
 
@@ -499,7 +535,7 @@ export function LLMParametersEditor(props: {
     {showParam('llmVndGemEffort') && gemEffortOptions && (
       <FormSelectControl
         title='Thinking Level'
-        tooltip='Controls internal reasoning depth. When unset, the model decides dynamically.'
+        tooltip='Controls internal reasoning depth. When unset, uses the model default.'
         value={llmVndGemEffort ?? _UNSPECIFIED}
         onChange={(value) => {
           if (value === _UNSPECIFIED || !value) onRemoveParameter('llmVndGemEffort');
@@ -676,19 +712,6 @@ export function LLMParametersEditor(props: {
       <AnthropicSkillsConfig llmVndAntSkills={llmVndAntSkills} onChangeParameter={onChangeParameter} onRemoveParameter={onRemoveParameter} />
     )}
 
-    {showParam('llmVndAnt1MContext') && (
-      <FormSwitchControl
-        title='1M Context Window (Beta)'
-        description='Enable 1M token context'
-        tooltip='Enables the 1M token context window with premium pricing for &gt;200K input tokens. - https://docs.claude.com/en/docs/build-with-claude/context-windows#1m-token-context-window'
-        checked={!!llmVndAnt1MContext}
-        onChange={checked => {
-          if (!checked) onRemoveParameter('llmVndAnt1MContext');
-          else onChangeParameter({ llmVndAnt1MContext: true });
-        }}
-      />
-    )}
-
     {/* Anthropic Fast Mode - currently hidden via parameterSpec.hidden */}
     {showParam('llmVndAntInfSpeed') && (
       <FormSwitchControl
@@ -705,6 +728,32 @@ export function LLMParametersEditor(props: {
 
 
     {/* Gemini [effort, ... ] */}
+
+    {showParam('llmVndDeepseekWebSearch') && (
+      <FormSelectControl
+        title='Web Search'
+        tooltip='DeepSeek searches the web and cites its sources. With thinking on it works over several steps: it searches, opens pages and finds text in them. Next to tools of its own, a simpler search runs in its place: results, no citations.'
+        value={llmVndDeepseekWebSearch ?? _UNSPECIFIED}
+        onChange={(value) => {
+          if (value === _UNSPECIFIED || !value || value === 'off') onRemoveParameter('llmVndDeepseekWebSearch');
+          else onChangeParameter({ llmVndDeepseekWebSearch: value });
+        }}
+        options={_deepseekWebSearchOptions}
+      />
+    )}
+
+    {showParam('llmVndDeepseekReadUrl') && (
+      <FormSelectControl
+        title='Read URL'
+        tooltip='DeepSeek reads the pages linked in your last message, up to 10. With thinking and Web Search both on, the search opens the links itself.'
+        value={llmVndDeepseekReadUrl ?? _UNSPECIFIED}
+        onChange={(value) => {
+          if (value === _UNSPECIFIED || !value || value === 'off') onRemoveParameter('llmVndDeepseekReadUrl');
+          else onChangeParameter({ llmVndDeepseekReadUrl: value });
+        }}
+        options={_deepseekReadUrlOptions}
+      />
+    )}
 
     {showParam('llmVndGeminiThinkingBudget') && (
       <FormSliderControl

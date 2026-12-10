@@ -13,7 +13,7 @@ Built with tRPC, it manages the lifecycle of AI-generated content from request t
 - Content Generation
   - Multi-Modal streaming/non-streaming
   - Throttled batching and error handling
-  - Server-side timeout/retry
+  - Server-side retry: the upstream connect (network failures; HTTP 429 rate limits, 502, 503, 529), and the dispatch on a transient in-band error
 - Function Calling and Code Execution
 - Complex AI Workflows (future)
 - Embeddings / Information Retrieval / Image Manipulation (future)
@@ -71,8 +71,8 @@ The subsystem comprises three main components:
 3. AI Provider Interaction: AIX Server communicates with AI Provider (streaming or non-streaming)
 4. Data Decoding, Transformation and Transmission: AIX Server sends AixWire_Particles to AIX Client (see [AIX-ingestion.md](AIX-ingestion.md))
 5. Client-side Processing: Client's ContentReassembler processes AixWire_Particles into a list (likely a single) of multi-fragment (DMessageContentFragment[]) messages
-6. Completion: AIX Server sends 'done' control message, AIX Client finalizes data update
-7. Error Handling: AIX Server sends specific error messages when necessary
+6. Completion: AIX Server sends the `end` control particle (the termination reason, and the stop reason when known), AIX Client finalizes data update
+7. Error Handling: each failure is one `DAixIssue` record (`src/modules/aix/shared/aix.issues.ts`), sent live in an `aix-issue` particle (or built by the client for a throw) and stored as an `aix.issue` part: [aix/AIX-TODO-errors.md](aix/AIX-TODO-errors.md). Any failure is reproduced on demand with `tools/develop/aix-failure-simulator` (see its README)
 
 ## 2. Files and Folders
 
@@ -113,10 +113,9 @@ sequenceDiagram
     AIX Server ->> AIX Server: Prepare Dispatch (Upstream request, demux, parsing)
 
     alt Dispatch Preparation Error
-        AIX Server ->> AIX Client: Send `dispatch-prepare` error message
+        AIX Server ->> AIX Client: Send a `dispatch-prepare` aix-issue, then the end
     else Dispatch Fetch
         AIX Server ->> AI Provider: Send AI-provider specific stream/non-stream request
-        AIX Server ->> AIX Client: Send 'start' control message
         AIX Server ->> PartTransmitter: Initialize part particle serialization
 
         alt Streaming AI Provider
@@ -144,7 +143,7 @@ sequenceDiagram
             end
             AIX Server ->> AIX Client: Send all AixWire_PartParticles
         end
-        AIX Server ->> AIX Client: Send 'done' control message
+        AIX Server ->> AIX Client: Send the `end` control particle (termination and stop reasons)
         loop For each received batch of particles
             AIX Client ->> AIX Client: ContentReassembler processes particles into DMessage*Part
             alt DMessageTextPart
@@ -155,8 +154,8 @@ sequenceDiagram
                 AIX Client ->> AIX Client: Process tool invocation (dev only)
             else DMessageToolResponsePart
                 AIX Client ->> AIX Client: Process tool response (dev only)
-            else DMessageErrorPart
-                AIX Client ->> AIX Client: Display error message
+            else DMessageAixIssuePart
+                AIX Client ->> AIX Client: Display the issue record
             else DMessageDocPart
                 AIX Client ->> AIX Client: Process and display document
             else DVoidPlaceholderPart
@@ -167,16 +166,19 @@ sequenceDiagram
     end
 
     alt Error Handling
-        AIX Server ->> AIX Client: Send 'error' specific control messages
+        AIX Server ->> AIX Client: Send 'aix-issue' control particles, live, before the end
     end
 
-    note over AIX Server, AI Provider: Server-side Timeout/Retry mechanism
-    loop Retry on timeout (server-side)
+    note over AIX Server, AI Provider: Server-side retries, each announced by 'aix-retry-reset' particles
+    loop Connect retry (network failure, HTTP 429 rate limit, 502, 503, 529)
         AIX Server ->> AI Provider: Retry request
     end
+    loop Operation retry (transient in-band error, classified by the parser)
+        AIX Server ->> AI Provider: Re-run the dispatch
+    end
 
-    note over AIX Client: Client-side Timeout mechanism
-    AIX Client ->> AIX Client: Timeout if no response received within set time
+    note over AIX Client: No client timeout, no client retry
+    AIX Client ->> AIX Client: A throw out of the stream, other than a Stop, becomes the record that fails the generation
 ```
 
 ---

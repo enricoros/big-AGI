@@ -41,6 +41,24 @@ export function isChunkLoadError(error: unknown): boolean {
     || (message.includes('Loading CSS chunk') && message.includes('failed'));
 }
 
+/**
+ * A dynamic import that survives a network blip: a chunk that did not arrive is asked for again after 1 s, then after
+ * 3 s more, and the last failure stands. Not retried: a module that threw, and a request that was slow to fail (the
+ * bundler's 120 s timeout), where the caller's fallback is already overdue.
+ */
+export async function importRetry<T>(load: () => Promise<T>): Promise<T> {
+  for (const waitMs of [1000, 3000]) {
+    const startedAt = Date.now();
+    try {
+      return await load();
+    } catch (error) {
+      if (!isChunkLoadError(error) || Date.now() - startedAt > 10_000) throw error;
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+  }
+  return load();
+}
+
 
 /**
  * Present an error to the user in a human-readable format.

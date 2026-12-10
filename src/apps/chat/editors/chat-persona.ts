@@ -1,5 +1,6 @@
 import { aixChatGenerateContent_DMessage_FromConversation, AixChatGenerateContent_DMessageGuts, aixOutcomeIsSuccess } from '~/modules/aix/client/aix.client';
 import { autoChatFollowUps } from '~/modules/aifn/auto-chat-follow-ups/autoChatFollowUps';
+import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 import { autoConversationTitle } from '~/modules/aifn/autotitle/autoTitle';
 
 import { DConversationId, splitSystemMessageFromHistory } from '~/common/stores/chat/chat.conversation';
@@ -7,7 +8,6 @@ import type { DLLMId } from '~/common/stores/llms/llms.types';
 import { AudioGenerator } from '~/common/util/audio/AudioGenerator';
 import { ConversationsManager } from '~/common/chat-overlay/ConversationsManager';
 import { DMessage, MESSAGE_FLAG_NOTIFY_COMPLETE, messageWasInterruptedAtStart } from '~/common/stores/chat/chat.message';
-import { getLabsHighPerformance } from '~/common/stores/store-ux-labs';
 
 import { PersonaChatMessageSpeak } from './persona/PersonaChatMessageSpeak';
 import { getChatAutoAI, getChatThinkingPolicy, getIsNotificationEnabledForModel } from '../store-app-chat';
@@ -52,8 +52,6 @@ export async function runPersonaOnConversationHead(
     },
   );
 
-  const parallelViewCount = getLabsHighPerformance() ? 0 : getInstantAppChatPanesCount();
-
   // ai follow-up operations (fire/forget)
   const { autoSpeak, autoSuggestDiagrams, autoSuggestHTMLUI, autoSuggestQuestions, autoTitleChat } = getChatAutoAI();
 
@@ -71,7 +69,7 @@ export async function runPersonaOnConversationHead(
     chatHistory,
     'conversation',
     conversationId,
-    { abortSignal: abortController.signal, throttleParallelThreads: parallelViewCount },
+    { abortSignal: abortController.signal, throttleParallelThreads: aixThrottleUnits(getInstantAppChatPanesCount()) },
     (messageOverwrite: AixChatGenerateContent_DMessageGuts, messageComplete: boolean) => {
 
       // Note: there was an abort check here, but it removed the last packet, which contained the cause and final text.

@@ -7,17 +7,17 @@ import { persist } from 'zustand/middleware';
 
 import type { DOpenRouterServiceSettings } from '~/modules/llms/vendors/openrouter/openrouter.vendor';
 import type { IModelVendor } from '~/modules/llms/vendors/IModelVendor';
-import { createDLLMUserClone, createDLLMUserCustom, getDLLMCloneId } from '~/modules/llms/llm.client';
+import { createDLLMUserClone, createDLLMUserCustom, findDLLMUserCustomByRef, getDLLMCloneId } from '~/modules/llms/llm.client';
 import { findModelVendor, type ModelVendorId } from '~/modules/llms/vendors/vendors.registry';
 
 import { hasKeys } from '~/common/util/objectUtils';
 import { toLocalDateYYYYMMDD } from '~/common/util/timeUtils';
 
 import type { DModelDomainId } from './model.domains.types';
-import type { DModelsService, DModelsServiceId } from './llms.service.types';
+import type { DModelsService, DModelsServiceAccessStatus, DModelsServiceId } from './llms.service.types';
 import type { DModelsChangelogEntry, DModelsChangelogVia } from './llms.changelog';
 import { DLLM, DLLMId, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision } from './llms.types';
-import { DModelParameterId, DModelParameterRegistry, DModelParameterValues, LLMImplicitParametersRuntimeFallback } from './llms.parameters';
+import { DModelParameterId, DModelParameterRegistry, DModelParameterValues, LLMImplicitParameterIds } from './llms.parameters';
 import { createLlmsAssignmentsSlice, LlmsAssignmentsActions, LlmsAssignmentsSlice, LlmsAssignmentsState, llmsAssignmentsPruneStale } from './store-llms-domains_slice';
 import { llmsDiffServiceModels, llmsChangelogPruneEntries } from './llms.changelog';
 import { getDomainModelConfiguration } from './hooks/useModelDomain';
@@ -62,6 +62,7 @@ interface LlmsRootActions {
   updateServiceLabel: (id: DModelsServiceId, label: string, allowEmpty?: boolean) => void;
   updateServiceSettings: <TServiceSettings>(id: DModelsServiceId, partialSettings: Partial<TServiceSettings>) => void;
   stampServiceDefs: (id: DModelsServiceId, defsV: string) => void;
+  setServiceAccessStatus: (id: DModelsServiceId, accessStatus: DModelsServiceAccessStatus | undefined) => void;
 
   setConfServiceId: (id: DModelsServiceId | null) => void;
 
@@ -132,7 +133,7 @@ export const useModelsStore = create<LlmsStore>()(persist(
               const paramId = key as DModelParameterId;
 
               // keep implicit common parameters (always supported, not in parameterSpecs)
-              if (paramId in LLMImplicitParametersRuntimeFallback)
+              if (LLMImplicitParameterIds.includes(paramId))
                 continue;
 
               // remove parameters no longer in spec
@@ -341,10 +342,9 @@ export const useModelsStore = create<LlmsStore>()(persist(
     userCreateLLM: (serviceId: DModelsServiceId, label: string, llmRef: string): DLLMId | null => {
       const { llms, sources } = get();
       const service = sources.find(s => s.id === serviceId);
-      if (!service || !llmRef) return null;
+      if (!service || !llmRef || findDLLMUserCustomByRef(llms, serviceId, llmRef)) return null;
 
       const newLlm = createDLLMUserCustom(service, label, llmRef);
-      if (llms.some(llm => llm.id === newLlm.id)) return null;
 
       // keep the service's models contiguous (the UI groups by service); a service may have no models yet
       const serviceStartIndex = llms.findIndex(llm => llm.sId === serviceId);
@@ -475,6 +475,15 @@ export const useModelsStore = create<LlmsStore>()(persist(
         sources: state.sources.map((s: DModelsService): DModelsService =>
           s.id === id
             ? { ...s, defsV }
+            : s,
+        ),
+      })),
+
+    setServiceAccessStatus: (id: DModelsServiceId, accessStatus: DModelsServiceAccessStatus | undefined) =>
+      set(state => ({
+        sources: state.sources.map((s: DModelsService): DModelsService =>
+          s.id === id
+            ? { ...s, accessStatus }
             : s,
         ),
       })),
@@ -632,7 +641,7 @@ export function getDomainModelIdOrThrow(tryDomains: DModelDomainId[], requireFun
       // Try next or fall back to the error
     }
   }
-  throw new Error(`No model available for '${useCaseLabel}'. Pease select a '${tryDomains[0]}' model that supports${requireFunctionCallTools ? ' function calls' : ' text input'}${requireImageInput ? ' and image input' : ''} in App Preferences > Chat AI.`);
+  throw new Error(`No model available for '${useCaseLabel}'. Please select a '${tryDomains[0]}' model that supports${requireFunctionCallTools ? ' function calls' : ' text input'}${requireImageInput ? ' and image input' : ''} in App Preferences > Chat AI.`);
 }
 
 

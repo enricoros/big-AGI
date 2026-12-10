@@ -219,6 +219,9 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
     if (reasoningEffort !== 'none') // effort takes effect only when thinking is enabled
       payload.reasoning_effort = reasoningEffort;
   }
+  // [Z.ai] keep the reasoning_content sent back: without clear_thinking false, earlier turns' reasoning is dropped unread when no thinking block is sent (GLM-5.1, 5.3, 5.3-Flash)
+  if (openAIDialect === 'zai' && payload.thinking?.type !== 'disabled' && payload.messages.some(m => m.role === 'assistant' && m.reasoning_content))
+    payload.thinking = { ...payload.thinking, clear_thinking: false };
 
   // [Alibaba, 2026-06-26] Qwen thinking control via 'enable_thinking' (binary). Verified on compatible-mode for qwen3.x + DashScope-hosted DeepSeek-V4/GLM-5.2.
   // Models exposing this use a `llmVndMiscEffort` spec with enumValues ['none','high'] -> Off/On (unset = Default = vendor default, usually on).
@@ -417,7 +420,7 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
       } else {
         const gemEffort = model.reasoningEffort; // ?? model.vndGeminiThinkingLevel;
         if (gemEffort) {
-          if (gemEffort === 'none' || gemEffort === 'xhigh' || gemEffort === 'max') // domain validation
+          if (gemEffort === 'none' || gemEffort === 'max') // domain validation
             throw new Error(`OpenRouter->Gemini API does not support '${gemEffort}' reasoning effort`);
           payload.reasoning = { enabled: true, effort: gemEffort };
         }
@@ -535,8 +538,13 @@ function _fixAlternateUserAssistantRoles(chatMessages: TRequestMessages): TReque
  * failed/aborted before the tool ran, or a tool no client processor claimed), so every later turn
  * replays it and gets the same 400 - the conversation is bricked until the message is deleted.
  *
- * Synthesizes the stub prescribed in kb/modules/AIX-stateless-roundtrip-retention.md (cat-1), which
- * also retro-heals conversations already poisoned in users' stores. No-op when well-formed.
+ * Each call is answered once, by a tool message right after its assistant message, and every tool message answers a
+ * call there. A result that exists further down, parted from its call by other content of the step (text after or
+ * between the calls, an issue's text, an image), is moved up to its call; only a call with no result gets the stub
+ * prescribed in kb/modules/AIX-stateless-roundtrip-retention.md (cat-1). A stub next to the real result would answer
+ * the call twice and leave the real result with no call before it, itself a 400 on DeepSeek and Anthropic; for the same
+ * reason a result whose call was never stored is not sent.
+ * Also retro-heals conversations already poisoned in users' stores. No-op when well-formed.
  * The LAST message is skipped: a trailing tool call is the in-flight call of an agentic loop.
  */
 function _fixPairInteriorToolCalls(chatMessages: TRequestMessages): void {
@@ -553,12 +561,45 @@ function _fixPairInteriorToolCalls(chatMessages: TRequestMessages): void {
       answeredIds.add(next.tool_call_id);
     }
 
-    const orphanIds = message.tool_calls.map(tc => tc.id).filter(id => !answeredIds.has(id));
-    if (!orphanIds.length) continue;
+    for (const { id } of message.tool_calls) {
+      if (answeredIds.has(id)) continue;
+      answeredIds.add(id);
 
-    // append to the existing run, in tool_calls order, so all results stay contiguous after the call
-    console.warn(`[OpenAI] Pairing ${orphanIds.length} orphan tool call(s) with a placeholder tool message (messages.${i})`);
-    chatMessages.splice(insertAt, 0, ...orphanIds.map(id => OpenAIWire_Messages.ToolMessage(id, AIX_MISSING_TOOL_RESULT_TEXT)));
+      // the real result, if it is in the next run of tool messages further down and no call in between reuses the id
+      // (then the result is that call's): moved to the end of this run, in tool_calls order
+      let resultAt = -1;
+      for (let j = insertAt, inRun = false; j < chatMessages.length; j++) {
+        const later = chatMessages[j];
+        if (later.role === 'tool') {
+          inRun = true;
+          if (later.tool_call_id !== id) continue;
+          resultAt = j;
+          break;
+        }
+        if (inRun || (later.role === 'assistant' && later.tool_calls?.some(toolCall => toolCall.id === id))) break;
+      }
+      if (resultAt >= 0) {
+        console.log(`[OpenAI] Moving a tool result up to its call (messages.${resultAt} -> ${insertAt})`);
+        chatMessages.splice(insertAt++, 0, ...chatMessages.splice(resultAt, 1));
+      } else {
+        console.log(`[OpenAI] Pairing an orphan tool call with a placeholder tool message (messages.${i})`);
+        chatMessages.splice(insertAt++, 0, OpenAIWire_Messages.ToolMessage(id, AIX_MISSING_TOOL_RESULT_TEXT));
+      }
+    }
+  }
+
+  // a tool message that answers no call of the assistant message before its run, or one already answered: not sent
+  let unanswered: Set<string> | undefined;
+  for (let i = 0; i < chatMessages.length; i++) {
+    const message = chatMessages[i];
+    if (message.role === 'assistant')
+      unanswered = new Set(message.tool_calls?.map(toolCall => toolCall.id));
+    else if (message.role !== 'tool')
+      unanswered = undefined;
+    else if (!unanswered?.delete(message.tool_call_id)) {
+      console.log(`[OpenAI] Dropping a tool message with no call to answer (messages.${i})`);
+      chatMessages.splice(i--, 1);
+    }
   }
 }
 
@@ -643,6 +684,9 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
   // [DeepSeek, 2026-04-24] V4 thinking-by-default - reasoning_content must round-trip on tool-call turns; payload is the 'ma' part's aText (unlike Gemini/OpenAI-Responses which carry opaque handles).
   // [Moonshot] no echo needed: K3 (also thinking-by-default) accepts tool-call turns without reasoning_content (probe-verified 2026-07-18)
   const echoDeepseekReasoning = openAIDialect === 'deepseek';
+  // [Z.ai] Preserved Thinking (https://docs.z.ai/guides/capabilities/thinking-mode): each step's reasoning_content goes back unmodified on the
+  //   assistant message that follows it; which turns still carry reasoning is the app's thinking policy (chatThinkingPolicy)
+  const echoZaiReasoning = openAIDialect === 'zai';
 
   // [OpenRouter, 2026-07-10] OR translates Anthropic-style ephemeral breakpoints for paid-cache-write
   // providers where breakpoints control caching (Anthropic, Qwen). The client strips the hints for models
@@ -779,15 +823,26 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
         break;
 
       case 'model':
-        // Accumulate 'ma' reasoning text across this turn; echoed below onto the assistant message if it carries tool_calls (DeepSeek only).
+        // Accumulate 'ma' reasoning text across this turn; DeepSeek: echoed below onto the assistant message if it carries tool_calls;
+        // Z.ai: attached to the next assistant message as it is built, then reset (a trailing reasoning with no message after it is not sent)
         let pendingReasoningText = '';
+        const attachZaiReasoning = () => {
+          const m = chatMessages[chatMessages.length - 1];
+          if (!echoZaiReasoning || !pendingReasoningText || m?.role !== 'assistant') return;
+          m.reasoning_content = (m.reasoning_content ?? '') + pendingReasoningText;
+          pendingReasoningText = '';
+        };
         for (const part of parts) {
           const currentMessage = chatMessages[chatMessages.length - 1];
           switch (part.pt) {
 
             case 'text':
+              // an empty text is not sent: as its own assistant message, after the tool calls of a turn, it would part
+              // the calls from their results (chats stored with a trailing empty text: DeepSeek, OpenRouter)
+              if (!part.text) break;
               // create a new OpenAIWire_AssistantMessage
               chatMessages.push({ role: 'assistant', content: part.text });
+              attachZaiReasoning();
               break;
 
             case 'inline_audio':
@@ -854,11 +909,12 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
                   currentMessage.tool_calls.push(toolCallPart);
               } else
                 chatMessages.push({ role: 'assistant', content: null, tool_calls: [toolCallPart] });
+              attachZaiReasoning();
               break;
 
             case 'ma':
-              // [DeepSeek only] accumulate reasoning text for the echo-back below. Other dialects ignore 'ma' (reasoning continuity flows via _vnd opaque handles, not via this adapter).
-              if (echoDeepseekReasoning && part.aType === 'reasoning' && part.aText)
+              // [DeepSeek, Z.ai] accumulate reasoning text for the echo-back. Other dialects ignore 'ma' (reasoning continuity flows via _vnd opaque handles, not via this adapter).
+              if ((echoDeepseekReasoning || echoZaiReasoning) && part.aType === 'reasoning' && part.aText)
                 pendingReasoningText += part.aText;
               break;
 

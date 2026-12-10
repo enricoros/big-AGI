@@ -69,10 +69,10 @@ Retention: 1 day free, 55 days paid.
 | `in_progress`     | Live run **or** zombie (see C)                | Surface diagnostics; offer Resume/Recover/Stop        |
 | `queued`          | In the SDK's status enum; never observed      | As `in_progress` (defensive)                          |
 | `completed`       | Done with content in `steps[]`                | Emit fragments, `tokenStopReason='ok'`                |
-| `failed`          | Server-side failure                           | Terminating issue                                     |
-| `cancelled`       | We or another client cancelled                | Close as `cg-issue`                                   |
-| `budget_exceeded` | Hit spend/compute cap (new steps-schema status) | Note + `tokenStopReason='out-of-tokens'`            |
-| `incomplete`      | Stopped early (token limit) — partial outputs | Note + `tokenStopReason='out-of-tokens'`              |
+| `failed`          | Server-side failure                           | Issue record from `errors[]` that fails the run       |
+| `cancelled`       | We or another client cancelled                | `cg-issue` stop reason + issue record                 |
+| `budget_exceeded` | Hit spend/compute cap (new steps-schema status) | Notice record + `tokenStopReason='out-of-tokens'`   |
+| `incomplete`      | Stopped early (token limit) - partial outputs | `tokenStopReason='out-of-tokens'`                     |
 | `requires_continuation` | Foreground hop hit its per-request output cap with budget left; needs `max_output_tokens` > 65,536, which we never send | As `incomplete`; no `continuation_token` hop |
 | `requires_action` | Not expected for Deep Research                | Fail loudly so we notice                              |
 
@@ -109,7 +109,7 @@ The live POST stream's `interaction.completed` is a deliberately reduced payload
 
 Two-part fix:
 1. **Runtime always emitted.** `_emitUsageMetrics` used to `return` early when `usage` was absent, which discarded the locally-measured `dtAll`/`dtStart` along with the (absent) tokens. Timing is status-independent, so it is now emitted unconditionally and **hoisted to one call before each terminal `switch`** (SSE `_handleInteractionCompleted` + NS). Token counts are still added only when `usage` is present.
-2. **Token backfill transform** — `gemini.interactions.transform-usageBackfill.ts`, a 1:1 `particleTransform` wired **ONLY on the POST dispatch** (not resume/recover, which read the stored resource directly and already carry `usage`). It captures the interaction id from the `set-upstream-handle` particle and, on the terminal `set-metrics` particle that still lacks tokens, fires ONE GET of the stored interaction, maps `usage` → token metrics (shared `geminiInteractionsUsageToTokenMetrics`), and merges them into the live timing (`updateMetrics` key-merges, so the real `dtAll` is preserved). `vTOutInner` is derived from the live `dtInner` + fetched output; cost then computes at finalize (DR models carry a `gemini25Pro` pricing baseline). Antigravity self-excludes (it never emits an upstream handle).
+2. **Token backfill companion** — `gemini.interactions.companion-usageBackfill.ts`, a dispatch companion wired **ONLY on the POST dispatch** (not resume/recover, which read the stored resource directly and already carry `usage`). It captures the interaction id from the `set-upstream-handle` particle and, on the terminal `set-metrics` particle that still lacks tokens, fires ONE GET of the stored interaction, maps `usage` → token metrics (shared `geminiInteractionsUsageToTokenMetrics`), and merges them into the live timing (`updateMetrics` key-merges, so the real `dtAll` is preserved). `vTOutInner` is derived from the live `dtInner` + fetched output; cost then computes at finalize (DR models carry a `gemini25Pro` pricing baseline). Antigravity self-excludes (it never emits an upstream handle).
 
 Notes:
 - **No field mask.** `GET interactions/{id}` rejects every `?fields=` / `X-Goog-FieldMask` subset with `400`; only `?fields=*` works (= full ~1.3MB). The backfill pulls the whole resource and keeps only `usage`.
@@ -237,7 +237,7 @@ Captures land in `./captures/` (gitignored). Move a capture file out of `capture
 | `aix/server/dispatch/wiretypes/gemini.interactions.wiretypes.ts`                     | Zod schemas (RequestBody, Interaction, StreamEvent)   |
 | `aix/server/dispatch/chatGenerate/adapters/gemini.interactionsCreate.ts`             | POST body (input + agent_config)                      |
 | `aix/server/dispatch/chatGenerate/parsers/gemini.interactions.parser.ts`             | SSE parser + NS parser; `geminiInteractionsUsageToTokenMetrics` (shared usage→tokens) |
-| `aix/server/dispatch/chatGenerate/parsers/gemini.interactions.transform-usageBackfill.ts` | Token-usage backfill transform (POST only; see Failure mode E) |
+| `aix/server/dispatch/chatGenerate/parsers/gemini.interactions.companion-usageBackfill.ts` | Token-usage backfill transform (POST only; see Failure mode E) |
 | `aix/server/dispatch/chatGenerate/chatGenerate.dispatch.ts` (`gemini` case)          | POST + resume dispatch (SSE vs JSON); wires the backfill transform on POST |
 | `apps/chat/components/message/BlockOpUpstreamResume.tsx`                             | Resume / Recover / Stop UI                            |
 | `apps/chat/components/ChatMessageList.tsx` (`handleMessageUpstreamResume`)           | Wires click handler to `aixReattachContent_DMessage_orThrow` |

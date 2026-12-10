@@ -18,10 +18,10 @@ export class PersonaChatMessageSpeak implements PersonaProcessorInterface {
   handleMessage(accumulatedMessage: Partial<AixChatGenerateContent_DMessageGuts>, messageComplete: boolean) {
     if (this.autoSpeakType === 'off' || this.spokenLine) return;
 
-    // Require a Content.Text first fragment
-    if (!accumulatedMessage.fragments?.length || !isTextContentFragment(accumulatedMessage.fragments[0]))
+    // Speak the text fragments in order - a reply may open with reasoning, and text after a hosted tool is its own fragment
+    const text = (accumulatedMessage.fragments ?? []).filter(isTextContentFragment).map(fragment => fragment.part.text).join('\n\n');
+    if (!text)
       return;
-    const text = accumulatedMessage.fragments[0].part.text;
 
     if (!messageComplete)
       this.#handleTextSoFar(text);
