@@ -249,15 +249,15 @@ export function ChatMessageMenu(props: {
         <ConfirmMenuItem icon={VerticalAlignBottomIcon} label={<>Truncate <span style={{ opacity: 0.5 }}>after this</span></>} confirmLabel='Confirm Truncate' disabled={props.isBottom} onConfirm={onOpsMessageTruncate} />
       )}
 
-      {!pending && <ListDivider />}
-      {/* Saved presentation of this message */}
-      {!pending && onOpsMessagePresentationChange && (
+      {(!pending || onOpsMessagePresentationChange) && <ListDivider />}
+      {/* Saved presentation of this message, also while it generates */}
+      {onOpsMessagePresentationChange && (
         <MenuItem onClick={event => onOpsMessagePresentationChange(event, { textMode: props.isViewMarkdown ? 'plain' : 'markdown' })}>
           <ListItemDecorator><TextFieldsIcon /></ListItemDecorator>
           {props.isViewMarkdown ? 'View as text' : 'View as markdown'}
         </MenuItem>
       )}
-      {Release.IsNodeDevBuild && !pending && onOpsMessagePresentationChange && (
+      {Release.IsNodeDevBuild && onOpsMessagePresentationChange && (
         <MenuItem onClick={event => onOpsMessagePresentationChange(event, { fragmentGrouping: props.isViewUngrouped ? 'grouped' : 'ungrouped' })}>
           <ListItemDecorator><PhTreeStructure /></ListItemDecorator>
           {props.isViewUngrouped ? 'Group fragments' : 'Ungroup fragments'}

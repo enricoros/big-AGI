@@ -4,13 +4,13 @@ import type { DMessage, DMessagePresentation } from './chat.message';
 
 
 /**
- * Delta for editMessage's updater, applied to the latest message. No-op and pending writes are declined.
+ * Delta for editMessage's updater, applied to the latest message. No-op writes are declined.
  * Undefined removes one override; null resets the whole presentation.
- * Use a final write without touching timestamps: presentation changes must persist/sync, not complete a generation.
+ * Write it without touching timestamps. On a finished message, as a final write: the change must persist/sync. On a
+ * generating message, as a non-final one: it must not complete the generation, whose updates write other fields and
+ * whose last write saves it.
  */
-export function messagePatchPresentation(message: Pick<DMessage, 'presentation' | 'pendingIncomplete'>, update: Partial<DMessagePresentation> | null): Pick<DMessage, 'presentation'> | false {
-  if (message.pendingIncomplete) return false;
-
+export function messagePatchPresentation(message: Pick<DMessage, 'presentation'>, update: Partial<DMessagePresentation> | null): Pick<DMessage, 'presentation'> | false {
   const previous = message.presentation;
   if (update === null)
     return previous === undefined ? false : { presentation: undefined };

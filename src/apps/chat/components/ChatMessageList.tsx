@@ -285,8 +285,9 @@ export function ChatMessageList(props: {
   }, [conversationHandler]);
 
   const handleMessagePresentationChange = React.useCallback((messageId: DMessageId, update: Partial<DMessagePresentation> | null) => {
-    // The helper rejects pending messages. Persist the change without touching visible timestamps.
-    conversationHandler?.messageEdit(messageId, message => messagePatchPresentation(message, update), true, false);
+    // Without touching visible timestamps: a final write, or a non-final one while the message generates (see the helper)
+    const generating = !!conversationHandler?.historyFindMessageOrThrow(messageId)?.pendingIncomplete;
+    conversationHandler?.messageEdit(messageId, message => messagePatchPresentation(message, update), !generating, false);
   }, [conversationHandler]);
 
   const handleMessageSetRole = React.useCallback((messageId: DMessageId, role: DMessageRole) => {
