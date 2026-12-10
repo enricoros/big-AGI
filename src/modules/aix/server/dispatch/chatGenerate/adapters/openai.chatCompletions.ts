@@ -964,14 +964,19 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
  * Walks back across messages when the last one has no stampable text (image-only user messages,
  * tool-calls-only assistant messages, meta-ref system messages): prompt caching is prefix-based, so
  * stamping one block earlier still caches everything before it, which beats dropping the breakpoint.
+ *
+ * The walk ends at the system prompt, the first message: the only text before a system instruction's own images,
+ * which spill to a first user message (aixSpillSystemToUser) and take the breakpoint that closed the instruction
+ * with them. With no text at all the breakpoint is dropped: there is nothing to cache up to.
  */
 function _stampTrailingCacheBreakpoint(chatMessages: TRequestMessages): void {
 
   for (let m = chatMessages.length - 1; m >= 0; m--) {
     const message = chatMessages[m];
 
-    // only user/assistant messages carry breakpoints (skips tool results and meta-ref system messages)
-    if (message.role !== 'user' && message.role !== 'assistant')
+    // user and assistant messages carry breakpoints, and a system message that opens the request: the system prompt
+    // (skips tool results and the meta-ref system messages inside the conversation)
+    if (message.role !== 'user' && message.role !== 'assistant' && !(m === 0 && message.role === 'system'))
       continue;
 
     // tool-calls-only assistant message: no content block to carry the breakpoint
@@ -989,8 +994,6 @@ function _stampTrailingCacheBreakpoint(chatMessages: TRequestMessages): void {
       }
     }
   }
-
-  console.warn('AIX: OpenAI-dispatch: cache breakpoint with no stampable text part in any preceding message');
 }
 
 /** Enforce the Anthropic 4-breakpoint API limit by un-stamping the earliest (prefix-redundant) breakpoints. */
