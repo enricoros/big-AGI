@@ -1,6 +1,7 @@
 /**
  * PostHog server-side capture: custom events and exceptions, each sent at once. The returned promise settles with the
- * send; a caller that does not await it relies on its request outliving the send.
+ * send. For a caller that does not await it, the platform is asked to outlive the send (optionallyWaitUntil); where
+ * the platform has no such call, the send relies on the request or the process outliving it.
  * Replaced with posthog.client-mock.ts on client builds via webpack.
  */
 // [client-side] throw immediately if imported
@@ -10,6 +11,7 @@ if (typeof window !== 'undefined')
 import { PostHog } from 'posthog-node';
 
 import { Release } from '~/common/app.release';
+import { optionallyWaitUntil } from '~/server/waitUntil.server';
 
 
 export const hasPostHogServer = !!process.env.NEXT_PUBLIC_POSTHOG_KEY;
@@ -72,7 +74,7 @@ export async function posthogServerSendEvent(eventName: string, distinctId: stri
     const build = Release.buildInfo('backend');
 
     // immediate variant for serverless environments
-    await client.captureImmediate({
+    await optionallyWaitUntil(client.captureImmediate({
       distinctId,
       event: eventName,
       properties: {
@@ -83,7 +85,7 @@ export async function posthogServerSendEvent(eventName: string, distinctId: stri
         app_build_hash: build.gitSha || 'unknown',
         app_pkg_version: build.pkgVersion || 'unknown',
       },
-    });
+    }));
 
   } catch (captureError) {
     // log the product analytics error
@@ -120,7 +122,7 @@ export async function posthogServerSendException(error: Error | unknown, distinc
     const effectiveDistinctId = distinctId || `server_${context.runtime}_errors`;
 
     // immediate variant for serverless environments
-    await client.captureExceptionImmediate(error, {
+    await optionallyWaitUntil(client.captureExceptionImmediate(error, {
       distinctId: effectiveDistinctId,
       properties: {
         agi_domain: `server-${context.domain}`,
@@ -136,7 +138,7 @@ export async function posthogServerSendException(error: Error | unknown, distinc
         // Any additional properties
         ...context.additionalProperties,
       },
-    });
+    }));
 
   } catch (captureError) {
     // log the error analytics error
