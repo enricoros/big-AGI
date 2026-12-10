@@ -60,6 +60,9 @@ The module layout, engines, their settings, the image protocol and the saved dat
   each with its menu label); the image viewer shows them as 'Enhance', from the active engine when it offers any, else
   the first configured one that does. `t2iImageTaskContentFragment` runs one and stores the result under the label of
   its source, with no prompt, so Recreate is not offered on it. Closing the viewer aborts a running task.
+  - Without a configured engine that takes tasks, the menu has one entry, 'Add a <vendor> engine' (the vendors that
+    have tasks), which opens the image settings: the same way Draw and Speak lead to theirs. With such an engine
+    and nothing to offer for the image (too large, or already at the largest size) there is no button.
   - Offered on the images of a message: the ones a model made, and the attached ones. From an attachment the new
     image is an attachment too, with the title of its source; like every attachment it is sent as stored on
     later turns (a 2K upscale is 3.4 MB, a 4K one 11 MB).

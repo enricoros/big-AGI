@@ -16,7 +16,7 @@ import type { T2iCreateImageOutput } from './protocol/imageGenerate.wiretypes';
 import type { DT2IEngineAny, DT2IEngineId, T2iGenerateOptions, T2IImageTask } from './t2i.types';
 import { t2iAreCredentialsValid, t2iFindEngineById, useT2IStore } from './store-module-t2i';
 import { t2iEngineIsDirect, t2iImageGenerateForEngine, t2iImageTaskForEngine } from './t2i.client.imageGenerate';
-import { t2iEngineGeneratorName, t2iFindVendor } from './vendors/vendors.registry';
+import { t2iEngineGeneratorName, t2iFindVendor, t2iListVendors } from './vendors/vendors.registry';
 
 
 // Capabilities API - used by Settings, and whomever wants to check if this is available
@@ -58,18 +58,22 @@ export function useCapabilityTextToImage(): CapabilityTextToImage {
 /**
  * The image tasks (e.g. upscale) an image of this size can take, and the engine that runs them: the active engine when
  * it offers any, else the first configured one that does. Run one with t2iImageTaskContentFragment.
+ * - null: the engines that take tasks offer none for this image.
+ * - `engineId: null`: no configured engine takes tasks; `vendorNames` are the vendors whose engines do.
  */
-export function useT2IImageTasks(width: number | undefined, height: number | undefined, bytes: number | undefined): { engineId: DT2IEngineId, tasks: T2IImageTask[] } | null {
+export function useT2IImageTasks(width: number | undefined, height: number | undefined, bytes: number | undefined): { engineId: DT2IEngineId, tasks: T2IImageTask[] } | { engineId: null, vendorNames: string[] } | null {
   const { providers, activeProviderId } = useCapabilityTextToImage();
   return React.useMemo(() => {
     const configured = providers.filter(p => p.configured);
     const active = configured.find(p => p.providerId === activeProviderId);
+    let hasTaskEngine = false;
     for (const { providerId: engineId } of active ? [active, ...configured] : configured) {
       const engine = t2iFindEngineById(engineId);
       const tasks = engine && t2iFindVendor(engine.vendorType)?.imageTasks?.(engine as never, { width, height, bytes }, t2iEngineIsDirect(engine));
       if (tasks?.length) return { engineId, tasks };
+      if (tasks) hasTaskEngine = true;
     }
-    return null;
+    return hasTaskEngine ? null : { engineId: null, vendorNames: t2iListVendors().filter(vendor => vendor.imageTasks).map(vendor => vendor.name) };
   }, [activeProviderId, bytes, height, providers, width]);
 }
 

@@ -9,11 +9,13 @@ import { t2iImageTaskContentFragment, useT2IImageTasks } from '~/modules/t2i/t2i
 import type { DMessageContentFragment } from '~/common/stores/chat/chat.fragments';
 import type { DBlobAssetId, DBlobDBScopeId } from '~/common/stores/blob/dblobs-portability';
 import { addSnackbar } from '~/common/components/snackbar/useSnackbarsStore';
+import { optimaOpenPreferences } from '~/common/layout/optima/useOptima';
 
 
 /**
  * The tasks the image engines offer for a stored image (e.g. upscale it): each makes a new image, handed over as a
- * fragment. Renders nothing when no engine offers any. A running task ends with this component: unmounting aborts it.
+ * fragment. Without an engine that takes tasks, the menu is the way to one: the image settings. Renders nothing when
+ * the engines offer no task for this image. A running task ends with this component: unmounting aborts it.
  */
 export function ImageTasksButton(props: {
   dblobAssetId: DBlobAssetId,
@@ -59,7 +61,11 @@ export function ImageTasksButton(props: {
         Enhance
       </MenuButton>
       <Menu placement='top-start' sx={{ zIndex: 'var(--joy-zIndex-modal)' /* the button lives in a modal: its menu has to show over it */ }}>
-        {imageTasks.tasks.map(imageTask => (
+        {imageTasks.engineId === null ? (
+          <MenuItem onClick={() => optimaOpenPreferences('draw')}>
+            Add a {imageTasks.vendorNames.join(' or ')} engine
+          </MenuItem>
+        ) : imageTasks.tasks.map(imageTask => (
           <MenuItem key={imageTask.label} onClick={() => handleTask(imageTask)}>
             {imageTask.label}
           </MenuItem>
