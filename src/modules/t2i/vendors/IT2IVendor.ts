@@ -46,7 +46,7 @@ export interface IT2IVendor<TVt extends DT2IVendorType> {
 
   // image tasks (optional): what an engine of this vendor can do to one stored image, given its size and whether the
   // engine connects directly or through the server route
-  imageTasks?(engine: DT2IEngine<TVt>, image: { width?: number, height?: number, bytes?: number }, isDirect: boolean): T2IImageTask[];
+  imageTasks?(this: void, engine: DT2IEngine<TVt>, image: { width?: number, height?: number, bytes?: number }, isDirect: boolean): T2IImageTask[];
 }
 
 export type IT2IVendorAny = { [TVt in DT2IVendorType]: IT2IVendor<TVt> }[DT2IVendorType];
