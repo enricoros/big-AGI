@@ -1,5 +1,6 @@
 /**
- * PostHog server-side client for error tracking
+ * PostHog server-side capture: custom events and exceptions, each sent at once. The returned promise settles with the
+ * send; a caller that does not await it relies on its request outliving the send.
  * Replaced with posthog.client-mock.ts on client builds via webpack.
  */
 // [client-side] throw immediately if imported
@@ -14,21 +15,38 @@ import { Release } from '~/common/app.release';
 export const hasPostHogServer = !!process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
 
-// --- Singleton instance ---
+// --- Client ---
 
-// Singleton instance - PostHog client handles batching internally
-let _posthogServer: PostHog | null = null;
+declare global {
+  // set by Vercel's Edge runtime, absent on Node
+  // noinspection ES6ConvertVarToLetConst
+  var EdgeRuntime: string | undefined;
+}
 
-function _posthogServerSingleton(): PostHog | null {
+let _posthogNodeClient: PostHog | null = null;
+
+/**
+ * The client of a send, with the lifetime the SDK's docs ask of each runtime (posthog.com/docs/libraries/node):
+ * - Node: one client, kept for the life of the instance
+ * - Edge: a new client, never kept across requests. On posthog-node 6 a kept one delivers for the first request of an
+ *   instance and loses the later events in silence (seen on Vercel; the SDK's source says the same of a Workers
+ *   isolate). Creating one takes microseconds and holds no timer
+ */
+function _posthogServerClient(): PostHog | null {
   if (!hasPostHogServer) return null;
-  if (_posthogServer) return _posthogServer;
-  return _posthogServer = new PostHog(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
-    host: 'https://us.i.posthog.com', // server exceptions host
+  const perSend = typeof EdgeRuntime === 'string';
+  if (!perSend && _posthogNodeClient) return _posthogNodeClient;
+  const client = new PostHog(process.env.NEXT_PUBLIC_POSTHOG_KEY!, {
+    host: 'https://us.i.posthog.com',
     // enableExceptionAutocapture: true, // untested, so disabled for now
-    // for server-side, we want immediate flushing
+    // nothing is queued: the sends below are the immediate ones
     flushAt: 1,
     flushInterval: 0,
   });
+  // a send that fails is reported here and nowhere else: with no listener, some failures leave no trace
+  client.on('error', error => console.warn('[PostHog] Not delivered:', error instanceof Error ? error.message : error));
+  if (!perSend) _posthogNodeClient = client;
+  return client;
 }
 
 
@@ -46,7 +64,7 @@ export async function posthogServerSendEvent(eventName: string, distinctId: stri
   [key: string]: any;
 }): Promise<void> {
 
-  const client = _posthogServerSingleton();
+  const client = _posthogServerClient();
   if (!client) return;
 
   try {
@@ -87,7 +105,7 @@ export async function posthogServerSendException(error: Error | unknown, distinc
   additionalProperties?: Record<string, any>;
 }): Promise<void> {
 
-  const client = _posthogServerSingleton();
+  const client = _posthogServerClient();
   if (!client) return;
 
   // origin and path only: tRPC GET requests carry their input in the query string, access objects with API keys included
@@ -127,13 +145,7 @@ export async function posthogServerSendException(error: Error | unknown, distinc
 }
 
 
-/** Flush any pending events to PostHog */
-export async function posthogServerShutdown(shutdownTimeoutMs: number = 1000): Promise<void> {
-  const client = _posthogServerSingleton();
-  if (!client) return;
-  try {
-    await client.shutdown(shutdownTimeoutMs);
-  } catch (flushError) {
-    console.warn('[PostHog] Error flushing events:', flushError);
-  }
+/** Nothing to flush: no send is queued, each goes out at once and its promise is the only handle on it. Kept for its importers. */
+export async function posthogServerShutdown(): Promise<void> {
+  // no-op
 }
