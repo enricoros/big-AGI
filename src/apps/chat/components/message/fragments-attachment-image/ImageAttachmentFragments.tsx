@@ -10,7 +10,7 @@ import { RenderImageRefDBlob } from '~/modules/blocks/image/RenderImageRefDBlob'
 
 import type { DMessageRole } from '~/common/stores/chat/chat.message';
 import { ContentScaling, themeScalingMap } from '~/common/app.theme';
-import { DMessageAttachmentFragment, DMessageFragmentId, DMessageImageRefPart, isZyncAssetReferencePart } from '~/common/stores/chat/chat.fragments';
+import { createZyncAssetReferenceAttachmentFragment, DMessageAttachmentFragment, DMessageContentFragment, DMessageFragmentId, DMessageImageRefPart, isZyncAssetImageReferencePart, isZyncAssetReferencePart } from '~/common/stores/chat/chat.fragments';
 import { dndDragEndReorder } from '~/common/components/dnd/dndDragEndReorder';
 import { dndModifiers } from '~/common/components/dnd/dnd.config';
 import { useDndDefaultSensors } from '~/common/components/dnd/useDndDefaultSensors';
@@ -403,12 +403,13 @@ export function ImageAttachmentFragments(props: {
   messageRole: DMessageRole,
   renderVariant?: 'chat-message' | 'data-editor',
   onFragmentDelete?: (fragmentId: DMessageFragmentId) => void,
+  onFragmentInsertAfter?: (fragmentId: DMessageFragmentId, newFragment: DMessageAttachmentFragment) => void,
   onFragmentReplace?: (fragmentId: DMessageFragmentId, newFragment: DMessageAttachmentFragment) => void,
   onFragmentsReorder?: (reorderedIds: DMessageFragmentId[]) => void,
 }) {
 
-  // state
-  const [viewingImageRefPart, setViewingImageRefPart] = React.useState<DMessageImageRefPart | null>(null);
+  // state: the attachment open in the viewer
+  const [viewing, setViewing] = React.useState<{ fId: DMessageFragmentId, part: DMessageImageRefPart } | null>(null);
 
   // DnD setup
   const sensors = useDndDefaultSensors();
@@ -423,14 +424,20 @@ export function ImageAttachmentFragments(props: {
   // handlers
 
   const handleCloseViewImage = React.useCallback(() => {
-    setViewingImageRefPart(null);
+    setViewing(null);
   }, []);
 
-  const handleViewImageRefPart = React.useCallback((part: DMessageImageRefPart) => {
-    setViewingImageRefPart(part);
-  }, []);
+  const { imageAttachments, onFragmentInsertAfter, onFragmentsReorder } = props;
 
-  const { onFragmentsReorder } = props;
+  // an image made from the attachment in the viewer (e.g. upscaled) is an attachment too, after its source: same title,
+  // which is also its text, as when a file is attached
+  const handleInsertAfterViewed = React.useCallback((newFragment: DMessageContentFragment) => {
+    const source = imageAttachments.find(fragment => fragment.fId === viewing?.fId);
+    if (!source || !isZyncAssetImageReferencePart(newFragment.part)) return;
+    const { title, caption } = source;
+    const { zUuid, zRefSummary, _legacyImageRefPart } = newFragment.part;
+    onFragmentInsertAfter?.(source.fId, createZyncAssetReferenceAttachmentFragment(title, caption, zUuid, title || zRefSummary?.text, 'image', _legacyImageRefPart && { ..._legacyImageRefPart, ...(title && { altText: title }) }));
+  }, [imageAttachments, onFragmentInsertAfter, viewing]);
 
   const handleDragEnd = React.useCallback((event: DragEndEvent) => {
     dndDragEndReorder(event, fragmentIds, onFragmentsReorder);
@@ -458,7 +465,7 @@ export function ImageAttachmentFragments(props: {
             fragment={fragment}
             onFragmentDelete={props.onFragmentDelete}
             onFragmentReplace={props.onFragmentReplace}
-            onViewImageRefPart={handleViewImageRefPart}
+            onViewImageRefPart={part => setViewing({ fId: fragment.fId, part })}
             cardStyleSx={cardStyleMemo}
           />
         ))
@@ -471,7 +478,7 @@ export function ImageAttachmentFragments(props: {
                 fragment={fragment}
                 onFragmentDelete={props.onFragmentDelete}
                 onFragmentReplace={props.onFragmentReplace}
-                onViewImageRefPart={handleViewImageRefPart}
+                onViewImageRefPart={part => setViewing({ fId: fragment.fId, part })}
                 cardStyleSx={cardStyleMemo}
               />,
             )}
@@ -481,10 +488,11 @@ export function ImageAttachmentFragments(props: {
 
 
       {/* Image Viewer modal */}
-      {viewingImageRefPart && (
+      {viewing && (
         <ViewImageRefPartModal
-          imageRefPart={viewingImageRefPart}
+          imageRefPart={viewing.part}
           onClose={handleCloseViewImage}
+          onInsertFragmentAfter={onFragmentInsertAfter ? handleInsertAfterViewed : undefined}
         />
       )}
 

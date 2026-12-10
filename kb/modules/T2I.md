@@ -60,6 +60,9 @@ The module layout, engines, their settings, the image protocol and the saved dat
   each with its menu label); the image viewer shows them as 'Enhance', from the active engine when it offers any, else
   the first configured one that does. `t2iImageTaskContentFragment` runs one and stores the result under the label of
   its source, with no prompt, so Recreate is not offered on it. Closing the viewer aborts a running task.
+  - Offered on the images of a message: the ones a model made, and the attached ones. From an attachment the new
+    image is an attachment too, with the title of its source; like every attachment it is sent as stored on
+    later turns (a 2K upscale is 3.4 MB, a 4K one 11 MB).
   - Gemini, `upscale` (Nano Banana 3, `generationConfig.task`): the same image at 2K, 4K or 8K; the prompt is not
     sent. A 1K image grows 2x at 2K and 4x at 4K; 8K takes a 2K image or larger (a 1K one 400s).
     - Limits: the source is at most 3 MB through the server route (4.5 MB request) and 14 MB direct; 8K is direct
@@ -89,7 +92,8 @@ The module layout, engines, their settings, the image protocol and the saved dat
   the image alone in; an SVG part and a PNG rendering of it out, in 54-85 s, 5-7 MB of SVG from a 1K image; measured
   2026-12-09) is not offered: the SVG names web fonts by `@import`, which an SVG shown as an image cannot load, so it
   needs a stored vector form next to its rendering.
-- Image tasks are offered on chat images only: the Draw gallery does not show them.
+- Image tasks are offered on the images of a message only: the composer's attachment drafts and the Draw gallery do
+  not show them.
 - LocalAI's model is free text; the server's model gallery is not listed.
 - Azure engines are linked only.
 - An own-key engine cannot go through the server: for a host only the server can reach, or one that refuses

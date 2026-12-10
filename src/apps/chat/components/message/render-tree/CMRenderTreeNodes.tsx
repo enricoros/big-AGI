@@ -487,6 +487,7 @@ export function CMRenderTreeNodes(props: {
             contentScaling={props.contentScaling}
             messageRole={props.messageRole}
             onFragmentDelete={props.onFragmentDelete}
+            onFragmentInsertAfter={props.onFragmentInsertAfter}
           />
         );
 
