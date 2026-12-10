@@ -608,6 +608,14 @@ export async function openRouterFetchListing(access: OpenAIAccessSchema, signal?
   };
 }
 
+/**
+ * The most the output limit of a model starts at. OpenRouter prices the limit that is sent against the balance before
+ * the request runs (HTTP 402 when it does not fit) and holds it while the request runs, so a start at the model's
+ * ceiling asks the most credit of every request. This is the budget OpenRouter itself applies on most models when no
+ * limit is sent. The user can raise the limit to the ceiling.
+ */
+const _OPENROUTER_INITIAL_RESPONSE_TOKENS_CAP = 65_536;
+
 export function openRouterListingToModelDescriptions(listing: OpenRouterListing): ModelDescriptionSchema[] {
   return listing.wireModels
     // unique ids, sorted by id: the order the family sort starts from, and keeps where it has no opinion
@@ -616,6 +624,7 @@ export function openRouterListingToModelDescriptions(listing: OpenRouterListing)
     .sort(openRouterModelFamilySortFn)
     .map(openRouterModelToModelDescription)
     .filter(desc => !!desc)
+    .map((desc): ModelDescriptionSchema => ({ ...desc, initialResponseTokensCap: _OPENROUTER_INITIAL_RESPONSE_TOKENS_CAP }))
     // a key that can call the free models only lists the priced ones hidden: they stay in the list, with the user's settings and own show/hide choice
     .map(desc => !listing.accessStatus?.freeModelsOnly || (desc.chatPrice?.input === 'free' && desc.chatPrice.output === 'free') ? desc : { ...desc, hidden: true })
     .reduce(openRouterInjectVariants, []);

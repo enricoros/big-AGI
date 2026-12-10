@@ -24,6 +24,7 @@ export const LLMS_VARIANT_SEPARATOR = '::' as const;
 // Cap for the *initial* llmResponseTokens default to avoid runaway defaults on huge-context models.
 // The model's maxOutputTokens is unchanged (vendor-reported cap remains true); users can still raise
 // llmResponseTokens via the slider up to maxOutputTokens. On reset, this capped initial is used.
+// A listing can declare a lower cap for its models (initialResponseTokensCap).
 const _INITIAL_RESPONSE_TOKENS_CAP = 128_000;
 
 
@@ -136,7 +137,7 @@ function _createDLLMFromModelDescription(d: ModelDescriptionSchema, service: DMo
 
   // initial (user overridable) response tokens setting: equal to the max, if the max is given, or to 1/8th of the context window (when max is set to 1/2 of context); clamped to cap
   const llmResponseTokens = !maxOutputTokens ? null
-    : Math.min(d.maxCompletionTokens ?? Math.round(maxOutputTokens / 4), _INITIAL_RESPONSE_TOKENS_CAP);
+    : Math.min(d.maxCompletionTokens ?? Math.round(maxOutputTokens / 4), _INITIAL_RESPONSE_TOKENS_CAP, d.initialResponseTokensCap ?? Infinity);
 
   const interfaces = d.interfaces?.length ? d.interfaces as DModelInterfaceV1[] : _fallbackInterfaces;
 

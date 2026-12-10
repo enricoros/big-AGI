@@ -151,7 +151,8 @@ export const ModelDescription_schema = z.object({
   contextWindow: z.int().nullable(),
   interfaces: z.array(z.enum(LLMS_ALL_INTERFACES).or(z.string())), // backward compatibility: to not Break client-side interface parsing on newer server
   parameterSpecs: z.array(ModelParameterSpec_schema).optional(),
-  maxCompletionTokens: z.int().optional(), // initial parameter value for 'llmResponseTokens'
+  maxCompletionTokens: z.int().optional(), // the ceiling of the output limit, and where 'llmResponseTokens' starts (up to initialResponseTokensCap)
+  initialResponseTokensCap: z.int().optional(), // the most 'llmResponseTokens' starts at, when lower than the default cap (at DLLM creation, on the client); the ceiling is unchanged
   // rateLimits: rateLimitsSchema.optional(),
   benchmark: BenchmarksScores_schema.optional(),
   chatPrice: PricingChatGenerate_schema.optional(),
