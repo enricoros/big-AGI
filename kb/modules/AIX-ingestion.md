@@ -6,7 +6,7 @@ Why: signed and encrypted units (Anthropic thinking, Gemini thought signatures, 
 
 ## Conflicts
 
-Open on `main` as of 2026-12-10, verified by code reading; measured by two live probes through the AIX Protocol Lab (416 generation requests on 2026-10-15, 294 on 2026-12-09), by a replay of 554 recordings (2026-12-09), and by the before-and-after runs of the six fixes of 2026-12-10 (141 live requests, 477 recordings). Delete an item once fixed; new items take the next free number in their letter.
+Open on `main` as of 2026-12-10, verified by code reading; measured by two live probes through the AIX Protocol Lab (416 generation requests on 2026-10-15, 294 on 2026-12-09), by a replay of 554 recordings (2026-12-09), and by the before-and-after runs of the six fixes of 2026-12-10 (141 live requests, 477 recordings). Next full re-measure, from scratch: `/audit:aix-ingestion`, due 2027-03. Delete an item once fixed; new items take the next free number in their letter.
 
 Priority is the damage, not the order of work: `urgent` measured user-visible damage or hard failure on a common path; `high` the same on a common feature, or a hard failure on an edge path; `medium` record loss with minor effect, or an edge path; `low` synthetic only, no effect, or dead code. `(client tools)`: reachable only where the app sends client tools (main's chat sends none, `dev`'s does; auto follow-ups, code fixup and the capability probes do). `→` marks an expected effect, not measured.
 
@@ -20,14 +20,13 @@ Ranked on 2026-12-10 by return: reach, damage when hit, size of the fix, risk. S
 
 | # | Fix | Rows | Reach | When hit | Size | Risk |
 |---|---|---|---|---|---|---|
-| 1 | Tool-call arguments that do not parse are not sent back as they are | Q19 | client tools, after a cut stream or the output limit | a 400 on every later turn (Fireworks) | S | low; what is sent in their place is a decision |
-| 2 | One pairing pass ahead of every adapter: each call answered once, each result answering a call, no empty text | Q16, Q17, Q18 | client tools on Bedrock; any wire after a model switch | → 400s (adapter output, not sent) | M | medium: changes the request of every vendor; overlaps the tool-operations work |
-| 3 | Per-block citations and text units | T1, R1, R8, R16, P3, Q2, P18, P25, P34, P29, P23, P41, R11, P49 | every cited search answer | quotes and repeat citations missing | L | high: persisted shape, render ([CHAT-render-tree.md](CHAT-render-tree.md) P3). After the hosted-tool design: alone, later thinking is still dropped (9/10) |
-| 4 | Generated audio and files stored | R10, P26, R17 | speech models, Gemini code-execution files | gone after reload; the breadcrumb replays as model text | L | high: persisted shape |
-| 5 | OpenRouter reasoning stored and replayed | P33 | OpenRouter reasoning models | none measured | M | medium: persisted field; moot if OpenRouter moves to the Responses dialect ([LLM-openrouter-responses.md](LLM-openrouter-responses.md)) |
-| 6 | Small replay rows | Q11, Q9, Q10, Q12, P50 | niche or none | none measured | S each | low |
+| 1 | Per-block citations and text units | T1, R1, R8, R16, P3, Q2, P18, P25, P34, P29, P23, P41, R11, P49 | every cited search answer | quotes and repeat citations missing | L | high: persisted shape, render ([CHAT-render-tree.md](CHAT-render-tree.md) P3). After the hosted-tool design: alone, later thinking is still dropped (9/10) |
+| 2 | Generated audio and files stored | R10, P26, R17 | speech models, Gemini code-execution files | gone after reload; the breadcrumb replays as model text | L | high: persisted shape |
+| 3 | OpenRouter reasoning stored and replayed | P33 | OpenRouter reasoning models | none measured | M | medium: persisted field; moot if OpenRouter moves to the Responses dialect ([LLM-openrouter-responses.md](LLM-openrouter-responses.md)) |
+| 4 | Small replay rows | Q11, Q9, Q10, Q12, P50 | niche or none | none measured | S each | low |
 
 Not in the order:
+- **Tool-call replay** (client tools; one design with the hosted-tool storage, since a stored call needs to say whether it was cut, answered or interrupted): Q19, Q16, Q17, Q18
 - **Hosted-tool storage design** (they wait for the stored form, see IR gaps): P4, P16, P24, P31, P48, P65, P7, P8, P12, P55, P17, P5, P52, R9, R13, R6, R14, S1, Q3, Q5, Q6, Q7, Q8, Q14, Q15
 - **Issue system** ([aix/AIX-TODO-errors.md](aix/AIX-TODO-errors.md) holds their decisions and open work): Q1, P9, P13, P21, P39, P53, P58, P59, P60, P62, P63, P66
 - **No action planned** (no measured effect, synthetic, by design or opt-in, or the defect of one old model): P6, P10, P11, P14, P19, P20, P22, P27, P28, P30, P32, P35, P36, P40, P42, P54, P56, P64, P68, T2, T4, T5, R4, R5, R7, R12, R15, S3, S5, S6
@@ -144,7 +143,7 @@ The Anthropic rows apply where DeepSeek sends the same blocks (P4, P8). Its own:
 - [ ] **Q2** (high) Void fragments other than reasoning are skipped, so citations are not replayed (R8); replay without citations drops later Anthropic thinking when isolated from P4
 - [ ] **Q5** (high) Anthropic: model image parts sent as user content at their position (`hotFixMapModelImagesToUser`, 3/3): a leading image joins the user's prompt, any other splits the assistant turn. The model attributes the chart to the user ('The chart image came with your first message; I didn't create it'); → later thinking in that turn is dropped
 - [ ] **Q6** (high) OpenAI: assistant images sent as a user `input_image`: an image-generation turn dissolves into the user message, a code chart splits the assistant turn
-- [ ] **Q19** (high, client tools) A call cut mid-arguments (a cut stream, the output limit) is stored and sent back with half its JSON: 400 on Fireworks on every later turn ('tool_calls[].function.arguments ... must be a JSON object string', 2/2), accepted by Alibaba and Baseten. Every wire stores the cut call
+- [ ] **Q19** (high, client tools) A call cut mid-arguments (a cut stream, the output limit) is stored and sent back with half its JSON: 400 on Fireworks on every later turn ('tool_calls[].function.arguments ... must be a JSON object string', 2/2), accepted by Alibaba and Baseten. Every wire stores the cut call, with no mark that it was cut. Adapters disagree on what such arguments become: `{}` on Anthropic and Bedrock, `{ output: <text> }` on Gemini, the text as stored on Chat Completions and Responses
 - [ ] **Q16** (high, client tools) Bedrock Converse has no pairing pass: a call stored with no result (an interrupted turn) is sent unanswered → a 400 on every later turn. The other four adapters answer it with `[result omitted]`. Adapter output, not sent
 - [ ] **Q7** (medium) Gemini: a hosted `codeExecutionResult` replayed under role `user`, splitting the model turn (accepted)
 - [ ] **Q9** (medium, client tools) DeepSeek on Chat Completions (custom hosts): every `ma` concatenated onto the last tool-call message, `''` sent on earlier ones; accepted, prefix-cache hits lost each iteration. The Messages wire sends each step's reasoning on its own tool turn
