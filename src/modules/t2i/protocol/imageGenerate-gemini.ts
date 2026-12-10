@@ -14,6 +14,9 @@ import { imageGenerateImageInfo } from './imageGenerate.imageInfo';
 /**
  * One Nano Banana image per call: generateContent with the reference images (if any) before the prompt.
  * Thought images (drafts, emitted at thinking 'high') are skipped; the model's text becomes the alt text.
+ *
+ * With the upscale task (Nano Banana 3) the one reference image goes alone, as the API 400s on a text part, and comes
+ * back at imageSize, with no text. Measured 2026-12-09: 2K in 13 s, 4K in 17 s (11 MB), 8K in 38 s (41 MB).
  */
 export async function* imageGenerateGemini(input: T2IWire_ImageGenerate_Gemini, signal: AbortSignal | undefined): AsyncGenerator<T2ICreateImageAsyncStreamOp> {
   const { access, generationConfig: config, editConfig } = input;
@@ -27,17 +30,18 @@ export async function* imageGenerateGemini(input: T2IWire_ImageGenerate_Gemini, 
       role: 'user',
       parts: [
         ...(editConfig?.inputImages ?? []).map(image => GeminiWire_ContentParts.InlineDataPart(image.mimeType, image.base64)),
-        GeminiWire_ContentParts.TextPart(config.prompt),
+        ...(config.task ? [] : [GeminiWire_ContentParts.TextPart(config.prompt)]),
       ],
     }],
     safetySettings: geminiSafetySettings(access.minSafetyLevel),
     generationConfig: {
-      responseModalities: ['TEXT', 'IMAGE'],
-      ...((config.aspectRatio || config.imageSize || config.background) && {
+      responseModalities: config.task ? ['IMAGE'] : ['TEXT', 'IMAGE'],
+      ...((config.aspectRatio || config.imageSize || config.background || config.task) && {
         imageConfig: {
           ...(config.aspectRatio && { aspectRatio: config.aspectRatio }),
           ...(config.imageSize && { imageSize: config.imageSize }),
           ...(config.background && { background: config.background === 'transparent' ? 'TRANSPARENT' as const : 'OPAQUE' as const }),
+          ...(config.task && { task: 'UPSCALE' as const }),
         },
       }),
     },
@@ -87,6 +91,7 @@ export async function* imageGenerateGemini(input: T2IWire_ImageGenerate_Gemini, 
           ...(config.aspectRatio && { aspectRatio: config.aspectRatio }),
           ...(config.imageSize && { imageSize: config.imageSize }),
           ...(config.background && { background: config.background }),
+          ...(config.task && { task: config.task }),
         },
         generatedAt: new Date().toISOString(),
       },

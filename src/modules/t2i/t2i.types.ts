@@ -9,6 +9,7 @@ export const T2I_CONTEXT_NAMES = [
   'chat-draw-command', // Draw command in chat
   'draw-app-queue',  // Draw/Imagine app background queue
   'image-regenerate', // Regenerate existing image in message
+  'image-task', // An image task on a stored image (T2IImageTask)
   'settings-engine-test', // The engine Test in Settings
 ] as const;
 
@@ -25,6 +26,13 @@ export interface T2iGenerateOptions {
   /** Abort signal for cancellation */
   abortSignal?: AbortSignal;
 }
+
+
+// Image tasks: what an engine can do to one stored image, returning a new one. Not a generation: no prompt, no count,
+// none of the engine's settings. A vendor lists the tasks it offers for an image, each with its menu label
+// (IT2IVendor.imageTasks). `task` is the kind: a new kind makes this a union by it.
+
+export type T2IImageTask = { label: string, task: 'upscale', imageSize: '2K' | '4K' | '8K' };
 
 
 // --- Data Types for persisted Engine setups ---

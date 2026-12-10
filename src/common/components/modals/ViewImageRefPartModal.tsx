@@ -4,6 +4,7 @@ import type { SxProps } from '@mui/joy/styles/types';
 import { Box, Button } from '@mui/joy';
 import FileDownloadOutlinedIcon from '@mui/icons-material/FileDownloadOutlined';
 
+import { ImageTasksButton } from '~/modules/blocks/image/ImageTasksButton';
 import { RenderImageRefDBlob } from '~/modules/blocks/image/RenderImageRefDBlob';
 import { RenderImageURL } from '~/modules/blocks/image/RenderImageURL';
 
@@ -96,6 +97,13 @@ export function ViewImageRefPartModal(props: {
     }
   }, [dataRef, altText]);
 
+  // an image made from this one lands after it in the message: close, to show it
+  const { onClose, onInsertFragmentAfter } = props;
+  const handleNewImage = React.useCallback((newFragment: DMessageContentFragment) => {
+    onInsertFragmentAfter?.(newFragment);
+    onClose();
+  }, [onClose, onInsertFragmentAfter]);
+
   const title = altText || 'Attachment Image';
   return (
     <GoodModal
@@ -131,6 +139,16 @@ export function ViewImageRefPartModal(props: {
           >
             Download
           </Button>
+          {!!onInsertFragmentAfter && (
+            <ImageTasksButton
+              dblobAssetId={dataRef.dblobAssetId}
+              imageWidth={width}
+              imageHeight={height}
+              imageBytes={dataRef.bytesSize}
+              scopeId='app-chat'
+              onNewImage={handleNewImage}
+            />
+          )}
         </Box>
       ) : undefined}
       sx={imageViewerModalSx}

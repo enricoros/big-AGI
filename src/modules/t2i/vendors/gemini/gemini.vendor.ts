@@ -1,7 +1,7 @@
 import type { DGeminiServiceSettings } from '~/modules/llms/vendors/gemini/gemini.vendor';
 
 import type { IT2IVendor } from '../IT2IVendor';
-import { geminiImageModelLabel } from './gemini.models';
+import { geminiImageModelLabel, geminiImageTasks } from './gemini.models';
 
 
 export const T2IVendorGemini: IT2IVendor<'t2i-googleai'> = {
@@ -29,4 +29,6 @@ export const T2IVendorGemini: IT2IVendor<'t2i-googleai'> = {
   }),
 
   generatorName: (profile) => geminiImageModelLabel(profile.model),
+
+  imageTasks: (engine, image, isDirect) => geminiImageTasks(engine.credentials.type === 'llms-service' ? engine.credentials.serviceId : null, image, isDirect),
 };

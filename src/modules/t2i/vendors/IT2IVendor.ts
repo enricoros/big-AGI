@@ -1,7 +1,7 @@
 import type { DModelsService } from '~/common/stores/llms/llms.service.types';
 import type { TextToImageProvider } from '~/common/components/useCapabilities';
 
-import type { DCredentialsApiKey, DT2ICredentials, DT2IProfile, DT2IVendorType } from '../t2i.types';
+import type { DCredentialsApiKey, DT2ICredentials, DT2IEngine, DT2IProfile, DT2IVendorType, T2IImageTask } from '../t2i.types';
 
 
 /**
@@ -43,6 +43,10 @@ export interface IT2IVendor<TVt extends DT2IVendorType> {
 
   // UI: generator (painter) display name for a given profile
   generatorName(profile: DT2IProfile<TVt>): string;
+
+  // image tasks (optional): what an engine of this vendor can do to one stored image, given its size and whether the
+  // engine connects directly or through the server route
+  imageTasks?(engine: DT2IEngine<TVt>, image: { width?: number, height?: number, bytes?: number }, isDirect: boolean): T2IImageTask[];
 }
 
 export type IT2IVendorAny = { [TVt in DT2IVendorType]: IT2IVendor<TVt> }[DT2IVendorType];

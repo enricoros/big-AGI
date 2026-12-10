@@ -87,6 +87,7 @@ export namespace T2IWire {
       aspectRatio: GeminiWire_API_Generate_Content.ImageAspectRatio_enum.optional(),
       imageSize: GeminiWire_API_Generate_Content.ImageSize_enum.optional(),
       background: z.enum(['transparent', 'opaque']).optional(), // Nano Banana 3 only - the client drops it for the others
+      task: z.enum(['upscale']).optional(), // Nano Banana 3 only - the one input image, returned at imageSize: no prompt is sent
     }),
     editConfig: z.object({
       inputImages: z.array(InlineImage_schema),

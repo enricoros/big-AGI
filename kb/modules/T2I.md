@@ -54,6 +54,17 @@ The module layout, engines, their settings, the image protocol and the saved dat
 - Requests per batch: GPT Image and LocalAI up to 10 images each, OpenRouter and Gemini one each.
 - CORS: the `csf-cors-checker` t2i rows pass the preflight and error path for the OpenAI (generations and edits),
   Gemini and OpenRouter image endpoints (2026-12-04).
+- Image tasks (`T2IImageTask`): an engine works on one stored image and returns a new one, inserted after its source.
+  Not a generation: no prompt, no count, none of the engine's settings; it shares the engine's access, the route
+  (server or direct) and the store step. A vendor lists the tasks it offers for an image (`IT2IVendor.imageTasks`,
+  each with its menu label); the image viewer shows them as 'Enhance', from the active engine when it offers any, else
+  the first configured one that does. `t2iImageTaskContentFragment` runs one and stores the result under the label of
+  its source, with no prompt, so Recreate is not offered on it. Closing the viewer aborts a running task.
+  - Gemini, `upscale` (Nano Banana 3, `generationConfig.task`): the same image at 2K, 4K or 8K; the prompt is not
+    sent. A 1K image grows 2x at 2K and 4x at 4K; 8K takes a 2K image or larger (a 1K one 400s).
+    - Limits: the source is at most 3 MB through the server route (4.5 MB request) and 14 MB direct; 8K is direct
+      only (a 41 MB answer).
+    - Measured 2026-12-09: 2K in 13 s, 4K in 17 s (11 MB), 8K in 38 s.
 - The engine Test in Settings generates as the engine does (its settings, server route or direct), with the context
   `settings-engine-test`; only the prompt can be changed for it. A test lives in the React Query cache under what it
   sends (engine, credentials, the resolved requests of `t2iImageGenerateRequests`), so Auto and a pick of what Auto
@@ -73,10 +84,12 @@ The module layout, engines, their settings, the image protocol and the saved dat
 
 ## Gaps
 
-- Nano Banana 3 also upscales, makes layers, layered SVG and masked edits; none has a control. Layers work from a
-  prompt alone. SVG has no home: stored images are PNG, JPEG or WebP. Upscale (`imageConfig.task: 'UPSCALE'`, the
-  image alone in, 2K/4K/8K out; measured 2026-12-08) would have to go direct: an 8K answer is 33-49 MB, past what the
-  server route carries.
+- Nano Banana 3 also makes layers, layered SVG and masked edits; none has a control. Layers work from a prompt alone.
+  SVG has no home: stored images are PNG, JPEG or WebP. An image as a layered SVG (`imageConfig.task: 'SVG_LAYERING'`,
+  the image alone in; an SVG part and a PNG rendering of it out, in 54-85 s, 5-7 MB of SVG from a 1K image; measured
+  2026-12-09) is not offered: the SVG names web fonts by `@import`, which an SVG shown as an image cannot load, so it
+  needs a stored vector form next to its rendering.
+- Image tasks are offered on chat images only: the Draw gallery does not show them.
 - LocalAI's model is free text; the server's model gallery is not listed.
 - Azure engines are linked only.
 - An own-key engine cannot go through the server: for a host only the server can reach, or one that refuses

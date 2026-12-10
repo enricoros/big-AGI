@@ -17,8 +17,8 @@ import { apiStream } from '~/common/util/trpc.client';
 
 // IMPORTANT: Import TYPE (!)
 import type { T2iCreateImageOutput, T2IWire_ImageGenerate_Input } from './protocol/imageGenerate.wiretypes';
-import type { DT2IEngineAny, T2iGenerateOptions } from './t2i.types';
-import { geminiImageResolve } from './vendors/gemini/gemini.models';
+import type { DT2IEngineAny, T2iGenerateOptions, T2IImageTask } from './t2i.types';
+import { GEMINI_NB3_MODEL_REF, geminiImageModelLabel, geminiImageResolve } from './vendors/gemini/gemini.models';
 import { GPT_IMAGE_AUTO, gptImageClampQuality, gptImageResolveModel } from './vendors/gptimage/gptimage.models';
 import { LOCALAI_IMAGE_AUTO } from './vendors/localai/localai.models';
 import { openRouterImageResolveModel } from './vendors/openrouter/openrouter.models';
@@ -169,6 +169,36 @@ export async function t2iImageGenerateForEngine(
   const images = await _runRequestsOrThrow(vendorName, requests.map(request => ({ ...request, access, t2iContextName }) as T2IWire_ImageGenerate_Input), abortSignal);
 
   return generatorName ? images.map(image => ({ ...image, generatorName })) : images;
+}
+
+/**
+ * An image task of the engine (IT2IVendor.imageTasks): one image in, one out. Not a generation: no prompt, no count,
+ * none of the engine's settings.
+ */
+export async function t2iImageTaskForEngine(engine: DT2IEngineAny, imageTask: T2IImageTask, image: AixParts_InlineImagePart, abortSignal: AbortSignal | undefined): Promise<T2iCreateImageOutput> {
+  if (engine.vendorType !== 't2i-googleai')
+    throw new Error(`${engine.label} does not run image tasks`);
+
+  // Gemini: Nano Banana 3 takes the task, whatever model the engine is set to
+  const [output] = await _runRequest({
+    api: 'gemini',
+    access: _engineAccessOrThrow(engine),
+    t2iContextName: 'image-task',
+    generationConfig: { model: GEMINI_NB3_MODEL_REF, prompt: '', task: imageTask.task, imageSize: imageTask.imageSize },
+    editConfig: { inputImages: [image] },
+  } as T2IWire_ImageGenerate_Input, abortSignal);
+  if (!output)
+    throw new Error('No image returned');
+  return { ...output, generatorName: geminiImageModelLabel(GEMINI_NB3_MODEL_REF) };
+}
+
+/** Whether the engine's requests go browser-direct, and not through the server route. */
+export function t2iEngineIsDirect(engine: DT2IEngineAny): boolean {
+  try {
+    return !!_engineAccessOrThrow(engine).clientSideFetch;
+  } catch {
+    return false; // no credentials: not usable either way
+  }
 }
 
 

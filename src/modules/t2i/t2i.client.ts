@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import type { AixParts_InlineImagePart } from '~/modules/aix/server/api/aix.wiretypes';
 
-import { addDBImageAsset, DBlobDBScopeId } from '~/common/stores/blob/dblobs-portability';
+import { addDBImageAsset, DBlobAssetId, DBlobDBScopeId, getImageAsset } from '~/common/stores/blob/dblobs-portability';
 import { nanoidToUuidV4 } from '~/common/util/idUtils';
 
 import type { CapabilityTextToImage, TextToImageProvider } from '~/common/components/useCapabilities';
@@ -13,9 +13,9 @@ import { llmsStoreState, useModelsStore } from '~/common/stores/llms/store-llms'
 
 // IMPORTANT: Import TYPE (!)
 import type { T2iCreateImageOutput } from './protocol/imageGenerate.wiretypes';
-import type { DT2IEngineAny, DT2IEngineId, T2iGenerateOptions } from './t2i.types';
+import type { DT2IEngineAny, DT2IEngineId, T2iGenerateOptions, T2IImageTask } from './t2i.types';
 import { t2iAreCredentialsValid, t2iFindEngineById, useT2IStore } from './store-module-t2i';
-import { t2iImageGenerateForEngine } from './t2i.client.imageGenerate';
+import { t2iEngineIsDirect, t2iImageGenerateForEngine, t2iImageTaskForEngine } from './t2i.client.imageGenerate';
 import { t2iEngineGeneratorName, t2iFindVendor } from './vendors/vendors.registry';
 
 
@@ -53,6 +53,24 @@ export function useCapabilityTextToImage(): CapabilityTextToImage {
     activeProviderId: activeProvider?.providerId || null,
     setActiveProviderId: useT2IStore.getState().setActiveEngineId,
   };
+}
+
+/**
+ * The image tasks (e.g. upscale) an image of this size can take, and the engine that runs them: the active engine when
+ * it offers any, else the first configured one that does. Run one with t2iImageTaskContentFragment.
+ */
+export function useT2IImageTasks(width: number | undefined, height: number | undefined, bytes: number | undefined): { engineId: DT2IEngineId, tasks: T2IImageTask[] } | null {
+  const { providers, activeProviderId } = useCapabilityTextToImage();
+  return React.useMemo(() => {
+    const configured = providers.filter(p => p.configured);
+    const active = configured.find(p => p.providerId === activeProviderId);
+    for (const { providerId: engineId } of active ? [active, ...configured] : configured) {
+      const engine = t2iFindEngineById(engineId);
+      const tasks = engine && t2iFindVendor(engine.vendorType)?.imageTasks?.(engine as never, { width, height, bytes }, t2iEngineIsDirect(engine));
+      if (tasks?.length) return { engineId, tasks };
+    }
+    return null;
+  }, [activeProviderId, bytes, height, providers, width]);
 }
 
 
@@ -117,6 +135,37 @@ export async function t2iGenerateImageContentFragments(
   if (!generatedImages?.length)
     throw new Error('No image generated');
 
+  return _storeImagesAsContentFragments(generatedImages, prompt, scopeId);
+}
+
+/**
+ * Runs an image task (IT2IVendor.imageTasks, e.g. upscale) on a stored image, and stores the image it returns under
+ * the label of its source, with no prompt: none was sent.
+ */
+export async function t2iImageTaskContentFragment(
+  engineId: DT2IEngineId,
+  imageTask: T2IImageTask,
+  dblobAssetId: DBlobAssetId,
+  scopeId: DBlobDBScopeId,
+  abortSignal: AbortSignal | undefined,
+): Promise<DMessageContentFragment> {
+  const engine = t2iFindEngineById(engineId);
+  if (!engine)
+    throw new Error('The selected image engine is no longer available');
+  const source = await getImageAsset(dblobAssetId);
+  if (!source)
+    throw new Error('The image is missing');
+
+  const image = await t2iImageTaskForEngine(engine, imageTask, { pt: 'inline_image', mimeType: source.data.mimeType, base64: source.data.base64 }, abortSignal);
+  return (await _storeImagesAsContentFragments([image], source.label, scopeId))[0];
+}
+
+/**
+ * Stores images as assets, and returns their content fragments. The label is what was asked (the prompt), or for an
+ * image made from another, the label of that one. The image's own text is saved as its prompt: none, for a task.
+ */
+async function _storeImagesAsContentFragments(generatedImages: T2iCreateImageOutput[], label: string, scopeId: DBlobDBScopeId): Promise<DMessageContentFragment[]> {
+
   const imageFragments: DMessageContentFragment[] = [];
   for (const _i of generatedImages) {
 
@@ -128,7 +177,7 @@ export async function t2iGenerateImageContentFragments(
     // add the image to the DBlobs DB
     // FIXME: [ASSET] use the Asset Store
     const dblobAssetId = await addDBImageAsset(scopeId, imageBlob, {
-      label: prompt,
+      label,
       metadata: {
         width: _i.width || 0,
         height: _i.height || 0,
@@ -147,14 +196,15 @@ export async function t2iGenerateImageContentFragments(
     });
 
     // Create a Zync Image Asset Reference *Content* fragment, as this is image content from the LLM
+    const imageText = _i.altText || label; // its own text (a revised prompt, a description) if it has one, else the label
     const zyncImageAssetFragmentWithLegacy = createZyncAssetReferenceContentFragment(
       nanoidToUuidV4(dblobAssetId, 'convert-dblob-to-dasset'),
-      _i.altText || prompt, // use altText (revised prompt) if available, otherwise use the prompt
+      imageText,
       'image',
       {
         pt: 'image_ref' as const,
         dataRef: createDMessageDataRefDBlob(dblobAssetId, imageBlob.type, imageBlob.size),
-        ...(_i.altText ? { altText: _i.altText } : {}),
+        ...(imageText ? { altText: imageText } : {}),
         ...(_i.width ? { width: _i.width } : {}),
         ...(_i.height ? { height: _i.height } : {}),
       },
