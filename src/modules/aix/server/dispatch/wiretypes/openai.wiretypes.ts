@@ -1870,6 +1870,19 @@ export namespace OpenAIWire_API_Responses {
       return undefined;
     }),
 
+    // [OpenAI, 2026-12] What the API took out of the request before the model saw it: reasoning items it will not reuse, each
+    // with the reason. No opt-in: on every response, [] when nothing was removed, and filled only on the terminal event of a
+    // stream. A diagnostic, so a shape we cannot read is dropped rather than failing the reply
+    input_transformations: z.array(z.looseObject({
+      type: z.string(), // 'reasoning'
+      id: z.string().nullish(), // of the removed item
+      action: z.string().nullish(), // 'removed'
+      reason: z.string().nullish(), // 'prefix_mismatch' | 'model_mismatch' | 'end_user_mismatch' | 'organization_mismatch' | 'turn_boundary'
+    })).nullish().catch((ctx) => {
+      console.warn('[DEV] AIX: OpenAI Responses: unable to parse input_transformations, ignoring:', { input_transformations: ctx.value });
+      return undefined;
+    }),
+
     output: z.array(OpenAIWire_Responses_Items.OutputItemResilient_schema),
 
     usage: z.object({

@@ -1603,6 +1603,29 @@ describe('OpenAI Responses', () => {
     }
   });
 
+  // Reasoning items the vendor took out of our request (`input_transformations`: on every response, filled on the last event
+  // of a stream) are reported once per reason, in our words, with the item ids the vendor names. Sent for every model: it is
+  // how a history we rebuilt wrong shows. Both requests were built by the app from a live first turn (their .req.json)
+  for (const [file, notices, what] of [
+    ['openai/gpt-6.2-sol_reasoning-removed-model-mismatch.sse', ['model-switch: Model changed: ignored 1 reasoning block'], 'made by a model of another generation'],
+    ['openai/gpt-6.2-sol_reasoning-removed-model-mismatch_nonstream.json', ['model-switch: Model changed: ignored 1 reasoning block'], 'made by a model of another generation'],
+    ['openai/gpt-6.3-astra_reasoning-removed-prefix-mismatch.sse', ['prefix-changed: Reasoning reset: ignored 1 reasoning block'], 'of a chat that left persistent reasoning, sent without the deadline item that came before it'],
+    ['openai/gpt-6.3-astra_persistent-reasoning-clock-call.sse', [], 'none removed: no notice'],
+  ] as const)
+    test(`removed reasoning items: ${what} (${isStream(file) ? 'streaming' : 'non-streaming'})`, { skip: missing(file) }, async () => {
+      const raw = capture(file);
+      const removed: { id: string }[] = isStream(file) ? sseData(raw).at(-1).response.input_transformations : JSON.parse(raw).input_transformations;
+      assert.equal(removed.length, notices.length, 'the capture: the items the vendor lists');
+      const particles = await replayCapture(file);
+
+      const shown = particles.filter(isPart('vnt')).filter((notice): notice is Extract<typeof notice, { itt: 'thinking-dropped' }> => notice.nt === 'input-transform' && notice.itt === 'thinking-dropped');
+      assert.deepEqual(shown.map(notice => `${notice.cause}: ${notice.text}`), notices);
+      assert.deepEqual(shown.flatMap(notice => notice.paths), removed.map(item => item.id));
+      // told after the answer, which is where a stream has it, and the reply completes
+      assert.ok(particles.findLastIndex(isText) < particles.findIndex(isPart('vnt')) || !shown.length);
+      assert.equal(theEnd(particles).tokenStopReason, 'ok');
+    });
+
   // Persistent reasoning (kb/modules/LLM-openai-responses.md): the response opens with a reasoning_deadline item, and the
   // model keeps time with current_time_reminder, clock_call and clock_call_output items. The next request in the mode has to
   // send the deadline item back, and nothing else of them (measured 2026-12-11). The feature is in beta, so the item is

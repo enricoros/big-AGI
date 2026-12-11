@@ -476,9 +476,10 @@ export function liveVerdict(run: LabRun): LiveVerdict {
   for (const segment of run.segments)
     for (const event of segment.events) {
       const data: any = event.data;
-      const transforms: any[] | undefined = event.name === 'message_start' ? data?.message?.input_transformations : !event.name ? data?.input_transformations : undefined;
+      // OpenAI Responses reports them on the response object: of the terminal event when streaming, of the body otherwise
+      const transforms: any[] | undefined = event.name === 'message_start' ? data?.message?.input_transformations : data?.response?.input_transformations ?? (!event.name ? data?.input_transformations : undefined);
       for (const t of transforms ?? [])
-        inputTransforms.push(`${t.type} at ${t.path} (${t.reason})`);
+        inputTransforms.push(`${t.type} at ${t.path ?? t.id} (${t.reason})`);
     }
   let issue: string | undefined;
   for (const particle of run.finalParticles) {

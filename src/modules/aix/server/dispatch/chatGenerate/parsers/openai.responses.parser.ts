@@ -440,7 +440,7 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
 
       case 'response.completed':
         // CHANGE of { ..fields.. } expected
-        R.setResponse(eventType, event.response, ['status', 'output', 'usage', 'service_tier', 'tool_usage' /*, 'completed_at' (not parsed) */]); // service_tier settles ('auto' -> served tier) and tool_usage fills in along the way
+        R.setResponse(eventType, event.response, ['status', 'output', 'usage', 'service_tier', 'tool_usage', 'input_transformations' /*, 'completed_at' (not parsed) */]); // service_tier settles ('auto' -> served tier) and tool_usage fills in along the way
 
         // -> Status: determine stop reason based on streamed content; an 'error' kept before this verdict is dropped: the answer stands (#1288)
         R.takePendingError();
@@ -451,6 +451,9 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
 
         // -> Metrics: timing always, tokens only when the usage block carries them (#1149)
         pt.updateMetrics(_fromResponseMetrics(event.response, R.parserCreationTimestamp, R.timeToFirstEvent));
+
+        // -> Notices: the reasoning the API removed from our request (known at the end of a stream only)
+        _sendInputTransformations(pt, event.response.input_transformations);
 
         // -> End of the response
         R.markResponseSealed();
@@ -496,6 +499,9 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
 
         // -> Metrics: timing always, tokens when the usage block carries them (#1149)
         pt.updateMetrics(_fromResponseMetrics(event.response, R.parserCreationTimestamp, R.timeToFirstEvent));
+
+        // -> Notices: the reasoning the API removed from our request
+        _sendInputTransformations(pt, event.response.input_transformations);
 
         // -> Status: the reason decides how the client renders the cut (#1208: never as a clean finish). An 'error' kept
         //    before it is dropped: this verdict replaces it
@@ -1272,6 +1278,9 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
 
     } // .output[]
 
+    // -> Notices: the reasoning the API removed from our request - after the output, where a stream has it
+    _sendInputTransformations(pt, response.input_transformations);
+
     // Set the determined stop reason - after the output, which can still fail to parse
     pt.setTokenStopReason(tokenStopReason);
     if (stopIssue)
@@ -1285,6 +1294,39 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
   };
 }
 
+
+/**
+ * [OpenAI, 2026-12] Reasoning items of our request that the API did not give to the model, as one notice per reason: the
+ * same notice as Anthropic's dropped thinking blocks (anthropic.parser.ts), with the cause normalized and the item ids
+ * as the wire locations. Sent on every reply that has any, whatever the model: this is how a replay we got wrong shows
+ * (kb/modules/LLM-openai-responses.md, "Reasoning continuity").
+ */
+function _sendInputTransformations(pt: IParticleTransmitter, transformations: TResponse['input_transformations']): void {
+  const idsByReason = new Map<string, string[]>();
+  for (const { type, action, reason, id } of transformations ?? []) {
+    if (type !== 'reasoning' || action !== 'removed') {
+      aixResilientUnknownValue('OpenAI-Responses', 'inputTransformation', `${type}/${action}`);
+      continue;
+    }
+    const key = reason || 'unknown';
+    idsByReason.set(key, [...(idsByReason.get(key) ?? []), id || '(no id)']);
+  }
+  for (const [reason, ids] of idsByReason) {
+    // 'prefix-changed' is as unspecific as the vendor's reason: an item before the reasoning differs from what the API issued,
+    // which is an edited or deleted message as much as an item we did not send back (a persistent reasoning deadline, say)
+    const cause = reason === 'prefix_mismatch' ? 'prefix-changed' : reason === 'model_mismatch' ? 'model-switch' : reason === 'organization_mismatch' ? 'account-switch' : reason;
+    const why = cause === 'prefix-changed' ? 'Reasoning reset' : cause === 'model-switch' ? 'Model changed' : cause === 'account-switch' ? 'Account changed' : cause;
+    const because = cause === 'prefix-changed' ? 'OpenAI reuses reasoning only while everything sent before it is unchanged.'
+      : cause === 'model-switch' ? 'OpenAI reuses reasoning only in the same model, or in a higher tier of its generation.'
+        : cause === 'account-switch' ? 'OpenAI does not reuse reasoning across organizations.'
+          : `OpenAI gave the reason \`${reason}\`.`;
+    pt.appendVoidNotice({
+      p: 'vnt', nt: 'input-transform', itt: 'thinking-dropped', cause, reason, paths: ids,
+      text: `${why}: ignored ${ids.length === 1 ? '1 reasoning block' : `${ids.length} reasoning blocks`}`,
+      detail: [`${because} The model answered from the messages alone.`, `Ignored items: ${ids.map(id => `\`${id}\``).join(', ')}`].join('\n\n'),
+    });
+  }
+}
 
 function _fromResponseMetrics(response: Pick<OpenAIWire_API_Responses.Response, 'model' | 'usage' | 'service_tier' | 'tool_usage' | 'output'> | undefined, parserCreationTimestamp: number, timeToFirstEvent: number | undefined): AixWire_Particles.CGSelectMetrics {
   const usage = response?.usage;
