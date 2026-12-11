@@ -180,6 +180,7 @@ export type ListModelsAccessStatus = z.infer<typeof ListModelsAccessStatus_schem
 const ListModelsAccessStatus_schema = z.object({
   freeModelsOnly: z.enum(['free-tier', 'key-limit-zero']).optional(), // the key can call the free models only, and why (a free key, or one limited to $0): the priced ones are listed hidden
   freeRequestsPerDay: z.number().optional(), // what the free models allow this key
+  modelsListUnavailable: z.enum(['http-404', 'http-405']).optional(), // the host serves no models list (custom OpenAI-compatible hosts): the listing carries no models, and the client keeps the ones it has
 });
 
 export type ListModelsResponse = z.infer<typeof ListModelsResponse_schema>;

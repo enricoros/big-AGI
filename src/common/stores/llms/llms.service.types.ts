@@ -30,6 +30,7 @@ export interface DModelsService<TServiceSettings extends Record<string, any> = {
 export type DModelsServiceAccessStatus = {
   freeModelsOnly?: 'free-tier' | 'key-limit-zero'; // the key can call the free models only, and why
   freeRequestsPerDay?: number; // what the free models allow this key
+  modelsListUnavailable?: 'http-404' | 'http-405'; // the host serves no models list: the last listing kept the service's models as they were
 };
 
 export type DModelsServiceId = string;
