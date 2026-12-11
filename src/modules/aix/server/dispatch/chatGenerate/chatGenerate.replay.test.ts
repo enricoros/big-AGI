@@ -1543,6 +1543,66 @@ describe('OpenAI Responses', () => {
     assert.ok(chainFailures(await replayIn('development')).length, 'development did not fail on the unlisted event');
   });
 
+  // The same one level down: an output item of a type the parser does not list. A vendor adds item types with a feature
+  // (OpenAI's persistent reasoning, in beta, came with four), and before 2026-12 one of them failed the whole reply, in
+  // production too. Synthetic: an item of a made-up type before the answer of a capture, as the vendor sends an item - its
+  // added and done events, the later items one index up, and a copy in the output of the last event - and in a body
+  const WITH_TEXT_NS = 'openai/gpt-6-luna_code-interpreter-container-files_nonstream.json';
+  const UNLISTED_ITEM = { type: 'time_checkpoint', id: 'tc_1', current_time: '2026-12-11T21:47:42Z' };
+
+  for (const file of [WITH_TEXT, WITH_TEXT_NS])
+    test(`an output item type that is not listed is skipped in production: the answer around it arrives, the reply completes (${isStream(file) ? 'streaming' : 'non-streaming'})`, { skip: missing(file) }, async () => {
+      let payload: string, sent: string;
+      if (isStream(file)) {
+        const events = sseData(capture(file));
+        const at = events.findIndex(event => event.type === 'response.output_item.added' && event.item.type === 'message');
+        const output_index: number = events[at].output_index;
+        for (const event of events.slice(at))
+          if (typeof event.output_index === 'number') event.output_index++;
+        events.at(-1).response.output.splice(output_index, 0, UNLISTED_ITEM);
+        events.splice(at, 0, { type: 'response.output_item.added', output_index, item: UNLISTED_ITEM }, { type: 'response.output_item.done', output_index, item: UNLISTED_ITEM });
+        payload = sse(events.map((data, sequence_number) => ({ event: data.type, data: { ...data, sequence_number } })));
+        sent = VENDORS.openai.answerText(events, true);
+      } else {
+        const body = JSON.parse(capture(file));
+        body.output.splice(body.output.findIndex((item: any) => item.type === 'message'), 0, UNLISTED_ITEM);
+        payload = JSON.stringify(body);
+        sent = VENDORS.openai.answerText([body], false);
+      }
+      const replayIn = async (NODE_ENV: 'production' | 'development') => {
+        Object.assign(process.env, { NODE_ENV });
+        try {
+          return (await replay([payload], isStream(file), () => isStream(file) ? createOpenAIResponsesEventParser('openai') : createOpenAIResponseParserNS('openai'))).particles;
+        } finally {
+          Object.assign(process.env, { NODE_ENV: 'development' });
+        }
+      };
+
+      const particles = await replayIn('production');
+      assert.ok(sent.length > 0, 'the capture has an answer');
+      assert.equal(particles.filter(isText).map(op => op.t).join(''), sent);
+      assert.deepEqual(issueTexts(particles), []);
+      assert.equal(theEnd(particles).tokenStopReason, 'ok');
+      assert.ok(chainFailures(await replayIn('development')).length, 'development did not fail on the unlisted item');
+    });
+
+  // The other side of that tolerance: an item of a listed type whose shape is not the one we read still fails the reply,
+  // in production too, and says which field (before 2026-12-14 it said the item's type was invalid).
+  // Synthetic: the id removed from the message item of a capture, where the vendor opens it
+  test('an output item of a listed type with a broken shape fails the reply, and the failure names the field', { skip: missing(WITH_TEXT) }, async () => {
+    const events = sseData(capture(WITH_TEXT));
+    delete events.find(event => event.type === 'response.output_item.added' && event.item.type === 'message').item.id;
+    Object.assign(process.env, { NODE_ENV: 'production' });
+    try {
+      const { particles } = await replay([sse(events.map(data => ({ event: data.type, data })))], true, () => createOpenAIResponsesEventParser('openai'));
+      const failures = chainFailures(particles, 'failing');
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /expected string, received undefined at id\b/, `the failure does not name the item's id: ${failures[0].slice(0, 300)}`);
+    } finally {
+      Object.assign(process.env, { NODE_ENV: 'development' });
+    }
+  });
+
 });
 
 

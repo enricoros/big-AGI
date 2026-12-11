@@ -1,5 +1,7 @@
 import * as z from 'zod/v4';
 
+import { wireKnownShapeError } from './wiretypes.resilience';
+
 
 //
 // Implementation notes (see https://platform.openai.com/docs/changelog for upstream changes):
@@ -1405,6 +1407,7 @@ export namespace OpenAIWire_Responses_Items {
    * - Function Call Item (no parts, details are inside)
    *
    */
+  export type OutputItem = z.infer<typeof OutputItem_schema>;
   export const OutputItem_schema = z.discriminatedUnion('type', [
     // Text output
     OutputContentItem_schema, // assistant/tool message/refusal
@@ -1432,6 +1435,29 @@ export namespace OpenAIWire_Responses_Items {
     // MCPApprovalRequestOutput_schema,
 
   ]);
+
+  /// Forward-compatibility: an output item type this build does not list must not kill the stream (as with Anthropic's blocks)
+
+  /** Runtime set of the known output item types - derived from OutputItem_schema. */
+  const _outputItemKnownTypes: ReadonlySet<string> = new Set<string>(
+    OutputItem_schema.options.flatMap(option => [...option.shape.type.values]),
+  );
+
+  /**
+   * Loose-parses output items of unknown types: a vendor adds item types with a feature, and a relay may pass through those of another.
+   * Known types are excluded, so a malformed known item still fails validation instead of degrading silently.
+   * `abort` and the union's error: for a parse failure to name the broken field of a known item (see wireKnownShapeError).
+   */
+  const _OutputItemUnknown_schema = z.looseObject({
+    type: z.string().refine(type => !_outputItemKnownTypes.has(type), { abort: true }),
+  });
+
+  /** OutputItem with a loose fallback for unknown types, for what a vendor sends - parsers must gate on isKnownOutputItem() before processing. */
+  export const OutputItemResilient_schema = z.union([OutputItem_schema, _OutputItemUnknown_schema], { error: wireKnownShapeError });
+
+  export function isKnownOutputItem(item: z.infer<typeof OutputItemResilient_schema>): item is OutputItem {
+    return _outputItemKnownTypes.has(item.type);
+  }
 
 
   // Request 'Input' Item
@@ -1800,7 +1826,7 @@ export namespace OpenAIWire_API_Responses {
       return undefined;
     }),
 
-    output: z.array(OpenAIWire_Responses_Items.OutputItem_schema),
+    output: z.array(OpenAIWire_Responses_Items.OutputItemResilient_schema),
 
     usage: z.object({
       input_tokens: z.number(), // inclusive of cached and written tokens
@@ -1901,12 +1927,12 @@ export namespace OpenAIWire_API_Responses {
 
   const OutputItemAddedEvent_schema = _OutputItemEvent_schema.extend({
     type: z.literal('response.output_item.added'),
-    item: OpenAIWire_Responses_Items.OutputItem_schema,
+    item: OpenAIWire_Responses_Items.OutputItemResilient_schema,
   });
 
   const OutputItemDoneEvent_schema = _OutputItemEvent_schema.extend({
     type: z.literal('response.output_item.done'),
-    item: OpenAIWire_Responses_Items.OutputItem_schema,
+    item: OpenAIWire_Responses_Items.OutputItemResilient_schema,
   });
 
   const _OutputIndexedEvent_schema = _OutputItemEvent_schema.extend({

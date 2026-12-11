@@ -11,7 +11,7 @@ import { aixResilientUnknownValue } from '../../../api/aix.resilience';
 import { openAITransientErrorToHttpStatus, openAIUpstreamErrorLogLevel } from './openai.error-severity';
 import { stripXAIDefectiveCitations, XAIDefectiveCitationsFilter } from './xai.transform-citationsLeak';
 
-import { OpenAIWire_API_Responses, OpenAIWire_Responses_Tools } from '../../wiretypes/openai.wiretypes';
+import { OpenAIWire_API_Responses, OpenAIWire_Responses_Items, OpenAIWire_Responses_Tools } from '../../wiretypes/openai.wiretypes';
 import { OperationRetrySignal } from '../chatGenerate.operation-retry';
 
 
@@ -60,7 +60,7 @@ function sanitizeUrlForDisplay(url: string | null): string {
 
 
 type TResponse = OpenAIWire_API_Responses.Response;
-type TOutputItem = OpenAIWire_API_Responses.Response['output'][number];
+type TOutputItem = OpenAIWire_Responses_Items.OutputItem; // the types this build lists: the parser skips the others (isKnownOutputItem)
 type TEventType = OpenAIWire_API_Responses.StreamingEvent['type'];
 
 // cached config for the image_generation hosted tool, captured at response.created
@@ -91,7 +91,7 @@ function _findImageGenToolCfg(tools: TResponse['tools']): TImageGenToolCfg | und
 function _isSalvageableFailedOutput(output: TResponse['output']): boolean {
   if (!OPENAI_RESPONSES_SALVAGE_FAILED || !output.length) return false;
   const lastItem = output[output.length - 1];
-  return lastItem.type === 'message' && lastItem.status === 'completed';
+  return OpenAIWire_Responses_Items.isKnownOutputItem(lastItem) && lastItem.type === 'message' && lastItem.status === 'completed';
 }
 
 /**
@@ -217,6 +217,12 @@ class ResponseParserStateMachine {
     if (this.#inOutputIndex !== outputIndex || this.#inOutputType !== outputType)
       console.warn(`[DEV] AIX: ${label} - output item exit index/type mismatch: expected ${outputIndex}/${outputType}, got ${this.#inOutputIndex}/${this.#inOutputType}`);
     // this.#inOutputIndex = undefined; // leave the index to increase
+    this.#inOutputType = undefined;
+  }
+
+  /** An item of a type this build does not list: its index is taken, none of its events are processed */
+  outputItemSkip(outputIndex: number) {
+    this.#inOutputIndex = outputIndex;
     this.#inOutputType = undefined;
   }
 
@@ -511,6 +517,14 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
       // level 2: Output Item events - in our implementation we let them set an index to compare against
 
       case 'response.output_item.added':
+        // Forward-compat: an item type this build does not list (a vendor adds them with a feature) is reported and skipped,
+        // with the events of its own, which are unknown event types; development throws here
+        if (!OpenAIWire_Responses_Items.isKnownOutputItem(event.item)) {
+          R.outputItemSkip(event.output_index);
+          aixResilientUnknownValue('OpenAI-Responses', 'outputItemType', event.item.type);
+          break;
+        }
+
         // expected the beginning of a new output item
         // BLANK item expected, of type 'message', 'reasoning' or 'function_call'
         R.outputItemEnter(eventType, event.output_index, event.item.type);
@@ -525,6 +539,12 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
         break;
 
       case 'response.output_item.done':
+        // Forward-compat: unknown item types were reported when added - nothing to finalize
+        if (!OpenAIWire_Responses_Items.isKnownOutputItem(event.item)) {
+          R.outputItemSkip(event.output_index);
+          break;
+        }
+
         R.outputItemExit(eventType, event.output_index, event.item.type);
 
         // FULL ITEM parse
@@ -1070,6 +1090,12 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
       //     break;
       // }
 
+      // Forward-compat: skip the item types this build does not list
+      if (!OpenAIWire_Responses_Items.isKnownOutputItem(oItem)) {
+        aixResilientUnknownValue('OpenAI-Responses-NS', 'outputItemType', oItem.type);
+        continue;
+      }
+
       const oItemType = oItem.type;
       switch (oItemType) {
 
@@ -1262,7 +1288,7 @@ function _fromResponseMetrics(response: Pick<OpenAIWire_API_Responses.Response, 
   // Page fetches: one web_search_call item with an 'open_page' action per page (find_in_page works on an opened page). Counted where the
   // search counter leaves them out: OpenAI's tool_usage counts 'search' actions only, while xAI's web_search_calls includes its page opens (#1283)
   const nWebFetch = !response?.tool_usage?.web_search ? 0
-    : response.output?.filter(item => item.type === 'web_search_call' && item.action?.type === 'open_page').length ?? 0;
+    : response.output?.filter(item => OpenAIWire_Responses_Items.isKnownOutputItem(item) && item.type === 'web_search_call' && item.action?.type === 'open_page').length ?? 0;
   if (nWebFetch > 0)
     metricsUpdate.nWebFetch = nWebFetch;
 
