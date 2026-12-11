@@ -77,6 +77,7 @@ export const LLMS_DEFS_MANIFEST = {
   perplexity: { files: ['openai/models/perplexity.models.ts'] },
   sakanaai: { files: ['openai/models/sakanaai.models.ts'] },
   togetherai: { files: ['openai/models/together.models.ts', 'openai/wiretypes/togetherai.wiretypes.ts'] },
+  vuto: { files: ['openai/models/vuto.models.ts'] },
   xai: { files: ['openai/models/xai.models.ts'] },
   zai: { files: ['openai/models/zai.models.ts'] },
 

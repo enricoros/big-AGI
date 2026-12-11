@@ -4,9 +4,9 @@
  * This module only imports zod for schema definition and provides access logic
  * that works identically on server and client environments.
  *
- * Supports 20 OpenAI-compatible dialects: alibaba, azure, cerebras, cohere, deepseek, groq, lmstudio,
+ * Supports 21 OpenAI-compatible dialects: alibaba, azure, cerebras, cohere, deepseek, groq, lmstudio,
  * localai, metaai, mistral, modular, moonshot, nvidianim, openai, openrouter, perplexity, sakanaai,
- * togetherai, xai, zai
+ * togetherai, vuto, xai, zai
  */
 
 import * as z from 'zod/v4';
@@ -39,6 +39,7 @@ const DEFAULT_OPENROUTER_HOST = 'https://openrouter.ai/api';
 const DEFAULT_PERPLEXITY_HOST = 'https://api.perplexity.ai';
 const DEFAULT_SAKANA_HOST = 'https://api.sakana.ai';
 const DEFAULT_TOGETHERAI_HOST = 'https://api.together.xyz';
+const DEFAULT_VUTO_HOST = 'https://vuto.ai/v2'; // Vuto (vuto.ai) - OpenAI-compatible under /v2, so paths lose their own /v1 (llmsApiUrl)
 const DEFAULT_XAI_HOST = 'https://api.x.ai';
 const DEFAULT_ZAI_HOST = 'https://api.z.ai/api/paas';
 
@@ -109,7 +110,7 @@ export const openAIAccessSchema = z.object({
   dialect: z.enum([
     'alibaba', 'azure', 'cerebras', 'cohere', 'deepseek', 'groq', 'lmstudio',
     'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'nvidianim', 'openai',
-    'openrouter', 'perplexity', 'sakanaai', 'togetherai', 'xai', 'zai',
+    'openrouter', 'perplexity', 'sakanaai', 'togetherai', 'vuto', 'xai', 'zai',
   ]),
   clientSideFetch: z.boolean().optional(), // optional: backward compatibility from newer server version - can remove once all clients are updated
   oaiKey: z.string().trim(),
@@ -504,6 +505,27 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Accept': 'application/json',
         },
         url: llmsApiUrl(togetherHost, apiPath),
+      };
+
+    case 'vuto':
+      // [Vuto] OpenAI-compatible under https://vuto.ai/v2: the host carries the version, so '/v1/chat/completions'
+      // and '/v1/models' resolve to /v2/chat/completions and /v2/models (llmsApiUrl)
+      let vutoKey = access.oaiKey || llmsServerKeyForHost(access.oaiHost, env.VUTO_API_KEY, DEFAULT_VUTO_HOST);
+      const vutoHost = llmsFixupHost(access.oaiHost || DEFAULT_VUTO_HOST, apiPath);
+
+      // Use function to select a random key if multiple keys are provided
+      vutoKey = llmsRandomKeyFromMultiKey(vutoKey);
+
+      if (!vutoKey || !vutoHost)
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Missing Vuto API Key or Host. Add it on the UI (Models Setup) or server side (your deployment).' });
+
+      return {
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${vutoKey}`,
+        },
+        url: llmsApiUrl(vutoHost, apiPath),
       };
 
     case 'xai':

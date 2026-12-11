@@ -31,6 +31,7 @@ import { OpenRouterServiceSetup } from '../vendors/openrouter/OpenRouterServiceS
 import { PerplexityServiceSetup } from '../vendors/perplexity/PerplexityServiceSetup';
 import { SakanaAIServiceSetup } from '../vendors/sakanaai/SakanaAIServiceSetup';
 import { TogetherAIServiceSetup } from '../vendors/togetherai/TogetherAIServiceSetup';
+import { VutoServiceSetup } from '../vendors/vuto/VutoServiceSetup';
 import { XAIServiceSetup } from '../vendors/xai/XAIServiceSetup';
 import { ZAIServiceSetup } from '~/modules/llms/vendors/zai/ZAIServiceSetup';
 
@@ -63,6 +64,7 @@ const vendorSetupComponents: Record<ModelVendorId, React.ComponentType<{ service
   perplexity: PerplexityServiceSetup,
   sakanaai: SakanaAIServiceSetup,
   togetherai: TogetherAIServiceSetup,
+  vuto: VutoServiceSetup,
   xai: XAIServiceSetup,
   zai: ZAIServiceSetup,
 } as const;
@@ -95,6 +97,7 @@ export const VENDOR_DOCS: Record<ModelVendorId, SiteDocSlug> = {
   perplexity: 'connect-perplexity',
   sakanaai: 'connect-sakana',
   togetherai: 'connect-together',
+  vuto: 'connect-vuto',
   xai: 'connect-xai',
   zai: 'connect-zai',
 } as const;

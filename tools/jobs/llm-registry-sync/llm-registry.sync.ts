@@ -829,6 +829,7 @@ function createSingleConfig(
     case 'perplexity':
     case 'sakanaai':
     case 'togetherai':
+    case 'vuto':
     case 'xai':
     case 'zai':
       config[dialect] = {

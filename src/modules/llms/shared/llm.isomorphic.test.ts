@@ -78,7 +78,7 @@ async function requestedUrl(consume: () => Promise<unknown>): Promise<string> {
 describe('every request to a settable host', () => {
 
   test('OpenAI-compatible dialects: chat on a host that ends in /v1 has one version', () => {
-    const dialects: OpenAIDialects[] = ['alibaba', 'cohere', 'deepseek', 'groq', 'lmstudio', 'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'nvidianim', 'openai', 'openrouter', 'sakanaai', 'togetherai', 'zai'];
+    const dialects: OpenAIDialects[] = ['alibaba', 'cohere', 'deepseek', 'groq', 'lmstudio', 'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'nvidianim', 'openai', 'openrouter', 'sakanaai', 'togetherai', 'vuto', 'zai'];
     for (const dialect of dialects)
       assert.equal(openAIAccess({ dialect, oaiKey: 'k', oaiOrg: '', oaiHost: 'https://host.example/v1' }, 'model', OPENAI_API_PATHS.chatCompletions).url, 'https://host.example/v1/chat/completions', dialect);
     // Perplexity's chat route has no version: it hangs off the server root
@@ -88,6 +88,12 @@ describe('every request to a settable host', () => {
   test('OpenAI-compatible routes off the server root: LocalAI gallery, LM Studio models', () => {
     assert.equal(openAIAccess({ dialect: 'localai', oaiKey: '', oaiOrg: '', oaiHost: 'http://localhost:8080/v1' }, null, '/models/available').url, 'http://localhost:8080/models/available');
     assert.equal(openAIAccess({ dialect: 'lmstudio', oaiKey: '', oaiOrg: '', oaiHost: 'http://localhost:1234/v1' }, null, '/api/v1/models').url, 'http://localhost:1234/api/v1/models');
+  });
+
+  test('Vuto: the default host carries /v2, so chat and models lose their own /v1', () => {
+    const vuto = (apiPath: string) => openAIAccess({ dialect: 'vuto', oaiKey: 'k', oaiOrg: '', oaiHost: '' }, null, apiPath).url;
+    assert.equal(vuto(OPENAI_API_PATHS.chatCompletions), 'https://vuto.ai/v2/chat/completions');
+    assert.equal(vuto(OPENAI_API_PATHS.models), 'https://vuto.ai/v2/models');
   });
 
   test('Anthropic, Gemini, Ollama', () => {

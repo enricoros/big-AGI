@@ -61,6 +61,7 @@ import { sakanaAIModelsToModelDescriptions } from './openai/models/sakanaai.mode
 import { sarvamHeuristic, sarvamModelsToModelDescriptions } from './openai/models/sarvam.models';
 import { perplexityHardcodedModelDescriptions, perplexityInjectVariants } from './openai/models/perplexity.models';
 import { togetherAIModelsToModelDescriptions } from './openai/models/together.models';
+import { vutoModelsToModelDescriptions } from './openai/models/vuto.models';
 import { xaiFetchModelDescriptions, xaiModelSort } from './openai/models/xai.models';
 import { zaiCuratedModelDescriptions, zaiDiscoverModels, zaiModelSort } from './openai/models/zai.models';
 
@@ -423,6 +424,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
     case 'openai':
     case 'sakanaai':
     case 'togetherai':
+    case 'vuto':
 
       // Effective URL and headers - respects OPENAI_API_HOST server env and default hosts
       const { headers: oaiHeaders, url: oaiUrl } = openAIAccess(access, null, OPENAI_API_PATHS.models);
@@ -602,6 +604,10 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
             case 'sakanaai':
               // [Sakana.ai] Fugu models - API lists ids only; caps/pricing/params from manual mappings
               return sakanaAIModelsToModelDescriptions(maybeModels);
+
+            case 'vuto':
+              // [Vuto] API lists ids only; caps/pricing from the curated table, unknown ids kept as uncurated
+              return vutoModelsToModelDescriptions(maybeModels);
 
             default:
               const _exhaustiveCheck: never = dialect;

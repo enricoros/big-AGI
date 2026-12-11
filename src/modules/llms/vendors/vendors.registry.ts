@@ -22,6 +22,7 @@ import { ModelVendorOpenRouter } from './openrouter/openrouter.vendor';
 import { ModelVendorPerplexity } from './perplexity/perplexity.vendor';
 import { ModelVendorSakanaAI } from './sakanaai/sakanaai.vendor';
 import { ModelVendorTogetherAI } from './togetherai/togetherai.vendor';
+import { ModelVendorVuto } from './vuto/vuto.vendor';
 import { ModelVendorXAI } from './xai/xai.vendor';
 import { ModelVendorZAI } from './zai/zai.vendor';
 
@@ -51,6 +52,7 @@ export type ModelVendorId =
   | 'perplexity'
   | 'sakanaai'
   | 'togetherai'
+  | 'vuto'
   | 'xai'
   | 'zai'
   ;
@@ -79,6 +81,7 @@ const MODEL_VENDOR_REGISTRY = {
   perplexity: ModelVendorPerplexity,
   sakanaai: ModelVendorSakanaAI,
   togetherai: ModelVendorTogetherAI,
+  vuto: ModelVendorVuto,
   xai: ModelVendorXAI,
   zai: ModelVendorZAI,
 } as const satisfies Record<ModelVendorId, IModelVendor>;

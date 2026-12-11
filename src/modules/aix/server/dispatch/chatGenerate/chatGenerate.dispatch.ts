@@ -308,6 +308,7 @@ export async function createChatGenerateDispatch(access: AixAPI_Access, model: A
     case 'perplexity':
     case 'sakanaai':
     case 'togetherai':
+    case 'vuto':
     case 'xai':
     case 'zai':
 
@@ -450,6 +451,7 @@ export async function createChatGenerateResumeDispatch(access: AixAPI_Access, re
     case 'perplexity':
     case 'sakanaai':
     case 'togetherai':
+    case 'vuto':
     case 'xai':
     case 'zai':
       // Throw on unsupported protocols (Azure and OpenRouter are speculatively supported)

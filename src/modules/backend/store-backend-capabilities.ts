@@ -30,6 +30,7 @@ export interface LegacyServerConf {
   hasLlmOpenRouter: boolean;
   hasLlmPerplexity: boolean;
   hasLlmTogetherAI: boolean;
+  hasLlmVuto: boolean;
   hasLlmXAI: boolean;
   // others
   hasDB: boolean;
@@ -76,6 +77,7 @@ const useBackendCapabilitiesStore = create<BackendStore>()(
     hasLlmOpenRouter: false,
     hasLlmPerplexity: false,
     hasLlmTogetherAI: false,
+    hasLlmVuto: false,
     hasLlmXAI: false,
     hasDB: false,
     hasBrowsing: false,

@@ -32,6 +32,7 @@ export const LLMS_DEFS_VERSIONS = {
   perplexity: 'aa771d687709',
   sakanaai: '503d8cc79c6f',
   togetherai: '561e144edd2c',
+  vuto: '000000000000',
   xai: 'd0ba8ea81d46',
   zai: 'c5cafaec228d',
 } as const satisfies LlmsDefsVersions;

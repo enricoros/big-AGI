@@ -31,6 +31,7 @@ export type SiteDocSlug =
   | 'connect-perplexity'
   | 'connect-sakana'
   | 'connect-together'
+  | 'connect-vuto'
   | 'connect-xai'
   | 'connect-zai'
   | 'connect-custom-endpoints'

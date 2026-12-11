@@ -109,6 +109,9 @@ export const env = createEnv({
     // LLM: Together AI
     TOGETHERAI_API_KEY: z.string().optional(),
 
+    // LLM: Vuto
+    VUTO_API_KEY: z.string().optional(),
+
     // LLM: xAI
     XAI_API_KEY: z.string().optional(),
 
