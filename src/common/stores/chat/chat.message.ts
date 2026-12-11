@@ -29,8 +29,8 @@ export interface DMessage {
   generator?: DMessageGenerator;      // Assistant generator info, and metrics
 
   // Session metadata for multi-turn agentic sessions was considered here (see commit 3cd38f47)
-  // but vendor session state (container IDs, response handles) is stored on DMessageGenerator
-  // fields instead (upstreamContainer, upstreamHandle) - simpler plumbing, no persistence migration.
+  // but vendor session state (container IDs, response handles, conversation modes) is stored on DMessageGenerator
+  // fields instead (upstreamContainer, upstreamHandle, upstreamMode) - simpler plumbing, no persistence migration.
   // sessionMetadata?: DMessageSessionMetadata;
 
   userFlags?: DMessageUserFlag[];     // (UI) user-set per-message flags
@@ -152,6 +152,13 @@ export type DMessageGenerator = ({
     // (reassembler ignores re-emissions for the same runId so retention is measured from creation, not last reattach)
     | { uht: 'vnd.oai.responses', runId: string /* OpenAI `response.id` */, createdAt: number | null, expiresAt: number | null /* null = never expires */ }
     | { uht: 'vnd.gem.interactions', runId: string /* Gemini `interaction.id` */, createdAt: number | null, expiresAt: number | null },
+  upstreamMode?:
+    // a vendor conversation mode this reply was generated in, which later requests in that mode must replay
+    // - 'vnd.oai.persistent': OpenAI persistent reasoning (beta) - the reply's first `reasoning_deadline` item, as the API issued
+    //   it: { type, id: 'rd_...', deadline: ISO 8601 UTC, reason: 'activated' | 'turn_start' | 'updated' } today, kept whole
+    //   because it goes back as it came. A chat is in the mode when its first assistant reply carries one; a request
+    //   outside the mode leaves it out
+    | { umt: 'vnd.oai.persistent', deadlineItem: { type: 'reasoning_deadline', id: string, [field: string]: unknown } },
   tokenStopReason?:
     | 'client-abort'                  // if the generator stopped due to a client abort signal
     | 'filter'                        // (inline filter message injected) if the generator stopped due to a filter
@@ -270,6 +277,7 @@ export function duplicateDMessageGenerator(generator: Immutable<DMessageGenerato
         ...(generator.providerInfraLabel ? { providerInfraLabel: generator.providerInfraLabel } : {}),
         ...(generator.upstreamContainer ? { upstreamContainer: { ...generator.upstreamContainer } } : {}),
         ...(generator.upstreamHandle ? { upstreamHandle: { ...generator.upstreamHandle } } : {}),
+        ...(generator.upstreamMode ? { upstreamMode: { ...generator.upstreamMode, deadlineItem: { ...generator.upstreamMode.deadlineItem } } } : {}),
         ...(generator.tokenStopReason ? { tokenStopReason: generator.tokenStopReason } : {}),
       };
     case 'aix':
@@ -282,6 +290,7 @@ export function duplicateDMessageGenerator(generator: Immutable<DMessageGenerato
         ...(generator.providerInfraLabel ? { providerInfraLabel: generator.providerInfraLabel } : {}),
         ...(generator.upstreamContainer ? { upstreamContainer: { ...generator.upstreamContainer } } : {}),
         ...(generator.upstreamHandle ? { upstreamHandle: { ...generator.upstreamHandle } } : {}),
+        ...(generator.upstreamMode ? { upstreamMode: { ...generator.upstreamMode, deadlineItem: { ...generator.upstreamMode.deadlineItem } } } : {}),
         ...(generator.tokenStopReason ? { tokenStopReason: generator.tokenStopReason } : {}),
       };
   }

@@ -440,6 +440,17 @@ export const DModelParameterRegistry = {
     // undefined means off
   },
 
+  llmVndOaiPersistent: _enumDef({
+    // [2026-12-11, OpenAI] Responses API reasoning.experimental.persistent.deadline (beta): a time budget in place of the effort level
+    // (sending both 400s). Shown as the top entry of the effort picker. Its own parameter and not a value of llmVndOaiEffort:
+    // that enum is shared by every OpenAI-compatible vendor, and a build without this parameter falls back to the stored effort.
+    label: 'Persistent Reasoning',
+    type: 'enum',
+    description: 'Works and checks its results until done, for up to 24 hours per turn, in place of a reasoning effort. Only from the first message of a chat.',
+    values: ['24h'],
+    // undefined means off: the reasoning effort applies
+  }),
+
   llmVndOaiReasoningMode: _enumDef({
     // [2026-07-09, OpenAI] GPT-5.6+ Responses API reasoning.mode - 'pro' replaces the standalone '-pro' models
     label: 'Reasoning Mode',

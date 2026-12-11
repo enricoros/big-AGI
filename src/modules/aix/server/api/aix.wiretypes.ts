@@ -599,6 +599,8 @@ export namespace AixWire_API {
     vndOaiCodeInterpreter: z.enum(['off', 'auto']).optional(),
     vndOaiContainerId: z.string().optional(), // [Responses] reuse a prior code-interpreter session container (caller checks expiry before setting)
     vndOaiImageGeneration: z.enum(['mq', 'hq', 'max', 'hq_edit' /* legacy -> hq */, 'hq_png' /* legacy -> hq */]).optional(), // legacy values still accepted from older bundles
+    vndOaiPersistent: z.enum(['24h']).optional(), // [2026-12-11, OpenAI] [Responses] persistent reasoning (beta): a time budget in place of the effort level, which is then not sent
+    vndOaiPersistentDeadlineItem: z.looseObject({ type: z.literal('reasoning_deadline'), id: z.string() }).optional(), // [Responses] the conversation's first `reasoning_deadline` item as the API issued it, sent back on persistent requests (set by the client from the history)
     vndOaiReasoningMode: z.enum(['standard', 'pro']).optional(), // [2026-07-09, OpenAI] [Responses] GPT-5.6+ reasoning.mode - 'pro' performs additional model work, billed at standard rates
     vndOaiServiceTier: z.enum(['flex', 'fast', 'ultrafast']).optional(), // [2026-09-03, OpenAI] request service_tier: flex (0.5x, slower) | fast (2x, faster) | ultrafast (6x, fastest; Responses only, 2026-09-29); native OpenAI only
     vndOaiResponsesAPI: z.boolean().optional(),
@@ -910,6 +912,7 @@ export namespace AixWire_Particles {
     | { p: 'svs' } & ( // set vendor state - vendor-specific opaque protocol state
       | { vendor: 'anthropic', state: { container: { id: string; expiresAt: string } } } // message-level - container reuse
       | { vendor: 'openai-container', state: { container: { id: string; expiresAt: string } } } // message-level - OpenAI Responses code-interpreter container reuse; 20min TTL stamped by parser
+      | { vendor: 'openai-persistent', state: { deadlineItem: { type: 'reasoning_deadline'; id: string; [field: string]: unknown } } } // message-level - OpenAI persistent reasoning: the response's `reasoning_deadline` item as issued, sent back by later persistent requests
       | { vendor: 'gemini-envid', state: { environment: { id: string; expiresAt: string | null } } } // message-level - Gemini Interactions sandbox handle (today: Antigravity); 7d TTL stamped by parser
       | { vendor: 'gemini', state: { thoughtSignature: string } } // fragment-level
       | { vendor: AixWire_Vendors.RspVendor, state: { reasoningItem?: { id?: string, encryptedContent?: string }, messagePhase?: 'commentary' | 'final_answer' } } // fragment-level, one namespace per Responses vendor (AixWire_Vendors.RSP_VENDORS): reasoningItem attaches to the last (ma) fragment; messagePhase breaks + tags the NEXT text fragment. Vendor-private (keys + server-side ids), never crosses namespaces

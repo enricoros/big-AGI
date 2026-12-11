@@ -1394,6 +1394,35 @@ export namespace OpenAIWire_Responses_Items {
   });
 
 
+  // [OpenAI, 2026-12-11] Persistent reasoning timing items (kb/modules/LLM-openai-responses.md). No status, no deltas: each
+  // arrives as an output_item.added/done pair. The feature is in beta, so nothing but the type is relied upon here.
+  // The deadline item is the one that goes back (the conversation's first, on every later request in the mode): kept whole,
+  // with the fields this build does not know, and validated for the id alone, which the API requires on replay.
+  export type OutputReasoningDeadlineItem = z.infer<typeof OutputReasoningDeadlineItem_schema>;
+  export const OutputReasoningDeadlineItem_schema = z.looseObject({
+    type: z.literal('reasoning_deadline'),
+    id: z.string(), // 'rd_...'
+    deadline: z.string().optional(), // absolute UTC cutoff, ISO 8601
+    reason: z.string().optional(), // 'activated' | 'turn_start' | 'updated'
+  });
+  const OutputCurrentTimeReminderItem_schema = z.object({
+    type: z.literal('current_time_reminder'),
+    id: z.string().optional(),
+    current_time: z.string().optional(),
+  });
+  const OutputClockCallItem_schema = z.object({
+    type: z.literal('clock_call'),
+    id: z.string().optional(),
+    call_id: z.string().optional(),
+  });
+  const OutputClockCallOutputItem_schema = z.object({
+    type: z.literal('clock_call_output'),
+    id: z.string().optional(),
+    call_id: z.string().optional(),
+    output: z.string().optional(), // the time the hosted clock returned
+  });
+
+
   /**
    * Output Items:
    *
@@ -1421,6 +1450,12 @@ export namespace OpenAIWire_Responses_Items {
     OutputWebSearchCallItem_schema, // xAI/OpenAI
     OutputCodeInterpreterCallItem_schema, // OpenAI/xAI
     OutputCustomToolCallItem_schema, // xAI x_search uses this (x_user_search, etc.)
+
+    // Persistent reasoning timing
+    OutputReasoningDeadlineItem_schema,
+    OutputCurrentTimeReminderItem_schema,
+    OutputClockCallItem_schema,
+    OutputClockCallOutputItem_schema,
 
     // Additional output items to be added later:
     // XAI: x_search_call = not documented, will need rev-eng
@@ -1662,6 +1697,11 @@ export namespace OpenAIWire_Responses_Tools {
     type: z.literal('x_search'),
   });
 
+  // [OpenAI, 2026-12-11] hosted clock: required by, and only valid with, persistent reasoning; the API answers its calls
+  const ClockTool_schema = z.object({
+    type: z.literal('clock'),
+  });
+
   // const FileSearchTool_schema = z.object({
   //   type: z.literal('file_search'),
   //   // OpenAI vector store feature - not implemented
@@ -1684,6 +1724,7 @@ export namespace OpenAIWire_Responses_Tools {
     ImageGenerationTool_schema,
     CodeInterpreterTool_schema,
     XSearchTool_schema, // [xAI]
+    ClockTool_schema,
     // FileSearchTool_schema, // OpenAI vector store - not implemented
     // MCPTool_schema,
     // ComputerUseTool_schema,
@@ -1743,6 +1784,9 @@ export namespace OpenAIWire_API_Responses {
     reasoning: z.object({
       context: z.enum(['auto', 'current_turn', 'all_turns']).nullish(), // [2026-02-24, OpenAI] how much prior reasoning the model consumes; 'all_turns' is gpt-5.4+ only (older models 400 with "Unsupported value")
       effort: z.enum(['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']).nullish(), // defaults to 'none' for GPT-5.2, 'medium' for older; [2026-07-09, OpenAI] 'max' added with GPT-5.6
+      experimental: z.object({ // [2026-12-11, OpenAI] beta: persistent reasoning, a time budget in place of `effort` (sending both 400s); needs the `clock` tool
+        persistent: z.object({ deadline: z.enum(['24h']) }),
+      }).optional(),
       mode: z.enum(['standard', 'pro']).nullish(), // [2026-07-09, OpenAI] GPT-5.6+: 'pro' performs additional model work, billed at standard token rates; orthogonal to effort
       summary: z.enum(['auto', 'concise', 'detailed']).nullish(),
     }).nullish(),

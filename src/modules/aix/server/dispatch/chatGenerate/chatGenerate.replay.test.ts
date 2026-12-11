@@ -1603,6 +1603,42 @@ describe('OpenAI Responses', () => {
     }
   });
 
+  // Persistent reasoning (kb/modules/LLM-openai-responses.md): the response opens with a reasoning_deadline item, and the
+  // model keeps time with current_time_reminder, clock_call and clock_call_output items. The next request in the mode has to
+  // send the deadline item back, and nothing else of them (measured 2026-12-11). The feature is in beta, so the item is
+  // kept as it came: also with a field a later API version adds, and with nothing but the id the API requires
+  for (const file of ['openai/gpt-6.3-astra_persistent-reasoning-clock-call.sse', 'openai/gpt-6.3-astra_persistent-reasoning-clock-call_nonstream.json'])
+    test(`persistent reasoning: the message keeps the deadline item as the vendor sent it, and the timing items add no fragment (${isStream(file) ? 'streaming' : 'non-streaming'})`, { skip: missing(file) }, async () => {
+      const streaming = isStream(file);
+      const isDeadline = (item: any) => item?.type === 'reasoning_deadline';
+      /** the capture with its deadline item edited wherever it appears: the item events and the response of the last one, or the body */
+      const captured = (edit: (item: any) => void = () => undefined) => {
+        if (!streaming) {
+          const body = JSON.parse(capture(file));
+          body.output.filter(isDeadline).forEach(edit);
+          return { payload: JSON.stringify(body), items: body.output as any[] };
+        }
+        const events = sseData(capture(file));
+        for (const event of events)
+          [event.item, ...(event.response?.output ?? [])].filter(isDeadline).forEach(edit);
+        return { payload: sse(events.map(data => ({ event: data.type, data }))), items: events.filter(event => event.type === 'response.output_item.done').map(event => event.item) };
+      };
+      const stored = async (payload: string) => storeGeneration((await replay([payload], streaming, () => streaming ? createOpenAIResponsesEventParser('openai') : createOpenAIResponseParserNS('openai'))).particles);
+
+      const asSent = captured();
+      const types = asSent.items.map(item => item.type);
+      assert.ok(['current_time_reminder', 'clock_call', 'clock_call_output'].every(type => types.includes(type)), 'the capture has every timing item');
+      const { fragments, generator } = await stored(asSent.payload);
+      assert.deepEqual(generator.upstreamMode, { umt: 'vnd.oai.persistent', deadlineItem: asSent.items.find(isDeadline) });
+      // the reasoning and the answer, as on a turn with an effort level
+      assert.deepEqual(fragments.map(fragment => fragment.part.pt), types.flatMap(type => type === 'reasoning' ? ['ma'] : type === 'message' ? ['text'] : []));
+
+      for (const edit of [(item: any) => { item.issued_by = 'a later API version'; }, (item: any) => { delete item.deadline; delete item.reason; }]) {
+        const changed = captured(edit);
+        assert.deepEqual((await stored(changed.payload)).generator.upstreamMode, { umt: 'vnd.oai.persistent', deadlineItem: changed.items.find(isDeadline) });
+      }
+    });
+
 });
 
 

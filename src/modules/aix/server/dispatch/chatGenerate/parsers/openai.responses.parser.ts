@@ -639,6 +639,18 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
             _forwardDoneCustomToolCallItem(pt, doneItem, doneItem.id);
             break;
 
+          // --- Persistent reasoning timing items ---
+
+          case 'reasoning_deadline':
+            _forwardReasoningDeadlineItem(pt, doneItem);
+            break;
+
+          case 'current_time_reminder':
+          case 'clock_call':
+          case 'clock_call_output':
+            // the model's own time keeping: nothing to show, and a replay does not need them
+            break;
+
           default:
             const _exhaustiveCheck: never = doneItemType;
             // noinspection FallThroughInSwitchStatementJS
@@ -1243,6 +1255,15 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
           pt.endMessagePart();
           break;
 
+        case 'reasoning_deadline':
+          _forwardReasoningDeadlineItem(pt, oItem);
+          break;
+
+        case 'current_time_reminder':
+        case 'clock_call':
+        case 'clock_call_output':
+          break;
+
         default:
           const _exhaustiveCheck: never = oItemType;
           aixResilientUnknownValue('OpenAI-Responses-NS', 'outputItemType', oItemType);
@@ -1644,6 +1665,19 @@ function _forwardDoneWebSearchCallItem(pt: IParticleTransmitter, webSearchCall: 
       console.log(`[DEV] AIX: Unknown web_search_call action:`, { action });
       break;
   }
+}
+
+/**
+ * [OpenAI, 2026-12-11] Persistent reasoning: the response's `reasoning_deadline` item, kept on the message (message-scoped).
+ * A conversation is in persistent mode when its first assistant turn carries this item: later persistent requests send
+ * it back, and the API refuses them without it (kb/modules/LLM-openai-responses.md).
+ */
+function _forwardReasoningDeadlineItem(pt: IParticleTransmitter, item: OpenAIWire_Responses_Items.OutputReasoningDeadlineItem): void {
+  pt.sendSetVendorState({
+    p: 'svs',
+    vendor: 'openai-persistent',
+    state: { deadlineItem: item }, // whole: it goes back as issued, with the fields this build does not know
+  });
 }
 
 /**

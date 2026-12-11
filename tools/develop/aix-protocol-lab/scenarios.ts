@@ -53,6 +53,8 @@ export interface LabCaps {
   fnCall?: boolean;
   /** adds a SECOND distinct client function tool (convert_temperature) - stresses parallel calls across different schemas + tool selection */
   multiFn?: boolean;
+  /** OpenAI Responses only: persistent reasoning in place of an effort level (vndOaiPersistent) - GPT-6.3 Astra, pass it with --model */
+  persistent?: boolean;
 }
 
 export interface LabScenario {
@@ -81,6 +83,12 @@ export const LAB_SCENARIOS: LabScenario[] = [
     description: 'Reasoning only - thinking/summary streams without tool interleaving.',
     prompt: 'Think carefully: a farmer has 17 sheep, all but 9 run away. How many are left? Answer with just the number.',
     caps: { reasoning: true },
+  },
+  {
+    id: 'persist',
+    description: 'OpenAI persistent reasoning (run with --model gpt-6.3-astra): timing items on the wire, the deadline kept for the next turn. The chain shows whether turn 2 stays in the mode.',
+    prompt: 'Think carefully: a farmer has 17 sheep, all but 9 run away. How many are left? Answer with just the number.',
+    caps: { persistent: true },
   },
   {
     id: 'search',
@@ -250,6 +258,9 @@ export function compileScenario(flavor: LabFlavor, scenario: LabScenario, modelI
     temperature: null,
   };
 
+  if (caps.persistent && flavor !== 'openai-responses')
+    unsupportedCaps.push('persistent');
+
   switch (flavor) {
 
     case 'anthropic-messages':
@@ -284,6 +295,7 @@ export function compileScenario(flavor: LabFlavor, scenario: LabScenario, modelI
     case 'openai-responses':
       model.vndOaiResponsesAPI = true;
       if (caps.reasoning) model.reasoningEffort = 'medium';
+      if (caps.persistent) model.vndOaiPersistent = '24h';
       if (caps.webSearch) model.vndOaiWebSearchContext = 'medium';
       if (caps.codeExec) model.vndOaiCodeInterpreter = 'auto';
       if (caps.webFetch) unsupportedCaps.push('webFetch'); // no hosted fetch tool on the Responses API

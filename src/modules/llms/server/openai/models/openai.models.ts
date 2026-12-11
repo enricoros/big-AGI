@@ -29,6 +29,24 @@ const IFS_RESP_REASON: DModelInterfaceV1[] = [LLM_IF_OAI_Responses, ...IFS_CHAT_
 // OpenAI Model Variants
 export const hardcodedOpenAIVariants: ModelVariantMap = {
 
+  // GPT-6.3 Astra: persistent reasoning (beta, API-verified 2026-12-11) as a model to pick for a chat. Hidden while in beta.
+  // No effort: persistent reasoning takes its place.
+  'gpt-6.3-astra': {
+    idVariant: '::persistent',
+    hidden: true,
+    label: 'GPT-6.3 Astra Persistent',
+    description: 'GPT-6.3 Astra with persistent reasoning: works and checks its results until done, for up to 24 hours per turn. Only from the first message of a chat. Long turns need a direct connection. Billed at standard GPT-6.3 Astra rates.',
+    parameterSpecs: [
+      { paramId: 'llmVndOaiPersistent', initialValue: '24h', hidden: true }, // factory '24h', not changeable
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+  },
+
   // GPT-6.2 Astra: Pro reasoning mode, same contract as GPT-6 Astra Pro below (~1.6K input-token scaffold)
   'gpt-6.2-astra': {
     idVariant: '::pro',
@@ -231,8 +249,8 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   // 2027-02-28, 6x after. Cutoffs May 18 / Jun 1, 2026.
   // 6.3 Astra (API-verified 2026-12-11): 6.2 Astra's contract, sizes and prices (effort low..max, no temperature, Fast echoed
   // 'fast', Chat Completions effort low..xhigh without function tools), cutoff May 18, 2026, except: `reasoning.mode` 400s (no Pro
-  // mode), Ultrafast 400s. New, accepted only by 6.3 Astra and its Healthcare configuration, not adopted: audio input
-  // (`input_audio` parts), the `video_read` tool, persistent reasoning (beta, see kb/modules/LLM-openai-responses.md).
+  // mode), Ultrafast 400s. New, accepted only by 6.3 Astra and its Healthcare configuration: persistent reasoning (beta,
+  // llmVndOaiPersistent, see kb/modules/LLM-openai-responses.md); not adopted: audio input (`input_audio` parts), the `video_read` tool.
   // No other 6.3 tier is published: see _inferOpenAITieredModel.
   // Multi-agent (beta header `responses_multi_agent=v1`, also on GPT-5.6) - not adopted. GPT-6.1 Astra was pulled before launch.
   // Shipped with GPT-6, accepted on every tier but not adopted: async tool calling (`async: true` on tools; the function_call item
@@ -251,6 +269,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiPersistent' }, // off unless picked: the top entry of the effort picker
       { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] }, // no Flex, no Ultrafast
       // no llmVndOaiReasoningMode: Pro mode is not supported
       { paramId: 'llmVndOaiWebSearchContext' },
@@ -481,6 +500,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiPersistent' },
       { paramId: 'llmVndOaiWebSearchContext' },
       { paramId: 'llmVndOaiVerbosity' },
       { paramId: 'llmVndOaiImageGeneration' },

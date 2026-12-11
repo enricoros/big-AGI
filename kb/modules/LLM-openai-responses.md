@@ -5,7 +5,7 @@ Native OpenAI models carry `LLM_IF_OAI_Responses` and go to `/v1/responses` (`op
 ## Catalog
 
 - GPT-6: Astra (2026-09-03) > Sol > Luna (2026-09-22), plus GPT-6.1 Sol (2026-09-29) between Astra and 6 Sol, and GPT-6.1 Terra (2026-10-26) below 6.1 Sol. GPT-6.2: Astra > Sol (2026-11-17). GPT-6.1 Astra was pulled before release and has no id; `gpt-6`, `gpt-6-terra` and `gpt-6.2` 404. GPT-5.6: Sol > Terra > Luna. Tier names carry no rank across generations: Sol was the 5.6 flagship and is the GPT-6 middle tier.
-- GPT-6.3: Astra only (2026-12-11): 6.2 Astra's sizes, prices and contract, cutoff May 18, 2026, except `reasoning.mode` and Ultrafast 400. Audio input, the `video_read` tool and persistent reasoning work on 6.3 Astra and its Healthcare configuration only, none adopted (below). AWS hosts it as `openai.gpt-6.3-astra` (card: 130,000 max output, no audio input); no arena row yet.
+- GPT-6.3: Astra only (2026-12-11): 6.2 Astra's sizes, prices and contract, cutoff May 18, 2026, except `reasoning.mode` and Ultrafast 400. Audio input, the `video_read` tool and persistent reasoning work on 6.3 Astra and its Healthcare configuration only (below); of the three, persistent reasoning is supported. AWS hosts it as `openai.gpt-6.3-astra` (card: 130,000 max output, no audio input); no arena row yet.
 - Healthcare configurations (`<base>-healthcare`, eligible customers, defined hidden): 6.3 Astra, 6.2 Astra and Sol, 6 Astra, 6.1 Sol, 6.1 Terra, 6 Luna. Base rates and contract except service tiers, detailed in the definitions' comment.
 - Unlisted tier ids: `gpt-6.3-sol`, `-terra` and `-luna` are not published, and a generation ships tier by tier. `_inferOpenAITieredModel` in `openai.models.ts` covers any `gpt-<generation>-<astra|sol|terra|luna>` id the table lacks, on native OpenAI, Azure, compatible hosts and the OpenRouter lookup.
   - Donors: the curated tiers of the same generation (GPT-6 for 6.x), else of the newest generation before it (GPT-6 for a GPT-7 id).
@@ -72,21 +72,21 @@ Cache TTL (2026-10-20): `prompt_cache_options.ttl` is `30m` (default, 1.25x writ
 
 ## GPT-6.3 Astra additions
 
-Accepted by `gpt-6.3-astra` and `gpt-6.3-astra-healthcare` only, on Responses; every other GPT-6.x id 400s (2026-12-11). None adopted.
+Accepted by `gpt-6.3-astra` and `gpt-6.3-astra-healthcare` only, on Responses; every other GPT-6.x id 400s (2026-12-11). Audio input and video are not adopted.
 
 - Audio input: `{ type: 'input_audio', audio_url: 'data:audio/wav;base64,...' }` or `file_id` (wav, mp3, m4a, webm, ogg, raw pcm with `format`); 20 minutes per recording, 50 MiB inline, 64 MiB decoded per request; billed as 1,200 input tokens per minute (docs). Other models: 400 `Audio input is not supported by this model.` No `LLM_IF` for audio input exists yet.
 - Video understanding: tool `{ type: 'video_read', execution: 'server' | 'client' }` (`execution` required; the declaration adds ~400 input tokens) plus an `input_video_reference` part (`file_id` of an uploaded MP4, or a client `video_id`). Output items `video_read_call`, and in client mode `video_metadata_call_output` and `video_read_call_output` (docs). No fee per read: frames and audio bill as input. Other models: 400 `The video tool is not supported by this model.`
 
 ## Persistent reasoning
 
-Beta, no header; measured 2026-12-11 on `gpt-6.3-astra` unless marked docs. Not adopted. It swaps the effort level for a time budget: the model keeps working, across hosted and client tool calls, until it answers or the deadline passes. With hosted tools only a turn is one long response; with function tools it spans several requests.
+Beta, no header; measured 2026-12-11 on `gpt-6.3-astra` unless marked docs. Supported inline (as built, below). It swaps the effort level for a time budget: the model keeps working, across hosted and client tool calls, until it answers or the deadline passes. With hosted tools only a turn is one long response; with function tools it spans several requests.
 
 - Request: `reasoning.experimental.persistent.deadline: '24h'` (the only value) plus the hosted `{ type: 'clock' }` tool, and no `reasoning.effort`. Each rule is a 400: effort set, clock missing, clock without persistent, `truncation: 'auto'`. `reasoning.summary` and `context`, verbosity, `service_tier: 'fast'` (echoed `fast`), web search, code interpreter and function tools all work with it. Every other model 400s `This model does not support persistent reasoning.`; OpenRouter rejects the `clock` tool.
 - Output items: `reasoning_deadline` (`deadline` in UTC, `reason`: `activated` | `turn_start` | `updated`), `current_time_reminder` after it and after every hosted tool call, `clock_call` and `clock_call_output` (the API answers the clock). On the stream each arrives as an `output_item.added`/`done` pair, no deltas.
 - Cost and time: ~266 input tokens of scaffold per request. On the docs' 12-team scheduling prompt with code interpreter: 187 s, 10 code runs, 15.7K input and 10.5K output tokens, longest gap between events 10.6 s; the same prompt at `max` effort: 22 s, 2 runs, 2.3K and 1.4K tokens.
 - Deadline (docs, not probed): a new turn after a final answer renews it (`turn_start`); tool results and mid-turn steering keep it. Expiry ends the response `incomplete` with `incomplete_details.reason: 'reasoning_deadline_exceeded'`; a tool result after it 400s unless followed by a `configuration_update` that sets persistent again. Steering (`response.steer`) is WebSocket-only. Background mode is recommended; queue time counts toward the deadline.
 
-Conversation rules, the constraint on any shape of support:
+Conversation rules:
 
 - It starts only on the first request: a history with any assistant turn 400s `Use a configuration_update to switch to persistent reasoning after the first request.`; user-only histories pass. No `configuration_update` placement switches it on, stateless or stored (over 20 request shapes): with the clock on the request the API answers `The hosted clock requires persistent reasoning.`, without it `Include a hosted clock`, and `additional_tools` rejects `clock`. The error names that path, so expect it to open; a replayed persistent `configuration_update` then needs its recorded `reasoning_deadline`.
 - The first assistant turn's `reasoning_deadline` (`activated`) is the lock: with it in the history every later request needs persistent and the clock, on any model (6.2 Astra 400s the same way), and nothing turns it off (`persistent: null` and `experimental: null` are invalid types).
@@ -94,24 +94,49 @@ Conversation rules, the constraint on any shape of support:
 - The way out is dropping the deadline items: the request then succeeds at any effort on any model, and the API removes the reasoning that followed them (`prefix_mismatch`), so the model sees the visible transcript only.
 - Same settings, all items in order: accepted, nothing removed, also into the Healthcare configuration.
 
-Where AIX stands:
+As built:
 
-- Request: `reasoning.effort` is sent whenever the model carries one, and GPT-6.3 Astra's definition defaults it to `medium`; `reasoning.summary` and `reasoning.context` are set inside the same branch, so a request without effort also loses both. `truncation` is never sent outside computer-use ids (`disabled` is the default). `background` is never sent.
-- Stream: output items are a closed union, so the first `reasoning_deadline` item would fail the stream. `incomplete_details.reason` is open: `reasoning_deadline_exceeded` already ends as an issue naming the reason.
-- Resume: the `vnd.oai.responses` upstream handle, the reattach GET (`starting_after`) and the delete exist server-side, and `enableResumability` sets `store: true`. The client never asks for it (`aix.client.ts`: "disabled until clearly working"). Gemini Deep Research is the working model of a run that outlives its connection.
-- Connection: the tRPC path ends at Vercel's 300 s ([AIX-transport-errors.md](AIX-transport-errors.md)), so the 187 s sample uses 62% of it; CSF goes browser to OpenAI with no such limit.
+- Parameter `llmVndOaiPersistent` (`24h`; unset is off) on GPT-6.3 Astra and its Healthcare configuration, shown as the top entry of the effort picker, with the effort value kept underneath. Its own parameter and not a value of `llmVndOaiEffort`: that enum is shared by 85 model specs across vendors and copied to OpenRouter, the Max override of the hosted build takes its last value as the maximum, and a build without the parameter falls back to the stored effort. The sweep `oai-persistent` records which models take it.
+- Variant `gpt-6.3-astra::persistent` (GPT-6.3 Astra Persistent), hidden while the feature is in beta: the parameter pinned, no effort. Not on Azure (the parameter is dropped there) nor OpenRouter (not on its allowlist).
+- Request: persistent in place of effort, `summary` and `context` as at any effort, the `clock` tool added whatever the tools policy.
+- Stored: the reply's first `reasoning_deadline` item, whole, as `DMessageGenerator.upstreamMode`. Reminders and clock calls are parsed and dropped.
+- Replay: a persistent request sends the oldest stored deadline item of the history back as it came, before the first assistant item; any other request sends none, which is how a chat leaves the mode.
+- No fallback, by decision: Persistent on a chat that started otherwise is sent, and the user reads the API's refusal, `The service answered HTTP 400. (Use a configuration_update to switch to persistent reasoning after the first request)`. The picker entry and the parameter say "new chats only".
+- Transport: inline, on the server path and on CSF.
 
-Shapes, each building on the one before:
+Built for a beta that will move (the field sits under `reasoning.experimental`; `reasoning.persistent` is an unknown parameter today):
 
-| Shape | What it adds | Covers | Open risk |
-|---|---|---|---|
-| 0. Tolerate | wiretypes and parser accept the four items | nothing by itself; no stream fails on them | none: additive |
-| 1. Inline | the adapter sends `persistent` and the `clock` tool instead of effort; the `activated` deadline stored on its message and replayed; leaving the mode omits it | turns that end within one connection: under 300 s on tRPC, longer on CSF | a turn cut mid-way loses its work |
-| 2. Background | `background: true` and `store: true`, the upstream handle persisted on the message, reattach and delete as for Deep Research | turns of hours, browser closed | responses are stored at OpenAI; queue time counts toward the deadline; the resumability path is unfinished |
-| 3. Tool loops | for callers that answer function calls: the same `reasoning` and tools on every step, `configuration_update` to renew, the 400 after expiry as an issue | agentic use over client tools | no caller runs long tool loops yet |
-| 4. Steering | `response.steer` | redirecting a running turn | WebSocket only; AIX is HTTP SSE |
+- The wire shape is in one adapter branch and the wire types; the parameter and its value are ours, so a rename at GA touches no stored setting.
+- The deadline item is validated for `type` and `id` only and stored whole: a field a later API version adds goes back with it. A renamed item type would still strand the chats that hold the old one.
+- An item type the parser does not list is skipped in production ("Parser risks"), so a fifth timing item does not fail a reply.
+- Live checks, since no test here can see the API change: the sweep `oai-persistent` (accepted, per model) and the protocol lab chain (`chain openai-responses persist --model gpt-6.3-astra --live`: turn 2 accepted, nothing removed).
 
-Not probed: a plain SSE stream past 300 s without background mode, deadline renewal and expiry, background mode with persistent.
+Blocked, and by what:
+
+| Blocked | By | Lifts when |
+|---|---|---|
+| Persistent on a chat that already has replies | OpenAI: the mode starts on the first request only, and its `configuration_update` path is circular (first conversation rule) | OpenAI opens that path; the adapter then sends the update item where the switch happens and replays it with its deadline |
+| Any model but GPT-6.3 Astra and its Healthcare configuration | OpenAI: 400 `This model does not support persistent reasoning.` | a model gains it: the sweep shows it, the definition takes the parameter |
+| A turn over 300 s through the server | Vercel's limit on the tRPC path ([AIX-transport-errors.md](AIX-transport-errors.md)); the 187 s sample uses 62% of it | CSF today; background mode after |
+| Surviving a dropped connection, CSF included | OpenAI: a plain stream is not resumable; ours: background mode is not built | the background unit below |
+| OpenRouter | its validator rejects the `clock` tool | OpenRouter lists it |
+| Azure, Bedrock | not verified: no Azure key, and this AWS account is denied the OpenAI models | access to either |
+| Leaving the mode with the reasoning kept | OpenAI: no off switch; without the deadline item the reasoning after it is removed (`prefix_mismatch`) | not expected |
+| A deadline other than 24 h | OpenAI: `24h` is the only value | OpenAI adds values: the parameter's enum grows |
+| Steering a running turn | OpenAI: `response.steer` is WebSocket only; AIX is HTTP SSE | not planned |
+| A sign on the message that it ran in the mode, and its deadline | ours: not built | UI work |
+| The picker entry in the chat side panel of the hosted build | ours: that panel has its own controls | after the rebase of `dev` |
+
+Resuming a dropped stream (measured 2026-12-11, also the path for Pro mode on a dropped CSF connection). Not built:
+
+- A plain stream is not resumable: after the connection drops, `GET /v1/responses/{id}` 404s for as long as polled (88 s), with `store: false` and with `store: true`. Read to its end with `store: true`, it is there as JSON, and a stream of it is refused (`This response cannot be streamed because it was not created with background=true.`).
+- The response id is the only handle: it comes in the first event of the stream, in no header, and an API key cannot list responses. A connection lost before that event leaves nothing to resume. `enableResumability` sets only `store: true`, so it resumes nothing; the client never asks for it (`aix.client.ts`: "disabled until clearly working").
+- `background: true` detaches the run from the connection: it completes after a drop, and `GET /v1/responses/{id}?stream=true&starting_after=<last sequence_number>` resumes at the next event. It works with `store: false` (kept roughly 10 minutes, docs), with persistent reasoning and with `reasoning.mode: 'pro'`; cancel and delete work.
+- Reattach by stream, not by JSON: the resumed stream carries `encrypted_content` on reasoning items, the JSON GET refuses it (`Encrypted content cannot be requested for persisted responses.`), and stateless follow-ups need it.
+- The unit: `background: true`, the response id and the last `sequence_number` kept as the `vnd.oai.responses` upstream handle, reattach by stream on a drop. One unit for persistent turns and Pro mode.
+- Docs: time to first token can be higher in background mode, and queue time counts toward the persistent deadline.
+
+Not probed: a plain SSE stream past 300 s, deadline renewal and expiry, background mode past the 10 minute retention, two deadline items in one reply (docs: the API repeats `activated` after compaction; the first is the one kept).
 
 ## Multi-agent
 
@@ -135,5 +160,5 @@ Not adopted. Docs as of 2026-09-29; CORS measured.
 
 ## Parser risks
 
-- An event type or an output item type the parser does not list is skipped in production and fails in development (`aixResilientUnknownValue`): a vendor adds both with a feature. A listed type with an unexpected shape still fails the stream. Not listed today: the multi-agent, persistent reasoning and `video_read` items, none of which AIX requests.
+- An event type or an output item type the parser does not list is skipped in production and fails in development (`aixResilientUnknownValue`): a vendor adds both with a feature. A listed type with an unexpected shape still fails the stream. Not listed today: the multi-agent and `video_read` items, which AIX does not request.
 - Two reasoning items with nothing in between store as two `ma` fragments when each carries its handle; items without `encrypted_content` still merge (R5 in [AIX-ingestion.md](AIX-ingestion.md)). Not observed: in 12 multi-step GPT-6 runs, tool calls or messages always separated them.

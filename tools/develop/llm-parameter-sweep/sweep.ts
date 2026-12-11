@@ -81,6 +81,19 @@ const SWEEP_DEFINITIONS = [
       : `not carried on wire: reasoning.mode=${body?.reasoning?.mode ?? '(unset)'} (Responses-only param)`,
   }),
 
+  // OpenAI: persistent reasoning (Responses API, beta - GPT-6.3 Astra)
+  defineSweep({
+    name: 'oai-persistent',
+    description: 'OpenAI reasoning.experimental.persistent.deadline values (Responses API): a time budget in place of the effort level',
+    applicability: { type: 'dialects', dialects: ['openai'] },
+    applyToModel: (value) => ({ vndOaiPersistent: value }),
+    values: ['24h'] satisfies AixAPI_Model['vndOaiPersistent'][],
+    mode: 'enumerate',
+    // Responses-only: a Chat Completions dispatch would pass without the API seeing it
+    preflightFail: (body, value) => body?.reasoning?.experimental?.persistent?.deadline === value ? null
+      : 'not carried on wire: reasoning.experimental.persistent (Responses-only param)',
+  }),
+
   // OpenAI: verbosity (Responses API)
   defineSweep({
     name: 'oai-verbosity',

@@ -55,6 +55,11 @@ const _oaiEffortOptions = [
   { value: _UNSPECIFIED, label: 'Default', description: 'Default value (unset)' } as const,
 ] as const;
 
+// The top entry of the OpenAI effort picker on models with the llmVndOaiPersistent parameter: one choice for the user, two
+// parameters underneath (the API takes persistent reasoning in place of the effort level)
+const _OAI_EFFORT_PERSISTENT = '_persistent';
+const _oaiEffortPersistentOption = { value: _OAI_EFFORT_PERSISTENT, label: 'Persistent', description: 'Works until done, up to 24h. New chats only' } as const;
+
 const _miscEffortOptions = [
   { value: 'max', label: 'Max', description: 'Hardest thinking' } as const,
   { value: 'high', label: 'High', description: 'Multi-step reasoning' } as const,
@@ -287,12 +292,14 @@ export function LLMParametersEditor(props: {
     const ws = llmParametersFilterEffortOptions(_webSearchContextOptions, modelParamSpec['llmVndOaiWebSearchContext'], 'llmVndOaiWebSearchContext');
     const wsOnOff = ws?.filter(o => o.value !== _UNSPECIFIED).length === 1;
     const tierSpec = modelParamSpec['llmVndOaiServiceTier'];
+    const oaiEffort = llmParametersFilterEffortOptions(_oaiEffortOptions, modelParamSpec['llmVndOaiEffort'], 'llmVndOaiEffort');
+    const oaiPersistentSpec = modelParamSpec['llmVndOaiPersistent'];
     return {
       antEffortOptions: llmParametersFilterEffortOptions(_antEffortOptions, modelParamSpec['llmVndAntEffort'], 'llmVndAntEffort'),
       gemEffortOptions: llmParametersFilterEffortOptions(_gemEffortOptions, modelParamSpec['llmVndGemEffort'], 'llmVndGemEffort'),
       gemAspectRatioOptions: llmParametersFilterEffortOptions(_geminiAspectRatioOptions, modelParamSpec['llmVndGeminiAspectRatio'], 'llmVndGeminiAspectRatio'),
       gemImageSizeOptions: llmParametersFilterEffortOptions(_geminiImageSizeOptions, modelParamSpec['llmVndGeminiImageSize'], 'llmVndGeminiImageSize'),
-      oaiEffortOptions: llmParametersFilterEffortOptions(_oaiEffortOptions, modelParamSpec['llmVndOaiEffort'], 'llmVndOaiEffort'),
+      oaiEffortOptions: oaiEffort && oaiPersistentSpec && !oaiPersistentSpec.hidden ? [_oaiEffortPersistentOption, ...oaiEffort] : oaiEffort,
       miscEffortOptions: llmParametersFilterEffortOptions(_miscEffortOptions, modelParamSpec['llmVndMiscEffort'], 'llmVndMiscEffort'),
       oaiServiceTierOptions: llmParametersFilterEffortOptions(_oaiServiceTierOptions, tierSpec, 'llmVndOaiServiceTier')?.map(o => {
         const m = o.value !== _UNSPECIFIED && tierSpec && llmChatPricing_enumValueMultiplier(tierSpec, o.value);
@@ -333,6 +340,7 @@ export function LLMParametersEditor(props: {
     llmVndMiscEffort,
     // llmVndMoonshotWebSearch,
     llmVndOaiEffort,
+    llmVndOaiPersistent,
     llmVndOaiReasoningMode,
     llmVndOaiRestoreMarkdown,
     llmVndOaiServiceTier,
@@ -549,8 +557,11 @@ export function LLMParametersEditor(props: {
       <FormSelectControl
         title='Reasoning Effort'
         tooltip='Controls how much effort the model spends on reasoning'
-        value={llmVndOaiEffort ?? _UNSPECIFIED}
+        value={llmVndOaiPersistent && showParam('llmVndOaiPersistent') ? _OAI_EFFORT_PERSISTENT : llmVndOaiEffort ?? _UNSPECIFIED}
         onChange={(value) => {
+          // persistent reasoning takes the place of the effort, which keeps its value for when the user picks a level again
+          if (value === _OAI_EFFORT_PERSISTENT) return onChangeParameter({ llmVndOaiPersistent: '24h' });
+          if (llmVndOaiPersistent) onRemoveParameter('llmVndOaiPersistent');
           if (value === _UNSPECIFIED || !value) onRemoveParameter('llmVndOaiEffort');
           else onChangeParameter({ llmVndOaiEffort: value });
         }}
