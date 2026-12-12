@@ -132,7 +132,7 @@ The Anthropic rows apply where DeepSeek sends the same blocks (P4, P8). Its own:
 
 ### Store
 
-- [ ] **S1** (high) `historyStripThinking` deletes `ma` fragments from all but the newest assistant message, after each turn and on Beam accept (default `chatThinkingPolicy` `last-only`): deletes xAI search results (P48); elsewhere no 400 and minor token changes
+- [ ] **S1** (low) `historyStripThinking` deletes `ma` fragments from older assistant messages, after each turn and on Beam accept, when the user sets the reasoning policy to `last-only` or `discard-all`. The default is `all` since 2026-12 (`chatReasoningPolicy`). `last-only` deletes xAI search results (P48), and on OpenAI GPT-6.2 and later makes the API remove the reasoning that is left ([LLM-openai-responses.md](LLM-openai-responses.md), "Reasoning continuity"); elsewhere no 400 and minor token changes
 - [ ] **S6** (medium) Reasoning "inline" converts `ma` to text with a new `fId`, dropping signature, redacted data and `vendorState`; replayed as assistant text
 - [ ] **S3** (low) An edited error part loses its `hint` (data at rest: AIX writes no error parts)
 - [ ] **S5** (low) Duplication rebuilds parts from named fields; no field lost today, a new optional part field would be (the exhaustive check covers `pt` only) - `duplicateDMessageFragments`

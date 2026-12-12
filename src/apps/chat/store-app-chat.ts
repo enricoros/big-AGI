@@ -9,7 +9,12 @@ import { normalizeUserFragmentGroupsOrder, UserMessageFragmentGroup, UserMessage
 
 export type ChatAutoSpeakType = 'off' | 'firstLine' | 'all';
 
-export type ChatThinkingPolicy = 'last-only' | 'all' | 'discard-all';
+/**
+ * Which replies keep their reasoning traces, in the stored chat and so in what is sent back to the model.
+ * 'all' is the default since 2026-12: a vendor reuses reasoning only while everything before it is sent back unchanged,
+ * and removing an older trace made OpenAI (GPT-6.2 and later) drop the newest one too.
+ */
+export type ChatReasoningPolicy = 'all' | 'last-only' | 'discard-all';
 
 export type TokenCountingMethod = 'accurate' | 'approximate';
 
@@ -43,8 +48,8 @@ interface AppChatStore {
 
   // chat Mechanics / Policies
 
-  chatThinkingPolicy: ChatThinkingPolicy,
-  setChatThinkingPolicy: (chatThinkingPolicy: ChatThinkingPolicy) => void;
+  chatReasoningPolicy: ChatReasoningPolicy,
+  setChatReasoningPolicy: (chatReasoningPolicy: ChatReasoningPolicy) => void;
 
   tokenCountingMethod: TokenCountingMethod;
   setTokenCountingMethod: (tokenCountingMethod: TokenCountingMethod) => void;
@@ -138,8 +143,10 @@ const useAppChatStore = create<AppChatStore>()(persist(
     autoVndAntBreakpoints: true, // 2024-08-24: on as it saves user's money
     setAutoVndAntBreakpoints: (autoVndAntBreakpoints: boolean) => _set({ autoVndAntBreakpoints }),
 
-    chatThinkingPolicy: 'last-only',
-    setChatThinkingPolicy: (chatThinkingPolicy: ChatThinkingPolicy) => _set({ chatThinkingPolicy }),
+    // named `chatThinkingPolicy` when the default was 'last-only': the new name leaves every stored value behind, so all
+    // users start from 'all' with no migration (the old key stays in storage, unread)
+    chatReasoningPolicy: 'all',
+    setChatReasoningPolicy: (chatReasoningPolicy: ChatReasoningPolicy) => _set({ chatReasoningPolicy }),
 
     tokenCountingMethod: Is.Desktop ? 'accurate' : 'approximate',
     setTokenCountingMethod: (tokenCountingMethod: TokenCountingMethod) => _set({ tokenCountingMethod }),
@@ -248,7 +255,7 @@ export const useChatAutoAI = () => useAppChatStore(useShallow(state => ({
   autoSuggestQuestions: state.autoSuggestQuestions,
   autoTitleChat: state.autoTitleChat,
   autoVndAntBreakpoints: state.autoVndAntBreakpoints,
-  chatThinkingPolicy: state.chatThinkingPolicy,
+  chatReasoningPolicy: state.chatReasoningPolicy,
   tokenCountingMethod: state.tokenCountingMethod,
   setAutoSpeak: state.setAutoSpeak,
   setAutoSuggestAttachmentPrompts: state.setAutoSuggestAttachmentPrompts,
@@ -257,7 +264,7 @@ export const useChatAutoAI = () => useAppChatStore(useShallow(state => ({
   setAutoSuggestQuestions: state.setAutoSuggestQuestions,
   setAutoTitleChat: state.setAutoTitleChat,
   setAutoVndAntBreakpoints: state.setAutoVndAntBreakpoints,
-  setChatThinkingPolicy: state.setChatThinkingPolicy,
+  setChatReasoningPolicy: state.setChatReasoningPolicy,
   setTokenCountingMethod: state.setTokenCountingMethod,
 })));
 
@@ -274,8 +281,8 @@ export const getChatAutoAI = (): {
 export const useChatAutoSuggestAttachmentPrompts = (): boolean =>
   useAppChatStore(state => state.autoSuggestAttachmentPrompts);
 
-export const getChatThinkingPolicy = (): ChatThinkingPolicy =>
-  useAppChatStore.getState().chatThinkingPolicy;
+export const getChatReasoningPolicy = (): ChatReasoningPolicy =>
+  useAppChatStore.getState().chatReasoningPolicy;
 
 export const getChatTokenCountingMethod = (): TokenCountingMethod =>
   useAppChatStore.getState().tokenCountingMethod;

@@ -13,7 +13,7 @@ import { isVoidThinkingFragment, messageFailureText } from '~/common/stores/chat
 import type { BaseInstruction, ExecutionInputState } from './beam.gather.execution';
 
 // NOTE: we are making Beam depend on AppChat with this?
-import { getChatThinkingPolicy } from '../../../../apps/chat/store-app-chat';
+import { getChatReasoningPolicy } from '../../../../apps/chat/store-app-chat';
 
 
 type ChatGenerateMethods =
@@ -55,7 +55,7 @@ export async function executeGatherInstruction(_i: GatherInstruction, inputs: Ex
 
   // #1042: strip thinking fragments from ray messages when the user has set reasoning traces to 'discard-all',
   // to reduce token usage and help fit more beams within the context window for fusion
-  const discardThinking = getChatThinkingPolicy() === 'discard-all';
+  const discardThinking = getChatReasoningPolicy() === 'discard-all';
 
   const gatherHistory: DMessage[] = [
     // s0-h0-u0

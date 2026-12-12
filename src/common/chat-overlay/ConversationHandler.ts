@@ -13,7 +13,7 @@ import { collectFragmentAssetIds, gcChatImageAssets } from '~/common/stores/chat
 import { getChatLLMId } from '~/common/stores/llms/store-llms';
 import { historyApply_systemInstruction } from '~/common/stores/chat/apply/history.apply.system-instruction';
 
-import { getChatAutoAI, getChatThinkingPolicy } from '../../apps/chat/store-app-chat';
+import { getChatAutoAI, getChatReasoningPolicy } from '../../apps/chat/store-app-chat';
 import { SystemPurposes } from '../../data';
 
 import { createDEphemeral, EPHEMERALS_DEFAULT_TIMEOUT } from './store-perchat-ephemerals_slice';
@@ -274,11 +274,11 @@ export class ConversationHandler {
         this.messageAppend(newMessage);
       }
 
-      // post-result: strip reasoning traces per user's thinking policy (issue #1003)
-      const chatThinkingPolicy = getChatThinkingPolicy();
-      if (chatThinkingPolicy === 'last-only')
+      // post-result: strip reasoning traces per the user's policy (issue #1003); the default keeps them all
+      const chatReasoningPolicy = getChatReasoningPolicy();
+      if (chatReasoningPolicy === 'last-only')
         this.historyStripThinking(1);
-      else if (chatThinkingPolicy === 'discard-all')
+      else if (chatReasoningPolicy === 'discard-all')
         this.historyStripThinking(0);
 
       // close beam
