@@ -40,6 +40,7 @@ const OPENAI_COMPATIBLE_PROVIDERS: VerifiedProvider[] = [
   { id: 'nous', label: 'Nous Research', host: 'https://inference-api.nousresearch.com', hostMatch: 'nousresearch.com', category: 'Example Providers', description: 'Hermes models + Portal subscription gateway', docsUrl: 'https://portal.nousresearch.com/', icon: NousResearchIcon },
   { id: 'novita', label: 'Novita AI', host: 'https://api.novita.ai/openai', hostMatch: 'novita.ai', category: 'Example Providers', description: 'Budget open model inference', docsUrl: 'https://novita.ai/docs', icon: NovitaAIIcon },
   { id: 'sarvam', label: 'Sarvam AI', host: 'https://api.sarvam.ai/v2', hostMatch: 'sarvam.ai', category: 'Example Providers', description: 'Indic-language and open-weight models', docsUrl: 'https://docs.sarvam.ai/api/token-factory' },
+  { id: 'wowrouter', label: 'WowRouter', host: 'https://api.wowrouter.org', hostMatch: 'wowrouter.org', category: 'Example Providers', description: 'Multi-model API gateway, incl. free models', docsUrl: 'https://wowrouter.org/docs' },
   // Example Proxies
   { id: 'cloudflare', label: 'Cloudflare AI Gateway', host: 'https://gateway.ai.cloudflare.com/v1/{account}/{gateway}/openai', hostMatch: 'gateway.ai.cloudflare.com', category: 'Example Proxies', description: 'Caching and analytics gateway', docsUrl: 'https://developers.cloudflare.com/ai-gateway/', icon: CloudflareIcon },
 ];
