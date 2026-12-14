@@ -147,6 +147,7 @@ let nextConfig: NextConfig = {
     return [
       { source: '/a/ph/static/:path*', destination: 'https://us-assets.i.posthog.com/static/:path*' },
       { source: '/a/ph/array/:path*', destination: 'https://us-assets.i.posthog.com/array/:path*' },
+      { source: '/a/ph/k/:path*', destination: 'https://us.i.posthog.com/i/v0/e/:path*' }, // event capture, renamed client-side past blocker lists (PostHogAnalytics.tsx)
       { source: '/a/ph/:path*', destination: 'https://us.i.posthog.com/:path*' },
       // Dev tools hub: unified index at /dev (static page in /public/dev/index.html)
       { source: '/dev', destination: '/dev/index.html' },

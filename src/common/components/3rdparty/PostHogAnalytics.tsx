@@ -14,6 +14,19 @@ export const hasPostHogAnalytics = !!process.env.NEXT_PUBLIC_POSTHOG_KEY;
 let _posthog: undefined | PostHog | null = undefined; // undefined: not loaded, null: loading or opt-out, PostHog: loaded
 
 /**
+ * Event uploads go out on a path of our own, mapped back to PostHog's capture path by the proxy (next.config.ts
+ * rewrites). Blocker lists match PostHog's canonical paths on any host - EasyPrivacy blocks `/i/v0/e/*` since
+ * 2026-11-18 - which left desktop browsers running uBlock Origin, Brave or Opera's blocker with only the pageviews
+ * captured before remote config (sent on `/e/`): no identify, no events. Both capture paths are renamed; flags,
+ * assets and replay keep theirs.
+ */
+function _rewritePostHogRequestPath(url: URL): URL {
+  if (url.pathname === '/a/ph/i/v0/e/' || url.pathname === '/a/ph/e/')
+    url.pathname = '/a/ph/k/';
+  return url;
+}
+
+/**
  * Known-benign exception substrings to drop from PostHog Error Tracking autocapture.
  *
  * SCOPE: noise only - request cancellations, extension/page-translator DOM interference,
@@ -175,6 +188,7 @@ export function OptionalPostHogAnalytics() {
         // initialize
         _posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY || '', {
           api_host: '/a/ph', // client analytics host - default: process.env.NEXT_PUBLIC_POSTHOG_HOST || 'https://us.i.posthog.com'
+          rewriteRequestPath: _rewritePostHogRequestPath, // event capture on our own path, past blocker lists
           ui_host: 'https://us.posthog.com',
           defaults: '2026-01-30',
           capture_exceptions: true, // captures exceptions using Error Tracking
