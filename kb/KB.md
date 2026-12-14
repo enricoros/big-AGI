@@ -65,7 +65,7 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[LLM-vendor-integration.md](modules/LLM-vendor-integration.md)** - Adding new LLM providers
 
 #### Contributions
-- **[contributions-policy.md](systems/contributions-policy.md)** - what `@claude policy check` applies to outside issues and pull requests: verdict line (ACCEPT, FIX FIRST, DECLINE, CLOSED), campaigns, providers, paid and affiliated work, code
+- **[contributions-policy.md](systems/contributions-policy.md)** - what `@claude policy check` applies to outside issues and pull requests: verdict line (ACCEPT, FIX FIRST, DECLINE, CLOSED), campaigns, providers, paid and affiliated work, security reports, code
 
 ### KB Guidelines
 
