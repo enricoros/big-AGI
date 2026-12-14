@@ -40,6 +40,7 @@ export type SiteDocSlug =
   | 'multi-model-fusion'
   | 'multi-model-read-disagreement'
   | 'feature-direct-connection'
+  | 'feature-image-generation'
   | 'feature-personas'
   | 'feature-ramble'
   | 'feature-sync'
