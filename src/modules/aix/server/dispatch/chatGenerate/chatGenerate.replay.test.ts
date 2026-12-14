@@ -1200,6 +1200,23 @@ describe('Anthropic Messages', () => {
 
   });
 
+  // A block or a delta of a type the parser does not list is skipped; one of a listed type whose shape is not the one we
+  // read still fails the reply, and says which field (before 2026-12-14 it said the type was invalid).
+  // Synthetic: the text removed from the text block, or from its delta, of a capture
+  const WITH_TEXT_BLOCK = 'anthropic/haiku-5.5_code-execution-3-runs.sse';
+  for (const [what, breakIt] of [
+    ['block', (events: any[]) => delete events.find(event => event.type === 'content_block_start' && event.content_block.type === 'text').content_block.text],
+    ['delta', (events: any[]) => delete events.find(event => event.type === 'content_block_delta' && event.delta.type === 'text_delta').delta.text],
+  ] as const)
+    test(`a ${what} of a listed type with a broken shape fails the reply, and the failure names the field`, { skip: missing(WITH_TEXT_BLOCK) }, async () => {
+      const events = sseData(capture(WITH_TEXT_BLOCK));
+      breakIt(events);
+      const { particles } = await replay([sse(events.map(data => ({ event: data.type, data })))], true, createAnthropicMessageParser);
+      const failures = chainFailures(particles, 'failing');
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /expected string, received undefined at text\b/, `the failure does not name the text: ${failures[0].slice(0, 300)}`);
+    });
+
 });
 
 
