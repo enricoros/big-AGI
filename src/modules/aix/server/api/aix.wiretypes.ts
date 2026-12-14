@@ -659,6 +659,7 @@ export namespace AixWire_API {
       'chat-followup-diagram',
       'chat-followup-htmlui',
       'chat-react-turn',
+      'composer-condense-text',
       'draw-expand-prompt',
       'fixup-code',
 
