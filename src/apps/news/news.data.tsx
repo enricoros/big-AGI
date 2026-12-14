@@ -73,6 +73,19 @@ export const DevNewsItem: NewsItem = {
 // news and feature surfaces
 export const NewsItems: NewsItem[] = [
   {
+    versionCode: '2.1.4',
+    versionName: 'Resilient Rodent',
+    versionDate: new Date('2026-12-15T00:00:00Z'),
+    items: [
+      { text: <><B>Resilience</B>: clearer errors in the provider&apos;s words, replies cut short say why, fewer failed replies</> },
+      { text: <>Streaming rebuilt: heavy Beams without lag or freezes, in every browser</> },
+      { text: <><B>GPT-6.3 Astra</B> with persistent reasoning, <B>GPT-6.2</B>, <B>Fable 5.2</B>, <B>Gemini 4</B> Hydrogen, Neon and Carbon, <B>Nano Banana 3</B></> },
+      { text: <>New <B issue={1295}>Export and Import</B>: one file, with a preview before merging</> },
+      { text: <>Text editor for messages and attachments; image upscale to 2K, 4K or 8K; AssemblyAI transcription</> },
+      { text: <>Security fixes for HTML, SVG and Mermaid blocks and for server-side keys: upgrade</> },
+    ],
+  },
+  {
     versionCode: '2.1.3',
     versionName: 'Doxy Foxy',
     versionDate: new Date('2026-10-27T12:00:00Z'),

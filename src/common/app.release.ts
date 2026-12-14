@@ -25,7 +25,7 @@ export const Release = {
   // this is here to trigger revalidation of data, e.g. models refresh
   Monotonics: {
     Aix: 92,
-    NewsVersion: 213,
+    NewsVersion: 214,
   },
 
   // Frontend: pretty features
