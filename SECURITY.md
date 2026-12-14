@@ -25,6 +25,9 @@ On an instance with nothing in front, anyone who reaches it can spend the server
 to any host, and write and read share links: [Keys and access control](https://big-agi.com/docs/self-host-configuration#keys-and-access-control).
 That is documented behavior, not a vulnerability.
 
+Replies load remote images and render HTML blocks without a click, so a model steered by content it reads can send what
+is in its context to an address it chooses. That is a product trade-off, not a vulnerability.
+
 A vulnerability, on any deployment:
 - the value of a server secret leaves the server
 - access control that is configured is bypassed
