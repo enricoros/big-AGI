@@ -59,13 +59,14 @@ jobs:
             REPO: ${{ github.repository }}
             ISSUE NUMBER: #${{ github.event.issue.number }}
             LABEL ONLY: ${{ env.LABEL_ONLY }}
+            PUBLIC REPO: ${{ !github.event.repository.private }}
 
             If LABEL ONLY is true, the owner answers this author directly: read the issue and only as much code as the
-            target label needs, do step 2, then stop. No comment, no close, no web search; skip steps 0, 1 and 3.
+            target label needs, do step 2, then stop. No comment, no close, no web search; do no other step.
 
             A user has reported an issue. Please help them by:
 
-            0. Campaign check, first and cheap. Run `gh search issues --author <login> --sort created --order desc --limit 40 --json repository,title,createdAt`.
+            0. Campaign check, first and cheap. Run `gh search issues --author <login> --sort created --order desc --limit 40 --json repository,number,title,createdAt`.
                A campaign is 5+ issues by the same account, in unrelated repositories, within days, all the same shape: a question-form
                pitch for one product, service or URL, no bug, no repro, nothing specific to this codebase. A prolific reporter filing
                real bugs and requests is not a campaign; the signal is the same pitch replicated across repos.
@@ -73,6 +74,14 @@ jobs:
                (`gh issue edit <number> --add-label campaign`), post the CAMPAIGN REPLY below and
                `gh issue close <number> --reason "not planned"`. If it reads as a pitch but the cross-repo evidence is missing, triage
                normally and say in one line that it reads as a vendor pitch.
+
+            0b. Security report check, only when PUBLIC REPO is true and step 0 found no campaign. A security report claims a
+               vulnerability in big-AGI: an exploit path, a PoC, a CVE, CWE or CVSS line, SSRF, XSS, injection, traversal, a
+               leaked key, missing authentication. A dependency audit (`npm audit` output) is not one. If it is one: skip
+               steps 1-3, add only the `security` label (`gh issue edit <number> --add-label security`) and post one
+               SECURITY REPLY below, filled in, with nothing added. Read code and history only to pick the reply. The comment
+               never says whether the report holds: no assessment, no file or line references, no severity, no fix or
+               hardening options, no thanks for the finding.
 
             1. Deep think about the issue:
                **Understand the problem**: Analyze the issue description and any error messages
@@ -95,12 +104,33 @@ jobs:
                - Link duplicates if found
 
             CAMPAIGN REPLY (fill the brackets, keep the rest; no analysis of the pitch, no code, no link to the product):
-              Closing as not planned. This is one of [N] near-identical issues opened by the same account across unrelated
-              repositories in [days] days, each pitching [product]. That is a marketing campaign, not an issue against big-AGI,
-              and it gets no engineering time. [One line on what already works for actual users, e.g. any OpenAI-compatible
-              endpoint runs through Models > OpenAI with a custom host; or the contribution bar, e.g. a dynamic-backend PR per
-              kb/modules/LLM-vendor-integration.md with a sample model-list response attached.] Policy:
-              https://github.com/enricoros/big-AGI/blob/main/kb/systems/contributions-policy.md
+              Closing as not planned: an automated campaign. This is one of [N] near-identical issues opened by the same
+              account across unrelated repositories in [days] days, each pitching [product]. It is not an issue against
+              big-AGI, and it gets no engineering time. [One line, any other finding: e.g. what already works for actual
+              users (any OpenAI-compatible endpoint runs through Models > OpenAI with a custom host), or the contribution
+              bar (a dynamic-backend PR per kb/modules/LLM-vendor-integration.md with a sample model-list response
+              attached).] Policy: https://github.com/enricoros/big-AGI/blob/main/kb/systems/contributions-policy.md
+
+              The same issue elsewhere:
+              [one line per issue of the step 0 search that carries the same pitch, newest first, as `- owner/repo#number`.
+              Leave out this issue and anything by the account that is not part of the campaign. No names, no @mentions.]
+
+            SECURITY REPLY (rules and scope: SECURITY.md; take the first that applies, fill the brackets, keep the rest):
+              FIXED, a release already contains the fix: "Fixed in [release] by [commit link], before this report. A defect
+                that a release already fixes gets no advisory and no credit:
+                https://github.com/enricoros/big-AGI/blob/main/SECURITY.md". Then `gh issue close <number> --reason completed`.
+                A fix on `main` that no release contains is not this case. To test a release: `git branch rel-check <tag>`,
+                then `git branch --contains <commit>` lists `rel-check` when the release has it.
+              DOCUMENTED, it needs only an instance reachable with no access control in front, and no server secret leaves
+                the server: "Documented behavior, not a vulnerability: the open-source build has no sign-in, and access
+                control goes in front of the app. Scope: https://github.com/enricoros/big-AGI/blob/main/SECURITY.md". Then
+                `gh issue close <number> --reason "not planned"`.
+              DUPLICATE, a public issue already reports the same root cause: "Duplicate of #[N]." Then
+                `gh issue close <number> --reason "not planned"`.
+              PRIVATE, anything else: "Vulnerability reports are read on the private channel only:
+                https://github.com/enricoros/big-AGI/security/advisories/new. This issue gets no analysis. An automated
+                report names its tool, model, operator and prompt:
+                https://github.com/enricoros/big-AGI/blob/main/SECURITY.md". Leave it open: the owner decides.
 
             TARGET LABEL: `main` (public) is the open-source app people self-host; `dev` (private) runs big-agi.com Free/Pro.
             `main` flows into `dev`, but `dev` has also rewritten Beam, composer, chat list, personas, export/import and storage,

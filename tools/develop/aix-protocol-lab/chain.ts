@@ -93,6 +93,11 @@ export async function buildNextTurn(access: AixAPI_Access, compiled: CompiledSce
   else if (uc?.uct === 'vnd.gem.interactions')
     model.vndGeminiEnvironmentId = uc.envId;
 
+  // the persistent reasoning deadline of the first reply goes back while the request stays in the mode, as the app does it
+  const um = turn1.generator.upstreamMode;
+  if (um?.umt === 'vnd.oai.persistent' && model.vndOaiPersistent)
+    model.vndOaiPersistentDeadlineItem = um.deadlineItem;
+
   const dispatch = await createChatGenerateDispatch(access, model, chatGenerate, streaming, undefined, false);
   if (!('body' in dispatch.request) || !dispatch.request.body || typeof dispatch.request.body !== 'object')
     throw new Error('chain: the dispatch carries no JSON body');
@@ -471,9 +476,10 @@ export function liveVerdict(run: LabRun): LiveVerdict {
   for (const segment of run.segments)
     for (const event of segment.events) {
       const data: any = event.data;
-      const transforms: any[] | undefined = event.name === 'message_start' ? data?.message?.input_transformations : !event.name ? data?.input_transformations : undefined;
+      // OpenAI Responses reports them on the response object: of the terminal event when streaming, of the body otherwise
+      const transforms: any[] | undefined = event.name === 'message_start' ? data?.message?.input_transformations : data?.response?.input_transformations ?? (!event.name ? data?.input_transformations : undefined);
       for (const t of transforms ?? [])
-        inputTransforms.push(`${t.type} at ${t.path} (${t.reason})`);
+        inputTransforms.push(`${t.type} at ${t.path ?? t.id} (${t.reason})`);
     }
   let issue: string | undefined;
   for (const particle of run.finalParticles) {

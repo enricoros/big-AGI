@@ -11,7 +11,7 @@ import { aixResilientUnknownValue } from '../../../api/aix.resilience';
 import { openAITransientErrorToHttpStatus, openAIUpstreamErrorLogLevel } from './openai.error-severity';
 import { stripXAIDefectiveCitations, XAIDefectiveCitationsFilter } from './xai.transform-citationsLeak';
 
-import { OpenAIWire_API_Responses, OpenAIWire_Responses_Tools } from '../../wiretypes/openai.wiretypes';
+import { OpenAIWire_API_Responses, OpenAIWire_Responses_Items, OpenAIWire_Responses_Tools } from '../../wiretypes/openai.wiretypes';
 import { OperationRetrySignal } from '../chatGenerate.operation-retry';
 
 
@@ -60,7 +60,7 @@ function sanitizeUrlForDisplay(url: string | null): string {
 
 
 type TResponse = OpenAIWire_API_Responses.Response;
-type TOutputItem = OpenAIWire_API_Responses.Response['output'][number];
+type TOutputItem = OpenAIWire_Responses_Items.OutputItem; // the types this build lists: the parser skips the others (isKnownOutputItem)
 type TEventType = OpenAIWire_API_Responses.StreamingEvent['type'];
 
 // cached config for the image_generation hosted tool, captured at response.created
@@ -91,7 +91,7 @@ function _findImageGenToolCfg(tools: TResponse['tools']): TImageGenToolCfg | und
 function _isSalvageableFailedOutput(output: TResponse['output']): boolean {
   if (!OPENAI_RESPONSES_SALVAGE_FAILED || !output.length) return false;
   const lastItem = output[output.length - 1];
-  return lastItem.type === 'message' && lastItem.status === 'completed';
+  return OpenAIWire_Responses_Items.isKnownOutputItem(lastItem) && lastItem.type === 'message' && lastItem.status === 'completed';
 }
 
 /**
@@ -217,6 +217,12 @@ class ResponseParserStateMachine {
     if (this.#inOutputIndex !== outputIndex || this.#inOutputType !== outputType)
       console.warn(`[DEV] AIX: ${label} - output item exit index/type mismatch: expected ${outputIndex}/${outputType}, got ${this.#inOutputIndex}/${this.#inOutputType}`);
     // this.#inOutputIndex = undefined; // leave the index to increase
+    this.#inOutputType = undefined;
+  }
+
+  /** An item of a type this build does not list: its index is taken, none of its events are processed */
+  outputItemSkip(outputIndex: number) {
+    this.#inOutputIndex = outputIndex;
     this.#inOutputType = undefined;
   }
 
@@ -434,7 +440,7 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
 
       case 'response.completed':
         // CHANGE of { ..fields.. } expected
-        R.setResponse(eventType, event.response, ['status', 'output', 'usage', 'service_tier', 'tool_usage' /*, 'completed_at' (not parsed) */]); // service_tier settles ('auto' -> served tier) and tool_usage fills in along the way
+        R.setResponse(eventType, event.response, ['status', 'output', 'usage', 'service_tier', 'tool_usage', 'input_transformations' /*, 'completed_at' (not parsed) */]); // service_tier settles ('auto' -> served tier) and tool_usage fills in along the way
 
         // -> Status: determine stop reason based on streamed content; an 'error' kept before this verdict is dropped: the answer stands (#1288)
         R.takePendingError();
@@ -445,6 +451,9 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
 
         // -> Metrics: timing always, tokens only when the usage block carries them (#1149)
         pt.updateMetrics(_fromResponseMetrics(event.response, R.parserCreationTimestamp, R.timeToFirstEvent));
+
+        // -> Notices: the reasoning the API removed from our request (known at the end of a stream only)
+        _sendInputTransformations(pt, event.response.input_transformations);
 
         // -> End of the response
         R.markResponseSealed();
@@ -491,6 +500,9 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
         // -> Metrics: timing always, tokens when the usage block carries them (#1149)
         pt.updateMetrics(_fromResponseMetrics(event.response, R.parserCreationTimestamp, R.timeToFirstEvent));
 
+        // -> Notices: the reasoning the API removed from our request
+        _sendInputTransformations(pt, event.response.input_transformations);
+
         // -> Status: the reason decides how the client renders the cut (#1208: never as a clean finish). An 'error' kept
         //    before it is dropped: this verdict replaces it
         R.takePendingError();
@@ -511,6 +523,14 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
       // level 2: Output Item events - in our implementation we let them set an index to compare against
 
       case 'response.output_item.added':
+        // Forward-compat: an item type this build does not list (a vendor adds them with a feature) is reported and skipped,
+        // with the events of its own, which are unknown event types; development throws here
+        if (!OpenAIWire_Responses_Items.isKnownOutputItem(event.item)) {
+          R.outputItemSkip(event.output_index);
+          aixResilientUnknownValue('OpenAI-Responses', 'outputItemType', event.item.type);
+          break;
+        }
+
         // expected the beginning of a new output item
         // BLANK item expected, of type 'message', 'reasoning' or 'function_call'
         R.outputItemEnter(eventType, event.output_index, event.item.type);
@@ -525,6 +545,12 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
         break;
 
       case 'response.output_item.done':
+        // Forward-compat: unknown item types were reported when added - nothing to finalize
+        if (!OpenAIWire_Responses_Items.isKnownOutputItem(event.item)) {
+          R.outputItemSkip(event.output_index);
+          break;
+        }
+
         R.outputItemExit(eventType, event.output_index, event.item.type);
 
         // FULL ITEM parse
@@ -617,6 +643,18 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
           case 'custom_tool_call':
             // -> CTC: notify about the custom tool call completion and its input
             _forwardDoneCustomToolCallItem(pt, doneItem, doneItem.id);
+            break;
+
+          // --- Persistent reasoning timing items ---
+
+          case 'reasoning_deadline':
+            _forwardReasoningDeadlineItem(pt, doneItem);
+            break;
+
+          case 'current_time_reminder':
+          case 'clock_call':
+          case 'clock_call_output':
+            // the model's own time keeping: nothing to show, and a replay does not need them
             break;
 
           default:
@@ -1070,6 +1108,12 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
       //     break;
       // }
 
+      // Forward-compat: skip the item types this build does not list
+      if (!OpenAIWire_Responses_Items.isKnownOutputItem(oItem)) {
+        aixResilientUnknownValue('OpenAI-Responses-NS', 'outputItemType', oItem.type);
+        continue;
+      }
+
       const oItemType = oItem.type;
       switch (oItemType) {
 
@@ -1217,6 +1261,15 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
           pt.endMessagePart();
           break;
 
+        case 'reasoning_deadline':
+          _forwardReasoningDeadlineItem(pt, oItem);
+          break;
+
+        case 'current_time_reminder':
+        case 'clock_call':
+        case 'clock_call_output':
+          break;
+
         default:
           const _exhaustiveCheck: never = oItemType;
           aixResilientUnknownValue('OpenAI-Responses-NS', 'outputItemType', oItemType);
@@ -1224,6 +1277,9 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
       }
 
     } // .output[]
+
+    // -> Notices: the reasoning the API removed from our request - after the output, where a stream has it
+    _sendInputTransformations(pt, response.input_transformations);
 
     // Set the determined stop reason - after the output, which can still fail to parse
     pt.setTokenStopReason(tokenStopReason);
@@ -1238,6 +1294,39 @@ export function createOpenAIResponseParserNS(rspVendor: AixWire_Vendors.RspVendo
   };
 }
 
+
+/**
+ * [OpenAI, 2026-12] Reasoning items of our request that the API did not give to the model, as one notice per reason: the
+ * same notice as Anthropic's dropped thinking blocks (anthropic.parser.ts), with the cause normalized and the item ids
+ * as the wire locations. Sent on every reply that has any, whatever the model: this is how a replay we got wrong shows
+ * (kb/modules/LLM-openai-responses.md, "Reasoning continuity").
+ */
+function _sendInputTransformations(pt: IParticleTransmitter, transformations: TResponse['input_transformations']): void {
+  const idsByReason = new Map<string, string[]>();
+  for (const { type, action, reason, id } of transformations ?? []) {
+    if (type !== 'reasoning' || action !== 'removed') {
+      aixResilientUnknownValue('OpenAI-Responses', 'inputTransformation', `${type}/${action}`);
+      continue;
+    }
+    const key = reason || 'unknown';
+    idsByReason.set(key, [...(idsByReason.get(key) ?? []), id || '(no id)']);
+  }
+  for (const [reason, ids] of idsByReason) {
+    // 'prefix-changed' is as unspecific as the vendor's reason: an item before the reasoning differs from what the API issued,
+    // which is an edited or deleted message as much as an item we did not send back (a persistent reasoning deadline, say)
+    const cause = reason === 'prefix_mismatch' ? 'prefix-changed' : reason === 'model_mismatch' ? 'model-switch' : reason === 'organization_mismatch' ? 'account-switch' : reason;
+    const why = cause === 'prefix-changed' ? 'Reasoning reset' : cause === 'model-switch' ? 'Model changed' : cause === 'account-switch' ? 'Account changed' : cause;
+    const because = cause === 'prefix-changed' ? 'OpenAI reuses reasoning only while everything sent before it is unchanged.'
+      : cause === 'model-switch' ? 'OpenAI reuses reasoning only in the same model, or in a higher tier of its generation.'
+        : cause === 'account-switch' ? 'OpenAI does not reuse reasoning across organizations.'
+          : `OpenAI gave the reason \`${reason}\`.`;
+    pt.appendVoidNotice({
+      p: 'vnt', nt: 'input-transform', itt: 'thinking-dropped', cause, reason, paths: ids,
+      text: `${why}: ignored ${ids.length === 1 ? '1 reasoning block' : `${ids.length} reasoning blocks`}`,
+      detail: [`${because} The model answered from the messages alone.`, `Ignored items: ${ids.map(id => `\`${id}\``).join(', ')}`].join('\n\n'),
+    });
+  }
+}
 
 function _fromResponseMetrics(response: Pick<OpenAIWire_API_Responses.Response, 'model' | 'usage' | 'service_tier' | 'tool_usage' | 'output'> | undefined, parserCreationTimestamp: number, timeToFirstEvent: number | undefined): AixWire_Particles.CGSelectMetrics {
   const usage = response?.usage;
@@ -1262,7 +1351,7 @@ function _fromResponseMetrics(response: Pick<OpenAIWire_API_Responses.Response, 
   // Page fetches: one web_search_call item with an 'open_page' action per page (find_in_page works on an opened page). Counted where the
   // search counter leaves them out: OpenAI's tool_usage counts 'search' actions only, while xAI's web_search_calls includes its page opens (#1283)
   const nWebFetch = !response?.tool_usage?.web_search ? 0
-    : response.output?.filter(item => item.type === 'web_search_call' && item.action?.type === 'open_page').length ?? 0;
+    : response.output?.filter(item => OpenAIWire_Responses_Items.isKnownOutputItem(item) && item.type === 'web_search_call' && item.action?.type === 'open_page').length ?? 0;
   if (nWebFetch > 0)
     metricsUpdate.nWebFetch = nWebFetch;
 
@@ -1618,6 +1707,19 @@ function _forwardDoneWebSearchCallItem(pt: IParticleTransmitter, webSearchCall: 
       console.log(`[DEV] AIX: Unknown web_search_call action:`, { action });
       break;
   }
+}
+
+/**
+ * [OpenAI, 2026-12-11] Persistent reasoning: the response's `reasoning_deadline` item, kept on the message (message-scoped).
+ * A conversation is in persistent mode when its first assistant turn carries this item: later persistent requests send
+ * it back, and the API refuses them without it (kb/modules/LLM-openai-responses.md).
+ */
+function _forwardReasoningDeadlineItem(pt: IParticleTransmitter, item: OpenAIWire_Responses_Items.OutputReasoningDeadlineItem): void {
+  pt.sendSetVendorState({
+    p: 'svs',
+    vendor: 'openai-persistent',
+    state: { deadlineItem: item }, // whole: it goes back as issued, with the fields this build does not know
+  });
 }
 
 /**

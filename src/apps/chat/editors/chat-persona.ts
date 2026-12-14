@@ -10,7 +10,7 @@ import { ConversationsManager } from '~/common/chat-overlay/ConversationsManager
 import { DMessage, MESSAGE_FLAG_NOTIFY_COMPLETE, messageWasInterruptedAtStart } from '~/common/stores/chat/chat.message';
 
 import { PersonaChatMessageSpeak } from './persona/PersonaChatMessageSpeak';
-import { getChatAutoAI, getChatThinkingPolicy, getIsNotificationEnabledForModel } from '../store-app-chat';
+import { getChatAutoAI, getChatReasoningPolicy, getIsNotificationEnabledForModel } from '../store-app-chat';
 import { getInstantAppChatPanesCount } from '../components/panes/store-panes-manager';
 
 
@@ -125,10 +125,10 @@ export async function runPersonaOnConversationHead(
   if (!hasBeenAborted && (autoSuggestDiagrams || autoSuggestHTMLUI || autoSuggestQuestions))
     void autoChatFollowUps(conversationId, assistantMessageId, autoSuggestDiagrams, autoSuggestHTMLUI, autoSuggestQuestions);
 
-  const chatThinkingPolicy = getChatThinkingPolicy();
-  if (chatThinkingPolicy === 'last-only')
+  const chatReasoningPolicy = getChatReasoningPolicy();
+  if (chatReasoningPolicy === 'last-only')
     cHandler.historyStripThinking(1);
-  else if (chatThinkingPolicy === 'discard-all')
+  else if (chatReasoningPolicy === 'discard-all')
     cHandler.historyStripThinking(0);
 
   // return true if this succeeded

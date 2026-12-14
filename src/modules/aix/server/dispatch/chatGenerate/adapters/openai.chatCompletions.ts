@@ -685,7 +685,7 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
   // [Moonshot] no echo needed: K3 (also thinking-by-default) accepts tool-call turns without reasoning_content (probe-verified 2026-07-18)
   const echoDeepseekReasoning = openAIDialect === 'deepseek';
   // [Z.ai] Preserved Thinking (https://docs.z.ai/guides/capabilities/thinking-mode): each step's reasoning_content goes back unmodified on the
-  //   assistant message that follows it; which turns still carry reasoning is the app's thinking policy (chatThinkingPolicy)
+  //   assistant message that follows it; which turns still carry reasoning is the app's reasoning policy (chatReasoningPolicy)
   const echoZaiReasoning = openAIDialect === 'zai';
 
   // [OpenRouter, 2026-07-10] OR translates Anthropic-style ephemeral breakpoints for paid-cache-write

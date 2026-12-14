@@ -6,7 +6,7 @@ import { Release } from '~/common/app.release';
 
 import type { ModelDescriptionSchema, OrtVendorLookupResult } from '../../llm.server.types';
 import { createVariantInjector, ModelVariantMap } from '../../llm.server.variants';
-import { formatPubDate, fromManualMapping, type KnownLink, type KnownModel, llmDevCheckModels_DEV, llmsDefineModels } from '../../models.mappings';
+import { formatPubDate, fromManualMapping, type KnownLink, type KnownModel, llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../../models.mappings';
 
 // --- OpenAI Model ID inference (auto-derived from _knownOpenAIChatModels) ---
 export type LlmsOpenAIModelId = typeof _knownOpenAIChatModels[number]['idPrefix'];
@@ -28,6 +28,24 @@ const IFS_RESP_REASON: DModelInterfaceV1[] = [LLM_IF_OAI_Responses, ...IFS_CHAT_
 
 // OpenAI Model Variants
 export const hardcodedOpenAIVariants: ModelVariantMap = {
+
+  // GPT-6.3 Astra: persistent reasoning (beta, API-verified 2026-12-11) as a model to pick for a chat. Hidden while in beta.
+  // No effort: persistent reasoning takes its place.
+  'gpt-6.3-astra': {
+    idVariant: '::persistent',
+    hidden: true,
+    label: 'GPT-6.3 Astra Persistent',
+    description: 'GPT-6.3 Astra with persistent reasoning: works and checks its results until done, for up to 24 hours per turn. Only from the first message of a chat. Long turns need a direct connection. Billed at standard GPT-6.3 Astra rates.',
+    parameterSpecs: [
+      { paramId: 'llmVndOaiPersistent', initialValue: '24h', hidden: true }, // factory '24h', not changeable
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+  },
 
   // GPT-6.2 Astra: Pro reasoning mode, same contract as GPT-6 Astra Pro below (~1.6K input-token scaffold)
   'gpt-6.2-astra': {
@@ -194,7 +212,7 @@ const OAI_PRICE_TOOLS: NonNullable<ModelDescriptionSchema['chatPrice']>['tools']
 
 export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
 
-  /// GPT-6 series - Astra September 3, 2026; Sol/Luna September 22; 6.1 Sol September 29; 6.1 Terra October 26; 6.2 Astra/Sol November 17
+  /// GPT-6 series - Astra September 3, 2026; Sol/Luna September 22; 6.1 Sol September 29; 6.1 Terra October 26; 6.2 Astra/Sol November 17; 6.3 Astra December 11
   // Tiers: Astra (flagship) > Sol > Terra (6.1) > Luna. Tier names carry no fixed rank across generations: Sol was the GPT-5.6
   // flagship, here it is the middle tier. Ids are the stable pointers (no dated snapshots; bare 'gpt-6', 'gpt-6-terra', 'gpt-6.2' 404).
   // Reasoning items replay into the same model or a higher tier of the same generation (Luna -> Sol -> Astra, 6.1 Terra -> 6.1 Sol,
@@ -229,13 +247,47 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   // 6.2 Astra and 6.2 Sol: 6.1 Sol's contract (effort low..max, no temperature, Chat Completions effort low..xhigh without function
   // tools, cache reads 5% of input) except Flex 400s ("use background completion windows", not adopted); Ultrafast bills 3x through
   // 2027-02-28, 6x after. Cutoffs May 18 / Jun 1, 2026.
+  // 6.3 Astra (API-verified 2026-12-11): 6.2 Astra's contract, sizes and prices (effort low..max, no temperature, Fast echoed
+  // 'fast', Chat Completions effort low..xhigh without function tools), cutoff May 18, 2026, except: `reasoning.mode` 400s (no Pro
+  // mode), Ultrafast 400s. New, accepted only by 6.3 Astra and its Healthcare configuration: persistent reasoning (beta,
+  // llmVndOaiPersistent, see kb/modules/LLM-openai-responses.md); not adopted: audio input (`input_audio` parts), the `video_read` tool.
+  // No other 6.3 tier is published: see _inferOpenAITieredModel.
   // Multi-agent (beta header `responses_multi_agent=v1`, also on GPT-5.6) - not adopted. GPT-6.1 Astra was pulled before launch.
   // Shipped with GPT-6, accepted on every tier but not adopted: async tool calling (`async: true` on tools; the function_call item
   // echoes `async: true` and the model answers before the result), `configuration_update` input items (change effort mid-conversation,
   // cache prefix intact), `prompt_cache_options.ttl` '30m' or '12h' (2026-10-20, 2.5x write; AIX omits it, so writes bill at the 30m 1.25x).
   // Not probed: mid-turn steering over WebSockets, asynchronous misalignment monitoring (can stop a conversation for review).
 
-  // GPT-6.2 Astra - flagship
+  // GPT-6.3 Astra - flagship - https://developers.openai.com/api/docs/models/gpt-6.3-astra
+  {
+    idPrefix: 'gpt-6.3-astra',
+    label: 'GPT-6.3 Astra',
+    pubDate: '20261211',
+    description: 'Most capable OpenAI model, for complex coding, visual design, and research: checks its own work and tries another approach when a check fails. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiPersistent' }, // off unless picked: the top entry of the effort picker
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] }, // no Flex, no Ultrafast
+      // no llmVndOaiReasoningMode: Pro mode is not supported
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 8 }, { upTo: null, price: 16 }],
+      output: [{ upTo: 272000, price: 40 }, { upTo: null, price: 60 }],
+      cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+    // benchmark: no arena data yet
+  },
+
+  // GPT-6.2 Astra - GPT-6.2 flagship
   {
     idPrefix: 'gpt-6.2-astra',
     label: 'GPT-6.2 Astra',
@@ -435,6 +487,33 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   // index of medical sources. Base rates (promotional through at least 2026-12-31) and base contract, except tiers: Standard
   // and Fast only (flex and ultrafast 400). No model pages, so sizes are the base's. 6 Astra and 6.1 Sol Healthcare list no
   // cache-write rate although the API reports cache_write_tokens: write omitted (bills as input).
+  // 6.3 Astra, 6.1 Terra and 6 Luna Healthcare (2026-12-11, API-verified): Fast is accepted but served and echoed as 'default'
+  // (the pricing page lists Fast rates), so no service tier is exposed; Pro mode as on the base (6.3 Astra none).
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6.3-astra-healthcare',
+    label: 'GPT-6.3 Astra Healthcare',
+    pubDate: '20261211',
+    description: 'GPT-6.3 Astra with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning always on. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiPersistent' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 8 }, { upTo: null, price: 16 }],
+      output: [{ upTo: 272000, price: 40 }, { upTo: null, price: 60 }],
+      cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+  },
   {
     hidden: true, // specialized configuration
     idPrefix: 'gpt-6.2-astra-healthcare',
@@ -536,6 +615,56 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       input: [{ upTo: 272000, price: 2 }, { upTo: null, price: 4 }],
       output: [{ upTo: 272000, price: 10 }, { upTo: null, price: 15 }],
       cache: { read: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+  },
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6.1-terra-healthcare',
+    label: 'GPT-6.1 Terra Healthcare',
+    pubDate: '20261211',
+    description: 'GPT-6.1 Terra with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning can be turned off. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 1 }, { upTo: null, price: 2 }],
+      output: [{ upTo: 272000, price: 5 }, { upTo: null, price: 7.5 }],
+      cache: { read: [{ upTo: 272000, price: 0.05 }, { upTo: null, price: 0.1 }], write: [{ upTo: 272000, price: 1.25 }, { upTo: null, price: 2.5 }] },
+      tools: OAI_PRICE_TOOLS,
+    },
+  },
+  {
+    hidden: true, // specialized configuration
+    idPrefix: 'gpt-6-luna-healthcare',
+    label: 'GPT-6 Luna Healthcare',
+    pubDate: '20261211',
+    description: 'GPT-6 Luna with a harness tailored to clinical questions. Web search uses a dedicated index of medical sources. Reasoning can be turned off. 1M token context.',
+    contextWindow: 1050000,
+    maxCompletionTokens: 128000,
+    interfaces: IFS_RESP_CACHE_REASON,
+    parameterSpecs: [
+      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiReasoningMode' },
+      { paramId: 'llmVndOaiWebSearchContext' },
+      { paramId: 'llmVndOaiVerbosity' },
+      { paramId: 'llmVndOaiImageGeneration' },
+      { paramId: 'llmVndOaiCodeInterpreter' },
+      { paramId: 'llmForceNoStream' },
+    ],
+    chatPrice: {
+      input: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }],
+      output: [{ upTo: 272000, price: 0.5 }, { upTo: null, price: 0.75 }],
+      cache: { read: [{ upTo: 272000, price: 0.01 }, { upTo: null, price: 0.02 }], write: [{ upTo: 272000, price: 0.125 }, { upTo: null, price: 0.25 }] },
       tools: OAI_PRICE_TOOLS,
     },
   },
@@ -1460,7 +1589,66 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
 
 // -- 0-day or unknown models --
 
+// [OpenAI] Inferring tiered ids the table lacks. Since GPT-5.6 ids are 'gpt-<generation>-<tier>', and a generation ships tier
+// by tier (6.3 Astra alone, 6.1 Sol a month before 6.1 Terra), so a listed tier can be ahead of its definition. Such an id
+// inherits the narrowest contract of the curated tiers of its generation, or of the newest generation before it: the
+// interfaces and options every one of them has, and the smallest sizes. Narrowest because a missing option is recoverable
+// while an unsupported one is a 400, and releases have removed options (6.2: Flex; 6.3 Astra: Pro mode, Ultrafast).
+// Not inherited: the price (within GPT-6, 2 of 4 successions of a tier changed it, and a wrong price is worse than none),
+// per-model rate overlays, pubDate (the API's `created` fills it) and benchmarks.
+// The result is '[?]'-labeled until curated, with a real context window, so llm-registry-sync records it.
+// A suffixed id ('-healthcare', '-law': specialized configurations, launched with their base) takes its base's inferred contract,
+// as the prefix match gives it a curated base's: all seven Healthcare configurations so far share their base's contract but tiers.
+const _OAI_TIERS = ['astra', 'sol', 'terra', 'luna'] as const; // display order, not a rank: Sol led GPT-5.6
+const _OAI_TIERED_ID = new RegExp(`^gpt-(\\d+)(?:\\.(\\d+))?-(${_OAI_TIERS.join('|')})(?:-([a-z][a-z0-9-]*))?$`);
+
+function _parseOpenAITieredId(modelId: string): undefined | { major: number, minor: number, tier: typeof _OAI_TIERS[number], suffix?: string } {
+  const match = _OAI_TIERED_ID.exec(modelId);
+  return match ? { major: +match[1], minor: +(match[2] || 0), tier: match[3] as typeof _OAI_TIERS[number], ...(match[4] && { suffix: match[4] }) } : undefined;
+}
+
+function _inferOpenAITieredModel(modelId: string): KnownModel | undefined {
+  const id = _parseOpenAITieredId(modelId);
+  if (!id) return undefined;
+
+  // donors: the curated tiers (no suffix) of the same generation, else of the newest generation before it; newest first
+  const curated = _knownOpenAIChatModels.flatMap((model: KnownModel | KnownLink) => {
+    const version = _parseOpenAITieredId(model.idPrefix);
+    return version && !version.suffix && !('symLink' in model) && version.major <= id.major ? [{ ...version, model }] : [];
+  });
+  if (!curated.length) return undefined;
+  const donorMajor = Math.max(...curated.map(c => c.major));
+  const [newest, ...older] = curated.filter(c => c.major === donorMajor).sort((a, b) => b.minor - a.minor).map(c => c.model);
+  const donors = [newest, ...older];
+
+  // parameters: those every donor has, with the enum values every donor accepts (a spec without them accepts the registry's list)
+  const parameterSpecs = newest.parameterSpecs?.flatMap((spec): NonNullable<KnownModel['parameterSpecs']> => {
+    const siblings = older.map(donor => donor.parameterSpecs?.find(s => s.paramId === spec.paramId));
+    if (siblings.some(s => !s)) return [];
+    const valueLists = [spec, ...siblings].flatMap(s => s?.enumValues ? [s.enumValues] : []);
+    if (!valueLists.length) return [{ paramId: spec.paramId }];
+    const enumValues = valueLists[0].filter(value => valueLists.every(list => list.includes(value)));
+    if (!enumValues.length) return [];
+    const keepsInitial = typeof spec.initialValue === 'string' && enumValues.includes(spec.initialValue);
+    return [{ paramId: spec.paramId, enumValues, ...(keepsInitial && { initialValue: spec.initialValue }) }];
+  });
+
+  const maxCompletionTokens = donors.every(d => d.maxCompletionTokens) ? Math.min(...donors.map(d => d.maxCompletionTokens!)) : undefined;
+  return {
+    idPrefix: modelId,
+    label: llmsLabelUncurated(`GPT-${id.major}${id.minor ? `.${id.minor}` : ''} ${id.tier[0].toUpperCase()}${id.tier.slice(1)}${id.suffix ? ` [${id.suffix.replaceAll('-', ' ')}]` : ''}`),
+    description: `New OpenAI arrival '${modelId}', not yet curated - context, capabilities and parameters assumed as the narrowest of the GPT-${donorMajor} tiers; price unknown.`,
+    contextWindow: donors.every(d => d.contextWindow) ? Math.min(...donors.map(d => d.contextWindow!)) : null,
+    ...(maxCompletionTokens && { maxCompletionTokens }),
+    interfaces: newest.interfaces.filter(i => older.every(d => d.interfaces.includes(i))),
+    ...(parameterSpecs?.length && { parameterSpecs }),
+  };
+}
+
 export function llmsFallbackForOpenAIModel(modelId: string, isLikelyOpenAI: boolean): KnownModel {
+  // a tiered id is OpenAI's own naming, on any host
+  const inferred = _inferOpenAITieredModel(modelId);
+  if (inferred) return inferred;
   if (!isLikelyOpenAI)
     return _llmsOpenAICompatModelFallback;
   return _isLikelyResponsesAPIModel(modelId) ? _llmsOpenAIModelResponsesFallback : _llmsOpenAIModelFallback;
@@ -1635,6 +1823,10 @@ export function openAIInjectVariants(acc: ModelDescriptionSchema[], model: Model
 
 const _manualOrderingIdPrefixes = [
   // GPT-6
+  'gpt-6.3-astra',
+  'gpt-6.3-sol', // not published yet, as the next two: ordering only (see _inferOpenAITieredModel)
+  'gpt-6.3-terra',
+  'gpt-6.3-luna',
   'gpt-6.2-astra',
   'gpt-6.2-sol',
   'gpt-6-astra',
@@ -1642,6 +1834,7 @@ const _manualOrderingIdPrefixes = [
   'gpt-6.1-terra',
   'gpt-6-sol',
   'gpt-6-luna',
+  'gpt-6.3-',
   'gpt-6.2-',
   'gpt-6.1-',
   'gpt-6-',
@@ -1753,6 +1946,14 @@ const _manualOrderingIdPrefixes = [
 ];
 
 
+function _manualOrder(modelId: string): number {
+  const index = _manualOrderingIdPrefixes.findIndex(prefix => modelId.startsWith(prefix));
+  if (index !== -1) return index;
+  // a tiered id of a generation the list lacks goes on top: newest generation first, then by tier
+  const tiered = _parseOpenAITieredId(modelId);
+  return tiered ? -(tiered.major * 1000 + tiered.minor * 10) + _OAI_TIERS.indexOf(tiered.tier) : Infinity;
+}
+
 export function openAISortModels(a: ModelDescriptionSchema, b: ModelDescriptionSchema) {
   // bottom: links
   const aLink = a.label.startsWith('🔗');
@@ -1765,13 +1966,9 @@ export function openAISortModels(a: ModelDescriptionSchema, b: ModelDescriptionS
   if (aChat !== bChat) return aChat ? -1 : 1;
 
   // sort by manual ordering (if not present is implicitly at the bottom)
-  const aOrder = _manualOrderingIdPrefixes.findIndex(prefix => a.id.startsWith(prefix));
-  const bOrder = _manualOrderingIdPrefixes.findIndex(prefix => b.id.startsWith(prefix));
-  if (aOrder !== bOrder) {
-    if (aOrder === -1) return 1;
-    if (bOrder === -1) return -1;
-    return aOrder - bOrder;
-  }
+  const aOrder = _manualOrder(a.id);
+  const bOrder = _manualOrder(b.id);
+  if (aOrder !== bOrder) return aOrder - bOrder;
 
   // Healthcare configurations right after their base model (the label order below would put them before it)
   const aHealthcare = a.id.includes('-healthcare');
@@ -1898,11 +2095,14 @@ export function llmOrtOaiLookup(orModelName: string): OrtVendorLookupResult | un
   }
 
   // try exact match
-  let entry = _knownOpenAIChatModels.find(m => m.idPrefix === orModelName);
+  let entry: KnownModel | KnownLink | undefined = _knownOpenAIChatModels.find(m => m.idPrefix === orModelName);
 
   // if symlink, follow it to the concrete model definition
   const symLink = entry && 'symLink' in entry ? entry.symLink : undefined;
   if (symLink) entry = _knownOpenAIChatModels.find(m => m.idPrefix === symLink);
+
+  // a tiered id the table lacks: the inferred contract
+  if (!entry) entry = _inferOpenAITieredModel(orModelName);
   if (!entry?.interfaces) return undefined;
 
   // allowlists on interfaces and parameter specs

@@ -1085,6 +1085,17 @@ export class ContentReassembler {
       return; // container is message-scoped, not fragment-scoped
     }
 
+    // Promote the OpenAI persistent reasoning deadline -> Generator (message-scoped): the first of the reply is the one
+    // later persistent requests replay; a renewal or a post-compaction repeat within the same reply does not replace it.
+    if (vendor === 'openai-persistent' && 'deadlineItem' in state) {
+      if (!this.S.generator?.upstreamMode)
+        this.S.generator = {
+          ...this.S.generator,
+          upstreamMode: { umt: 'vnd.oai.persistent', deadlineItem: state.deadlineItem },
+        };
+      return; // message-scoped, not fragment-scoped
+    }
+
     // Promote Gemini Interactions session handle -> Generator (message-scoped, for cross-turn reuse).
     // Today populated by Antigravity's `interaction.start.environment_id`; future Interactions
     // managed agents may emit the same svs vendor/state shape and slot in here without protocol changes.

@@ -124,6 +124,17 @@ export function aixToOpenAIResponses(
   // Pair every interior function_call with a function_call_output, or the request is rejected wholesale
   _pairInteriorFunctionCalls(requestInput);
 
+  // [OpenAI, 2026-12-11] Persistent reasoning (beta): a 24h time budget in place of the effort level (kb/modules/LLM-openai-responses.md).
+  // The conversation is in the mode when its first assistant turn opens with the `reasoning_deadline` item the API issued:
+  // sent back here as it came, before the first assistant item. Without it (a chat that started otherwise) the API refuses
+  // the request; on a request outside the mode it is left out, or the API demands the mode again, on every model.
+  const persistentDeadline = model.vndOaiPersistent;
+  if (persistentDeadline && model.vndOaiPersistentDeadlineItem) {
+    const firstModelIdx = requestInput.findIndex(item => !('role' in item) || item.role === 'assistant');
+    if (firstModelIdx !== -1)
+      requestInput.splice(firstModelIdx, 0, model.vndOaiPersistentDeadlineItem);
+  }
+
   const payload: TRequest = {
 
     // Model configuration
@@ -187,12 +198,10 @@ export function aixToOpenAIResponses(
 
   // Reasoning
   // [2026-07-09, OpenAI] 'max' effort is valid since GPT-5.6 (was Responses-rejected before then) - per-model domain validation is left to the API
-  const reasoningEffort = model.reasoningEffort; // ?? model.vndOaiReasoningEffort;
+  const reasoningEffort = persistentDeadline ? undefined : model.reasoningEffort; // persistent reasoning and effort are exclusive: both 400s
 
-  if (reasoningEffort) {
-    payload.reasoning = {
-      effort: reasoningEffort,
-    };
+  if (reasoningEffort || persistentDeadline) {
+    payload.reasoning = persistentDeadline ? { experimental: { persistent: { deadline: persistentDeadline } } } : { effort: reasoningEffort };
     // include detailed reasoning summaries, unless the user has asked to bypass the OpenAI Org verification (via the forceNoStream flag)
     const specialExclusions = [
       'o1-pro', // found manually: unsupported parameter: 'reasoning.summary' is not supported with the 'o1-pro-2025-03-19' model
@@ -349,6 +358,14 @@ export function aixToOpenAIResponses(
       extendedInclude.add('code_interpreter_call.outputs');
       payload.include = Array.from(extendedInclude);
     }
+  }
+
+
+  // Tool: Clock: required by persistent reasoning, whatever the tools policy, and rejected without it; the API answers its calls
+  if (persistentDeadline) {
+    if (!payload.tools?.length)
+      payload.tools = [];
+    payload.tools.push({ type: 'clock' });
   }
 
 

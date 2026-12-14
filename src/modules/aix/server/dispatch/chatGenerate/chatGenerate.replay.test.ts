@@ -1200,6 +1200,23 @@ describe('Anthropic Messages', () => {
 
   });
 
+  // A block or a delta of a type the parser does not list is skipped; one of a listed type whose shape is not the one we
+  // read still fails the reply, and says which field (before 2026-12-14 it said the type was invalid).
+  // Synthetic: the text removed from the text block, or from its delta, of a capture
+  const WITH_TEXT_BLOCK = 'anthropic/haiku-5.5_code-execution-3-runs.sse';
+  for (const [what, breakIt] of [
+    ['block', (events: any[]) => delete events.find(event => event.type === 'content_block_start' && event.content_block.type === 'text').content_block.text],
+    ['delta', (events: any[]) => delete events.find(event => event.type === 'content_block_delta' && event.delta.type === 'text_delta').delta.text],
+  ] as const)
+    test(`a ${what} of a listed type with a broken shape fails the reply, and the failure names the field`, { skip: missing(WITH_TEXT_BLOCK) }, async () => {
+      const events = sseData(capture(WITH_TEXT_BLOCK));
+      breakIt(events);
+      const { particles } = await replay([sse(events.map(data => ({ event: data.type, data })))], true, createAnthropicMessageParser);
+      const failures = chainFailures(particles, 'failing');
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /expected string, received undefined at text\b/, `the failure does not name the text: ${failures[0].slice(0, 300)}`);
+    });
+
 });
 
 
@@ -1542,6 +1559,125 @@ describe('OpenAI Responses', () => {
     assert.equal(theEnd(particles).tokenStopReason, 'ok');
     assert.ok(chainFailures(await replayIn('development')).length, 'development did not fail on the unlisted event');
   });
+
+  // The same one level down: an output item of a type the parser does not list. A vendor adds item types with a feature
+  // (OpenAI's persistent reasoning, in beta, came with four), and before 2026-12 one of them failed the whole reply, in
+  // production too. Synthetic: an item of a made-up type before the answer of a capture, as the vendor sends an item - its
+  // added and done events, the later items one index up, and a copy in the output of the last event - and in a body
+  const WITH_TEXT_NS = 'openai/gpt-6-luna_code-interpreter-container-files_nonstream.json';
+  const UNLISTED_ITEM = { type: 'time_checkpoint', id: 'tc_1', current_time: '2026-12-11T21:47:42Z' };
+
+  for (const file of [WITH_TEXT, WITH_TEXT_NS])
+    test(`an output item type that is not listed is skipped in production: the answer around it arrives, the reply completes (${isStream(file) ? 'streaming' : 'non-streaming'})`, { skip: missing(file) }, async () => {
+      let payload: string, sent: string;
+      if (isStream(file)) {
+        const events = sseData(capture(file));
+        const at = events.findIndex(event => event.type === 'response.output_item.added' && event.item.type === 'message');
+        const output_index: number = events[at].output_index;
+        for (const event of events.slice(at))
+          if (typeof event.output_index === 'number') event.output_index++;
+        events.at(-1).response.output.splice(output_index, 0, UNLISTED_ITEM);
+        events.splice(at, 0, { type: 'response.output_item.added', output_index, item: UNLISTED_ITEM }, { type: 'response.output_item.done', output_index, item: UNLISTED_ITEM });
+        payload = sse(events.map((data, sequence_number) => ({ event: data.type, data: { ...data, sequence_number } })));
+        sent = VENDORS.openai.answerText(events, true);
+      } else {
+        const body = JSON.parse(capture(file));
+        body.output.splice(body.output.findIndex((item: any) => item.type === 'message'), 0, UNLISTED_ITEM);
+        payload = JSON.stringify(body);
+        sent = VENDORS.openai.answerText([body], false);
+      }
+      const replayIn = async (NODE_ENV: 'production' | 'development') => {
+        Object.assign(process.env, { NODE_ENV });
+        try {
+          return (await replay([payload], isStream(file), () => isStream(file) ? createOpenAIResponsesEventParser('openai') : createOpenAIResponseParserNS('openai'))).particles;
+        } finally {
+          Object.assign(process.env, { NODE_ENV: 'development' });
+        }
+      };
+
+      const particles = await replayIn('production');
+      assert.ok(sent.length > 0, 'the capture has an answer');
+      assert.equal(particles.filter(isText).map(op => op.t).join(''), sent);
+      assert.deepEqual(issueTexts(particles), []);
+      assert.equal(theEnd(particles).tokenStopReason, 'ok');
+      assert.ok(chainFailures(await replayIn('development')).length, 'development did not fail on the unlisted item');
+    });
+
+  // The other side of that tolerance: an item of a listed type whose shape is not the one we read still fails the reply,
+  // in production too, and says which field (before 2026-12-14 it said the item's type was invalid).
+  // Synthetic: the id removed from the message item of a capture, where the vendor opens it
+  test('an output item of a listed type with a broken shape fails the reply, and the failure names the field', { skip: missing(WITH_TEXT) }, async () => {
+    const events = sseData(capture(WITH_TEXT));
+    delete events.find(event => event.type === 'response.output_item.added' && event.item.type === 'message').item.id;
+    Object.assign(process.env, { NODE_ENV: 'production' });
+    try {
+      const { particles } = await replay([sse(events.map(data => ({ event: data.type, data })))], true, () => createOpenAIResponsesEventParser('openai'));
+      const failures = chainFailures(particles, 'failing');
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /expected string, received undefined at id\b/, `the failure does not name the item's id: ${failures[0].slice(0, 300)}`);
+    } finally {
+      Object.assign(process.env, { NODE_ENV: 'development' });
+    }
+  });
+
+  // Reasoning items the vendor took out of our request (`input_transformations`: on every response, filled on the last event
+  // of a stream) are reported once per reason, in our words, with the item ids the vendor names. Sent for every model: it is
+  // how a history we rebuilt wrong shows. Both requests were built by the app from a live first turn (their .req.json)
+  for (const [file, notices, what] of [
+    ['openai/gpt-6.2-sol_reasoning-removed-model-mismatch.sse', ['model-switch: Model changed: ignored 1 reasoning block'], 'made by a model of another generation'],
+    ['openai/gpt-6.2-sol_reasoning-removed-model-mismatch_nonstream.json', ['model-switch: Model changed: ignored 1 reasoning block'], 'made by a model of another generation'],
+    ['openai/gpt-6.3-astra_reasoning-removed-prefix-mismatch.sse', ['prefix-changed: Reasoning reset: ignored 1 reasoning block'], 'of a chat that left persistent reasoning, sent without the deadline item that came before it'],
+    ['openai/gpt-6.3-astra_persistent-reasoning-clock-call.sse', [], 'none removed: no notice'],
+  ] as const)
+    test(`removed reasoning items: ${what} (${isStream(file) ? 'streaming' : 'non-streaming'})`, { skip: missing(file) }, async () => {
+      const raw = capture(file);
+      const removed: { id: string }[] = isStream(file) ? sseData(raw).at(-1).response.input_transformations : JSON.parse(raw).input_transformations;
+      assert.equal(removed.length, notices.length, 'the capture: the items the vendor lists');
+      const particles = await replayCapture(file);
+
+      const shown = particles.filter(isPart('vnt')).filter((notice): notice is Extract<typeof notice, { itt: 'thinking-dropped' }> => notice.nt === 'input-transform' && notice.itt === 'thinking-dropped');
+      assert.deepEqual(shown.map(notice => `${notice.cause}: ${notice.text}`), notices);
+      assert.deepEqual(shown.flatMap(notice => notice.paths), removed.map(item => item.id));
+      // told after the answer, which is where a stream has it, and the reply completes
+      assert.ok(particles.findLastIndex(isText) < particles.findIndex(isPart('vnt')) || !shown.length);
+      assert.equal(theEnd(particles).tokenStopReason, 'ok');
+    });
+
+  // Persistent reasoning (kb/modules/LLM-openai-responses.md): the response opens with a reasoning_deadline item, and the
+  // model keeps time with current_time_reminder, clock_call and clock_call_output items. The next request in the mode has to
+  // send the deadline item back, and nothing else of them (measured 2026-12-11). The feature is in beta, so the item is
+  // kept as it came: also with a field a later API version adds, and with nothing but the id the API requires
+  for (const file of ['openai/gpt-6.3-astra_persistent-reasoning-clock-call.sse', 'openai/gpt-6.3-astra_persistent-reasoning-clock-call_nonstream.json'])
+    test(`persistent reasoning: the message keeps the deadline item as the vendor sent it, and the timing items add no fragment (${isStream(file) ? 'streaming' : 'non-streaming'})`, { skip: missing(file) }, async () => {
+      const streaming = isStream(file);
+      const isDeadline = (item: any) => item?.type === 'reasoning_deadline';
+      /** the capture with its deadline item edited wherever it appears: the item events and the response of the last one, or the body */
+      const captured = (edit: (item: any) => void = () => undefined) => {
+        if (!streaming) {
+          const body = JSON.parse(capture(file));
+          body.output.filter(isDeadline).forEach(edit);
+          return { payload: JSON.stringify(body), items: body.output as any[] };
+        }
+        const events = sseData(capture(file));
+        for (const event of events)
+          [event.item, ...(event.response?.output ?? [])].filter(isDeadline).forEach(edit);
+        return { payload: sse(events.map(data => ({ event: data.type, data }))), items: events.filter(event => event.type === 'response.output_item.done').map(event => event.item) };
+      };
+      const stored = async (payload: string) => storeGeneration((await replay([payload], streaming, () => streaming ? createOpenAIResponsesEventParser('openai') : createOpenAIResponseParserNS('openai'))).particles);
+
+      const asSent = captured();
+      const types = asSent.items.map(item => item.type);
+      assert.ok(['current_time_reminder', 'clock_call', 'clock_call_output'].every(type => types.includes(type)), 'the capture has every timing item');
+      const { fragments, generator } = await stored(asSent.payload);
+      assert.deepEqual(generator.upstreamMode, { umt: 'vnd.oai.persistent', deadlineItem: asSent.items.find(isDeadline) });
+      // the reasoning and the answer, as on a turn with an effort level
+      assert.deepEqual(fragments.map(fragment => fragment.part.pt), types.flatMap(type => type === 'reasoning' ? ['ma'] : type === 'message' ? ['text'] : []));
+
+      for (const edit of [(item: any) => { item.issued_by = 'a later API version'; }, (item: any) => { delete item.deadline; delete item.reason; }]) {
+        const changed = captured(edit);
+        assert.deepEqual((await stored(changed.payload)).generator.upstreamMode, { umt: 'vnd.oai.persistent', deadlineItem: changed.items.find(isDeadline) });
+      }
+    });
 
 });
 

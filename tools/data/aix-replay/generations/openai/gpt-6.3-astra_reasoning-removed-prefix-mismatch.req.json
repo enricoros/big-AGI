@@ -1,0 +1,55 @@
+{
+  "body": {
+    "model": "gpt-6.3-astra",
+    "input": [
+      {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Think carefully: a farmer has 17 sheep, all but 9 run away. How many are left? Answer with just the number."
+          }
+        ]
+      },
+      {
+        "type": "reasoning",
+        "id": "rs_049145780c9e7230016b1c83d847ac87d0821fd0bad784a22a",
+        "summary": [],
+        "encrypted_content": "gAAAAABrHIPZ3jjyQUfVL7ir71Pjbkac_UWsMeiylyYrpz0Wb2MCGapPaA_2TCeaUkp5q2unSPSC-o46IAv5iR7pfaS_f9GAuoylPYDrAsCffKTu04ugHW9vOYtyTv2hh3YkArGRf-GFUeKOuAod3vH1_RDzjccU_WKb1aNtyNTGb4w9fdfif01jL7WfxfVBgAuxmQBv2kNiKbUn6vhMvODc48b4nt0gK5aSvwbZRemb5MZXS7khM1I3VXFREl4NiC6Yn0D-F5Ae4s9hcLTjQ_sBQElVZMXrheN3RN1dHI4zY8dM3G8_8z718NXlPd1eZQPlO5mU7dL9kEq8VBRzNHnk7bmo9C4eNG6uZXI5E0l_ovV30Hcvu1Lz6d13gKivceC-_p50HNfOz93g9_NKdmwlIrF5wF_QGmsrUhlLJgBtNt4DXH3G3sZJAoSh8TrSfPBHQWS9zc8piZr30Uop8auWMzBovryZaXizzxmKcrRG3vV1kzIkBNRisNTOEJT4cisk01E4CJgsw57R0fA7ZAIWDxIQPJKw7Pn1LgW4QMpah5WuqnU1zVYBtWQWng_JWpqp3egqQJGY8AFCnpAAD8wfY5LZftpCvw7LhNiifuRVRXaQv2zt6OzUKrMqzcl9DgIXRFPSQGwh_AvSaI6zbaxm4aOCKl8BfUhuw8oJA6K0553Zi-Nlhb323dkjxQqDrqVITxIKdRkh4rDOfV3fSxrsVl9WMbEHgslp4-NTZR6rkFO9_1iAs1T_Z4XnSBonx2pVIQkUDtNQv7x4O9KF4k2aadEEDaJ-iSLArOyPiKgFjf8hbNB0qDmadb8C-6hbz0VaRKb_2UGZpAvQxm1D1b_6MGu023gbHYBWlcW7m5XInSsoMUuUYXEi_ytTB5UwVEbKMkedmuWVXcasMMsPvGeNBYrywzqdWaMHADkNhd1Pytnb4NZC_mJqKrjVbfLOGjETZIx15YTwjMO1lLhrdA-E5MI6OaMHipoKwR1ZOkvtzDjCuJzJ-f21nkPAkKTJPodPrGJvCe70zpdXBEf6GuOx9K4JntRs5Mt_HR8RnMVmHOmji4Equ2G1GzNqxd9KnQp7T3HBJ6BI-iMWgP5RGJEsJqkXp7CMvTS-VeQaVGh66mhdO_YiYLDysyKUf0_wNvStWhZzbPpPFoeBxVCM7jv7QJy2rV_9-W87UO8fkQW1h0aJhFnjt8eFX3i9jcwp19_Pn0x6sKeb0043LVDYUSDYJGFbWaWkj5CwzqYqRXhcUMY0Lmhj6iFqcLsrpscmKMDTgV_jC9i7hsfAI4HEKb0-kE8MP-7W2f4uQ9RrIxIjBoVrv080fKlwEdywh2QX8g8wVVGtEka9_F8oMg__7-K6EiqrvNCWrnUN79yFTsArxGcGwg0k6hmo_CfWNO0SMGAlHYlUFktJiTmIwHhWjktjN9GDkNK2KyrVcD987NGhb1ulK7yFrIAcOKeUN_JcT0Ch_8t8PnBquFM4G-8F_EWfLH1iZSAFgRyUaH5udSOVpmirYhNV-vPblCtaSiFWtaj6fuqp60Cm9fVZF0VFUayoG-JPkee7MYtkcs26ORTo6H9d9AYYC843fYxXhpFSBRhGJFMauynL0nBel5BGfnwpSJGsY4ip8C-1h_Umv5AGk3380ZD0B21RIq2PI_Da0FQ8O_Qx_AqSJXeTp0Tf-BfW77Z3gYdABaj7L_27W2-uC5npL4frZFO8AXP7fDj7QdvYBW5AhcHzzBfR2wjTVkiSlagL-9UxOU_cajf3M-SKOzC-IA8i1ZGipP6P-F4hWRjzVGIMxGtFdp_vQtFikFJwKKRPKnPDOKMEuwsAhhqbN4XPluedbLmG3e8w8jfMLX_ePAjXi1l3-VKm3zgFwrbA4K2hH81bDWbv1t1uPKIAY78lY5wK1gu6iqOBUs9T6toyW-ezWmylK2A4TpXgOoCQhROMKWZljAM2kC-cHtEKfrGSZLSsikJhi4JFsFKrNFfcUiYRw76OSzS-dVLiKUp5kR3lgL1W_0_jvRsJZYBrZT2Udyj5XoqGBM_LdREAOVUoJkwQWVkzdNYIQP-j1GsJwMs1cCHjgwXrUNl4hje-dNkfhrn3P69QttOcMATCSx0HG_IpMM7aTLP7KhAwohnT0HGjePd89GzUNvUt64jaom72kb86NAXqXExOFViGc-HIQcyMT3ZQLV0gTUllEC-wOcpxJeYNUATJ2KoVZZ8XGJQiCKqRm1sQJ0r0a1al4vfoGdEkhWQFXLse7v9RYLswkwpNjgIiPUpoxayiCgct6v892KD7_s7aBOgz8OtG3PaDvzR2M8ktwE90oM_b9miaLapzKc5HW2CQGpv-uiImsDo1wHUclplCEJDlig7ZYxMzYdQruxPRfnQaLFJT4vR4H0s8DEUCtklZz_h1IPvPJnhiA3r9Ca0f05RCMm5F-GaQaFTotOfeKQbh-LXJetuuPNfNegzb-55S5hZ3PdAHFBmGo3yVtr9telv-ZusBbKWi1S5y7CzN1KwBANA8EzOIdKEaSX-Mzyn8KMbQc3yzlUUi0xxkMd_fNtqhBdH0svKrZWQTCh4PbfVYsHO2GrERO40yfaMyWsKc-1un4mKTZT8pFakIKluND3peVn20iX_k7IToaOeMVTkxzgteQKn_q3FVeYT1WdneXcXxwAYDWynlxJP-8W6lj-Rat9UTH4FiCzT05HPBip2D6CFUa9czopP5yWB4r7bDwvhFjazfpetlryNZjtQXE4fthlSgEPjAQ9Xxk5r5S-48dOVNAu0C3A0zql-KruX4mkvhDvwYFpTjGbcpiCKvEa50nUUlTTFZiQ72ksVrjIs-SWbJGclO61XkCwVxs7ZsAwqcqPVDmM2FOg_6gvSYj0o5YwtMDjfkH-pUdySLPvysH0bV_RO2MyPYh8CfFgXyBadhiHrRkjfMgq72znVDNPmUaHvNdKQp-IMchc_PTeoyopIRWQfBooagfXb5fMXpsp6Ncw5yCNQ08H_6PCAprw51DWlspD1vbqenHK2vSIwcUmvG8pw8tw4GwgYp52G9pcmLzAsGcy0IxCn9RdS0JebnaOMu1M56aJu71v-IAqDeH1--6Zsam6dGy256keLitbuXHCmrF8ELYNOOHeK4yEvYyOJlN-rQyHeqU7QY2LcR-kLurhjQyNKe0NY97ypiUs-n05KT6I3fuZEaSQJJWgQmP6AIzqJL5qFutTZWRF0i209ocHirMJCFa94hBWUM6HvVBWY5gMicUaRhGrbHtU7fHM1kjDQh0GAs2xPrgQLFaaJRcHKUHxzpPsTNrQYoG4DdrhiwnC5G2Q3YWxDZEZ11xQrK6urLoW6D4QjbA23G5Xgd020f7jD4QfiJC5wKm4PT6DO9NZMfRg6QMPVl0sSGucoLGC3W7I88JOfwPHoYbLV7JjDNDhRyjiQ0uGX5zbofQsjFwakJxDUpnXDDf6Oqn4vNJJadFS9s3lGonfT_Rwwj9kKPO4KLsOJvfU-2MA-Iqj0bD3IsCsoM6j5ztSQg1OJRMd-q8xMNtQb6_u2_puO4zh32SWbcGp3ZlrQCr0F2GqzxStjEESGfZX8="
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "9"
+          }
+        ],
+        "phase": "final_answer"
+      },
+      {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Thanks. In one short sentence, what did you just do?"
+          }
+        ]
+      }
+    ],
+    "reasoning": {
+      "context": "all_turns",
+      "effort": "medium",
+      "summary": "detailed"
+    },
+    "store": false,
+    "stream": true,
+    "include": [
+      "reasoning.encrypted_content"
+    ]
+  },
+  "note": "Turn 2 of a chat that leaves persistent reasoning on gpt-6.3-astra: an effort level, and the reasoning item of the first reply without the reasoning_deadline item that preceded it. The API removes the reasoning item (prefix_mismatch). Built by the app from a live first turn in persistent mode."
+}

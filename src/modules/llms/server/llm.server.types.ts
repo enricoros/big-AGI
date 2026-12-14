@@ -109,6 +109,7 @@ const ModelParameterSpec_schema = z.object({
     // Moonshot
     'llmVndMoonshotWebSearch',
     // OpenAI
+    'llmVndOaiPersistent',
     'llmVndOaiReasoningMode',
     'llmVndOaiRestoreMarkdown',
     'llmVndOaiServiceTier',

@@ -39,23 +39,6 @@ export const llmAnthropicRouter = createTRPCRouter({
       return await listModelsRunDispatch(access, signal);
     }),
 
-  /* [Anthropic] list skills - https://docs.anthropic.com/en/docs/build-with-claude/skills-api */
-  listSkills: edgeProcedure
-    .input(z.object({ access: anthropicAccessSchema }))
-    .query(async ({ input: { access } }) => {
-      return await anthropicGETOrThrow(access, ANTHROPIC_API_PATHS.skills, { enableSkills: true });
-    }),
-
-  /* [Anthropic] get skill details */
-  getSkill: edgeProcedure
-    .input(z.object({
-      access: anthropicAccessSchema,
-      skillId: UpstreamResourceId_schema,
-    }))
-    .query(async ({ input: { access, skillId } }) => {
-      return await anthropicGETOrThrow(access, `${ANTHROPIC_API_PATHS.skills}/${skillId}`, { enableSkills: true });
-    }),
-
   /* [Anthropic] Files API - delete file permanently from Anthropic servers */
   fileApiDelete: edgeProcedure
     .input(z.object({

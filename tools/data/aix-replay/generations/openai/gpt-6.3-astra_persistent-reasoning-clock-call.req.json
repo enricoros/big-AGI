@@ -1,0 +1,34 @@
+{
+  "model": "gpt-6.3-astra",
+  "input": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "Read the hosted clock once, then answer in one short sentence: how many hours are left until your deadline?"
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "type": "clock"
+    }
+  ],
+  "reasoning": {
+    "context": "all_turns",
+    "experimental": {
+      "persistent": {
+        "deadline": "24h"
+      }
+    },
+    "summary": "detailed"
+  },
+  "store": false,
+  "stream": true,
+  "include": [
+    "reasoning.encrypted_content"
+  ]
+}

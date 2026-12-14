@@ -1,5 +1,7 @@
 import * as z from 'zod/v4';
 
+import { wireKnownShapeError } from './wiretypes.resilience';
+
 
 const hotFixAntShipNoEmptyTextBlocks = true; // Replace empty text blocks with a newline
 
@@ -705,19 +707,20 @@ export namespace AnthropicWire_Messages {
 
   /** Runtime set of the known output block types - derived from ContentBlockOutput_schema. */
   const _contentBlockOutputKnownTypes: ReadonlySet<string> = new Set<string>(
-    ContentBlockOutput_schema.options.map(option => option.shape.type.value),
+    ContentBlockOutput_schema.options.flatMap(option => [...option.shape.type.values]),
   );
 
   /**
    * Loose-parses output blocks with unknown types (e.g. 'fallback', 'compaction', 'advisor_tool_result', 'connector_text' - all beta-gated as of 2026-06-09).
    * Known types are excluded, so malformed known blocks still fail validation instead of degrading silently.
+   * `abort` and the union's error: for a parse failure to name the broken field of a known block (see wireKnownShapeError).
    */
   const _ContentBlockOutputUnknown_schema = z.looseObject({
-    type: z.string().refine(type => !_contentBlockOutputKnownTypes.has(type)),
+    type: z.string().refine(type => !_contentBlockOutputKnownTypes.has(type), { abort: true }),
   });
 
   /** ContentBlockOutput with a loose fallback for unknown/future block types - parsers must gate on isKnownContentBlockOutput() before processing. */
-  export const ContentBlockOutputResilient_schema = z.union([ContentBlockOutput_schema, _ContentBlockOutputUnknown_schema]);
+  export const ContentBlockOutputResilient_schema = z.union([ContentBlockOutput_schema, _ContentBlockOutputUnknown_schema], { error: wireKnownShapeError });
 
   export function isKnownContentBlockOutput(block: z.infer<typeof ContentBlockOutputResilient_schema>): block is z.infer<typeof ContentBlockOutput_schema> {
     return _contentBlockOutputKnownTypes.has(block.type);
@@ -1390,21 +1393,22 @@ export namespace AnthropicWire_API_Message_Create {
 
   /** Runtime set of the known delta types - derived from _ContentBlockDeltaKnown_schema. */
   const _contentBlockDeltaKnownTypes: ReadonlySet<string> = new Set<string>(
-    _ContentBlockDeltaKnown_schema.options.map(option => option.shape.type.value),
+    _ContentBlockDeltaKnown_schema.options.flatMap(option => [...option.shape.type.values]),
   );
 
   /**
    * Forward-compatibility (2026-06-09): unknown delta types (e.g. 'compaction_delta' from the compact beta)
-   * parse loosely instead of failing the stream. Known types are excluded, so malformed known deltas still fail validation.
+   * parse loosely instead of failing the stream. Known types are excluded, so malformed known deltas still fail validation,
+   * and `abort` with the union's error makes that failure name the broken field (see wireKnownShapeError).
    */
   const _ContentBlockDeltaUnknown_schema = z.looseObject({
-    type: z.string().refine(type => !_contentBlockDeltaKnownTypes.has(type)),
+    type: z.string().refine(type => !_contentBlockDeltaKnownTypes.has(type), { abort: true }),
   });
 
   export const event_ContentBlockDelta_schema = z.object({
     type: z.literal('content_block_delta'),
     index: z.number(),
-    delta: z.union([_ContentBlockDeltaKnown_schema, _ContentBlockDeltaUnknown_schema]),
+    delta: z.union([_ContentBlockDeltaKnown_schema, _ContentBlockDeltaUnknown_schema], { error: wireKnownShapeError }),
   });
 
   export function isKnownContentBlockDelta(delta: z.infer<typeof event_ContentBlockDelta_schema>['delta']): delta is z.infer<typeof _ContentBlockDeltaKnown_schema> {

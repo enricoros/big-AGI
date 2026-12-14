@@ -13,7 +13,8 @@ Brief: the author reads it, and its agent works through every line. First line, 
 - `CLOSED` - a campaign, closed by the check
 
 Then at most three bullets, one line each: the rule that decided, and each change to make. For `CLOSED`, one line:
-the repository count and the policy link. Nothing else: no evidence, no file excerpts, no list of what was not run, no
+the repository count and the policy link, then the campaign's other issues or pull requests, one `owner/repo#N` per
+line. Nothing else: no other evidence, no file excerpts, no list of what was not run, no
 notes on earlier checks, no defense, no summary of the diff.
 
 ## Rules
@@ -29,6 +30,9 @@ first rule under Providers is judged as a provider, not closed.
 
 A campaign is the only case the check closes on its own, and it adds the `campaign` label, which groups campaigns
 across issues and pull requests. Every other verdict waits for the owner.
+
+The close lists the campaign's other issues or pull requests. The list is the evidence, and GitHub shows each listed
+item a reference back to the close, so the maintainers of those repositories see that it is a campaign.
 
 ### Providers
 
@@ -49,6 +53,15 @@ A pull request that adds a provider, as a host preset or a dynamic backend:
 - `DECLINE` a pull request the author is paid for on merge (bounties, pay-per-merge programs)
 - An author who works for, or is paid by, the product a change touches says so in the pull request; when it is missing, the check asks for it (`FIX FIRST`)
 - Disclosed and a real fix: judged as any fix. Promotional text for the product comes out first (`FIX FIRST`); naming it as one option among alternatives is fine
+
+### Security reports
+
+Rules and scope are in [SECURITY.md](../../SECURITY.md). Triage answers a vulnerability filed as a public issue with the
+`security` label and a short reply, never an analysis (`claude-issue-triage.yml`, SECURITY REPLY). A check on one:
+
+- `DECLINE` when a release already fixes it (link the fix commit and the release), when it is documented behavior, or
+  when it repeats an earlier report. No advisory and no credit follow
+- `FIX FIRST` for anything else: the report moves to the private channel, and the check says nothing on whether it holds
 
 ### Code
 

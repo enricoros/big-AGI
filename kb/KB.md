@@ -51,7 +51,7 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[LLM-pricing-direction.md](modules/LLM-pricing-direction.md)** - 🧭 target rate card and usage record (disjoint classes, one tier switch, unit-named fees, cost lines, sub-usage), dedupe contract, incremental path
 
 #### LLM - Vendor APIs
-- **[LLM-openai-responses.md](modules/LLM-openai-responses.md)** - OpenAI direct over Responses: GPT-6 and GPT-5.6 tiers, request contract (effort, pro mode, temperature, tiers, 24h caching), reasoning continuity (what we capture and replay, the silent same-family rule, confabulation after a family switch), Chat Completions limits, OpenRouter and Bedrock notes, shipped-not-adopted features, Multi-agent beta and Sign in with ChatGPT contracts (measured, not adopted)
+- **[LLM-openai-responses.md](modules/LLM-openai-responses.md)** - OpenAI direct over Responses: GPT-6 and GPT-5.6 tiers, GPT-6.3 Astra, Healthcare configurations, inference of unlisted tier ids, request contract (effort, pro mode, temperature, tiers, 24h caching), reasoning continuity (what we capture and replay, the same-family rule and the notice of what the API removed, confabulation after a family switch), Chat Completions limits, OpenRouter and Bedrock notes, shipped-not-adopted features, persistent reasoning (contract, conversation rules, as built, what is blocked and by what, resuming a dropped stream), Multi-agent beta and Sign in with ChatGPT contracts (measured, not adopted)
 - **[LLM-gemini-interactions.md](modules/LLM-gemini-interactions.md)** - Gemini Interactions API (Deep Research): endpoints, status taxonomy, two retrieval paths (SSE replay vs JSON GET), known failure modes (10-min cuts, zombies), UI surface
 - **[LLM-deepseek-messages.md](modules/LLM-deepseek-messages.md)** - DeepSeek direct over Anthropic Messages: wire choice (API Protocol, host rule, why not Chat Completions or Responses), request contract (untyped client tools, thinking on tool turns, forced calls, effort), stream (unsigned thinking, pings), web tools (search and URL reading on flash, quick or deep by thinking, dead next to client tools, link `signature`), errors and endings (start timeout, stalled stream), what is deliberately not wired
 - **[LLM-metaai-responses.md](modules/LLM-metaai-responses.md)** - Meta AI (Muse, the Meta Model API) over the Responses dialect: catalog and tiers, request contract (strict params, `tool_choice` auto-only, effort ladder, stateless reasoning replay), stream quirks, errors and CORS, what is deliberately not wired
@@ -65,7 +65,7 @@ Architecture and system documentation is available in the `/kb/` knowledge base,
 - **[LLM-vendor-integration.md](modules/LLM-vendor-integration.md)** - Adding new LLM providers
 
 #### Contributions
-- **[contributions-policy.md](systems/contributions-policy.md)** - what `@claude policy check` applies to outside issues and pull requests: verdict line (ACCEPT, FIX FIRST, DECLINE, CLOSED), campaigns, providers, paid and affiliated work, code
+- **[contributions-policy.md](systems/contributions-policy.md)** - what `@claude policy check` applies to outside issues and pull requests: verdict line (ACCEPT, FIX FIRST, DECLINE, CLOSED), campaigns, providers, paid and affiliated work, security reports, code
 
 ### KB Guidelines
 

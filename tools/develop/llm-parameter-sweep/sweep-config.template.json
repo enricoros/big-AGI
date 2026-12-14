@@ -7,7 +7,7 @@
     "openai": {
       "access": { "dialect": "openai", "oaiKey": "sk-...", "oaiOrg": "", "oaiHost": "" },
       "modelFilter": ["gpt-5", "gpt-6", "o"],
-      "sweeps": ["temperature", "oai-temperature-think-high", "oai-temperature-think-none", "oai-reasoning-effort", "oai-reasoning-mode", "oai-verbosity", "oai-image-generation", "oai-web-search"],
+      "sweeps": ["temperature", "oai-temperature-think-high", "oai-temperature-think-none", "oai-reasoning-effort", "oai-reasoning-mode", "oai-persistent", "oai-verbosity", "oai-image-generation", "oai-web-search"],
       "baseModelOverrides": { "maxTokens": 4096 }
     },
     "anthropic": {

@@ -1,0 +1,55 @@
+{
+  "body": {
+    "model": "gpt-6.2-sol",
+    "input": [
+      {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Think carefully: a farmer has 17 sheep, all but 9 run away. How many are left? Answer with just the number."
+          }
+        ]
+      },
+      {
+        "type": "reasoning",
+        "id": "rs_0077ad2a0ee676e6016b1c83a8e1cc87d08e3b2b57135da607",
+        "summary": [],
+        "encrypted_content": "gAAAAABrHIOpEsmzjsHBPn96rbpcaZcOXdLc6GdRFUNP3bouCRefT-rpEwhk4wlD8LGN1IeAXv_NTpGck0XzX2riYfcfuQcdu0bfKV0bDg_5Tgyc4WkkS9_syV-MeISOkv9_g9uo4oXH5pJAWrNZnhVutOAiiN3SQOMEB8tYdqly3G1MZvu5QUuqob_zCdtF06ZhrrqbKqG0kB7KcO41CKd_rLFUjOiLRyzfvZXsXCVdSMa5vMX6v4J7A7R_OT0QwuSkkkgijZ_GRRg4hIIEFI5OL6TJKY9O5_MKIiGrHgPOP5T6S61Dyq4C7mZsO4EmJ_F3lXJppap68bceuDDQCJWAIDUsHa5aXxHCFKcKvc3c37EcwsYWqqhetVe-1aeq1dq0GKYGIrcvgt25_SauSqm1LHCFaZiZwxpgVAz7K-TfS_7eZbX6xo8IqpcJRHEbRfDCiB3ngXdmv_clkgqdRRXrq76k63mm5Mh45GE2Qu9p6dQH4wroetjIgqAtw20juA0n_6Y1CueghrZwOSYAhje07Y9H7OtRx3UT_Rkx3jYsdVl5a5pQh2tGT23ARAQP9HBgzY9vEObqVDt-aY0MnpuZJNf_NE_22GQ8IWaF6NOzRhnaxVWfbs5Vu7HCFWSNHcQAq8IMuKAoh4du2m_8khRs3Ow9xrlmrZSGGAX4HLInVJeXbxvEJPKHMeG61ieOFsQXR2SWSPZNSvxroVG8TidSPWpT0iPft1H-B6nHBVgC6xgd18MCZNrOZWtBW7GqaYEVFsMY3e5kWimfJev8x8Nsaufwyj68yqpm68iLotFHk3ndYKI14FV5SFntu2e8necXoGSGTIy75-f6tWLzU1spZ_Po-ldMOf8TLh0yeNDET3uqcU7oAKx_x7R-k70WF_IsLJbhMUH5VEFi1sCdDlTPIgOpFJyac5D31X1UEyG5juSPCn6Kw6kzACxBLQ75SQU47y4ttW1LU3FbCpMA1Ga1lgWu-zniUNfNZ-_tiY3OWZUgFaGrhY5vxzc4rKgTlTLfr99K8npso4x6Hxg_QeKV2AYjsADQOez33J15G4aSmelZTbUMydd2pK41QPFRRDOzgolhMpuwKBTCzuToWUxLjBw3O2vokVOD8kIvxifK_3CTKwSVb_J7FrxWbane6BQLYGSJvwrAMtKttKacpQYDAL6jF6pxTTadmo2zl-U5Eug-RvtRrq4MZRumajGM9Iam-3oSOMQjgBBdnLgk_reLzpYUy4mihXRgvkjwq8U1W9cLOyk35h3_WL9gkr-nPEo8MAhd-leeCCIkqXUheJDb8S275U0R6-BlbwD6Bb6mTKTbU5_1FWAzCbjV7YpBIplsxFS5VXlD8v7yo-FdRxAt87MCcshx2zse-RtrM_Fv8ltbjRF38NGsJMEZRG4g4FHSou3xa6irXG_Wxtr5o3dEinSpg06YeGYwxxMlhJtGo4bU0zdLfEopILD1POhqBkOJpU-FTSS0tBy8segfRYfzjMbKIZIBUp0SV0ELwjCa-rOttAzCSmFLkOD4S401vwyr8UGGItKLBqNskNO8fa2t-4uKed1o81bn1otS02P5EdOb75VLXkVGUhIjw0NrtW0iBckQ9-REPPBcich5fxnU62-2QHViOpzMlNrRWPbD6JGmZCJrDuNU-xI0O_AN7ZKKJ1Y4gNs19oCxNpned8IzgyhGVhXfYY9Xh6dlc9YM4arQxw56gE3HaevtNgE7_b3vnla3qeUNMdHIb-XRlkyr-ZzCpLa8ri_rD386eBv76soAPvoZj095G3zYXc4k68MxD84cNJkHJX7hlIKTLvUzGWVriJkRVBow2i1XbPzadcVyYBig9paXlYF5v8cp4sPaH5zj1PyDiZm1a2luWVSV_egJ9XNeV0OiXoPRf5_UL9FDoKJ7RlgpvqZ5Yh2T94-JhlJvwQ45MW2R19nOFpPV66xMZPCJC_lNZ3WzTZ5De8DewF7y3N1B-l-7O6hFR3c-i9-o3wMHgULDUm_tiqS6Okmwqrgya6XlBxh7ho7i2OEMgn9SbaQKuDduIzfaHzwxry0zbq3_AQqjZ9lstDwjCPHAYqJ7MH2IsFDIT3yPaXUVadATQTbbTqkkU-2Ef1soYLCOhaE_YGmszqZ_ldmg8bMboVgLS7oGkiC3YzzEV06NOJIlJVm7ivQ-HS7HrtsakFRxVPh8NWxHe-AhdMVHh5aZzAGbqGMJIKBg1XeMCK2fZfDHOdwCa5_Ir4AHS7pot-UZ41ep0XIFEbQ8Sp05ivjIneLazAqF2Dl5U_jwSe3cHkcZaLcETTSLT3w0GBM9ebSsQ8HNter6zSqyaMIxK8v-VSLyeegXSl2UgMLos_Ss--sNvgW7zMa00R0HBnY4jcKeaIL7n-PBQTtRp7tZmmwFHlPnU_GuUAdvDpDPDtWrX_e_jN46mZbF2oHS6Y2xjiJesoCJxM90zONaX1qeKEDHRsiuk5yWCICHJpUtyynePoF2yWiiIt5G5L4T5uPl53t5oBMP3wF3Og-Hn0Zf81ecktWPqLWGR5PkSK9C-tlOs2sQhEhrk2OkXB4Rbce4rsuxToaEdEPcgjrE7dZrnX6_B5Da8jyxa0W-Vff88qLBDutJtH0k9HhSDU-iAjrW7P8RsTGmkbpaJKrfI09BUjmNXeu02w=="
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "content": [
+          {
+            "type": "output_text",
+            "text": "9"
+          }
+        ],
+        "phase": "final_answer"
+      },
+      {
+        "type": "message",
+        "role": "user",
+        "content": [
+          {
+            "type": "input_text",
+            "text": "Thanks. In one short sentence, what did you just do?"
+          }
+        ]
+      }
+    ],
+    "reasoning": {
+      "context": "all_turns",
+      "effort": "medium",
+      "summary": "detailed"
+    },
+    "store": false,
+    "stream": true,
+    "include": [
+      "reasoning.encrypted_content"
+    ]
+  },
+  "note": "Turn 2 of a chat that began on gpt-6-luna, sent to gpt-6.2-sol: the request carries the reasoning item of the first reply, which the API removes (model_mismatch). Built by the app from a live first turn (aix-protocol-lab: chain openai-responses reason --model gpt-6-luna --to-model gpt-6.2-sol)."
+}

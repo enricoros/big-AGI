@@ -12,20 +12,20 @@ import { FormSelectControl, FormSelectOption } from '~/common/components/forms/F
 import { useLLMSelect } from '~/common/components/forms/useLLMSelect';
 import { useModelDomain, useModelDomainAutoModelLabel } from '~/common/stores/llms/hooks/useModelDomain';
 
-import type { ChatThinkingPolicy, TokenCountingMethod } from '../chat/store-app-chat';
+import type { ChatReasoningPolicy, TokenCountingMethod } from '../chat/store-app-chat';
 import { useChatAutoAI } from '../chat/store-app-chat';
 
 
-const _keepThinkingBlocksOptions: FormSelectOption<ChatThinkingPolicy>[] = [
-  {
-    value: 'last-only',
-    label: 'Most Recent',
-    description: 'Default',
-  },
+const _keepThinkingBlocksOptions: FormSelectOption<ChatReasoningPolicy>[] = [
   {
     value: 'all',
     label: 'Preserve All',
-    description: 'Keep all traces',
+    description: 'Default',
+  },
+  {
+    value: 'last-only',
+    label: 'Most Recent',
+    description: 'May reduce quality',
   },
   {
     value: 'discard-all',
@@ -98,7 +98,7 @@ export function AppChatSettingsAI() {
     autoSuggestHTMLUI, setAutoSuggestHTMLUI,
     // autoSuggestQuestions, setAutoSuggestQuestions,
     autoTitleChat, setAutoTitleChat,
-    chatThinkingPolicy, setChatThinkingPolicy,
+    chatReasoningPolicy, setChatReasoningPolicy,
     tokenCountingMethod, setTokenCountingMethod,
   } = useChatAutoAI();
   const vndAntInlineFiles = useAIPreferencesStore(state => state.vndAntInlineFiles);
@@ -168,10 +168,10 @@ export function AppChatSettingsAI() {
 
     <FormSelectControl
       title='Reasoning traces'
-      tooltip='Controls how AI thinking/reasoning blocks are kept in your chat history. "Most Recent" keeps only the last message traces (default). "Discard All" removes all traces after each response, which may reduce multi-turn quality with some providers.'
+      tooltip='Which replies keep their reasoning traces, in your chat history and in what is sent back to the model. "Preserve All" keeps them all (default): models reuse earlier reasoning only while all of it is sent back. "Most Recent" keeps those of the last reply and "Discard All" none: smaller chats, but models may reason again from scratch.'
       options={_keepThinkingBlocksOptions}
-      value={chatThinkingPolicy}
-      onChange={setChatThinkingPolicy}
+      value={chatReasoningPolicy}
+      onChange={setChatReasoningPolicy}
     />
 
     <FormSelectControl<AIVndAntInlineFilesPolicy>
