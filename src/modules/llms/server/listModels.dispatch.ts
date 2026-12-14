@@ -42,6 +42,7 @@ import { cohereModelFilter, cohereModelSort, cohereModelToModelDescription } fro
 import { deepseekModelFilter, deepseekModelSort, deepseekModelToModelDescription } from './openai/models/deepseek.models';
 import { fastAPIHeuristic, fastAPIModels } from './openai/models/fastapi.models';
 import { fireworksAIHeuristic, fireworksAIModelsToModelDescriptions } from './openai/models/fireworksai.models';
+import { gmiCloudHeuristic, gmiCloudModelsToModelDescriptions } from './openai/models/gmicloud.models';
 import { groqModelFilter, groqModelSortFn, groqModelToModelDescription, groqValidateModelDefs_DEV } from './openai/models/groq.models';
 import { llmapiHeuristic, llmapiModelsToModelDescriptions } from './openai/models/llmapi.models';
 import { llmsDeepseekWire, llmsIsNativeOpenAIHost } from '../shared/llm.isomorphic';
@@ -457,6 +458,10 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
           // [Together] missing the .data property - so we have to do this early
           if (dialect === 'togetherai')
             return togetherAIModelsToModelDescriptions(openAIWireModelsResponse);
+
+          // [GMI Cloud] per-row schema validation runs before generic id sorting so malformed entries cannot crash the list
+          if (dialect === 'openai' && gmiCloudHeuristic(oaiUrl))
+            return gmiCloudModelsToModelDescriptions(openAIWireModelsResponse);
 
           // NOTE: we don't zod here as it would strip unknown properties needed for some dialects - so we proceed optimistically
           // let maybeModels = OpenAIWire_API_Models_List.Response_schema.parse(openAIWireModelsResponse).data || [];
