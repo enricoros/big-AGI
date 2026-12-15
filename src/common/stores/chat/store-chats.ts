@@ -14,8 +14,8 @@ import { workspaceActions } from '~/common/stores/workspace/store-client-workspa
 import { workspaceForConversationIdentity } from '~/common/stores/workspace/workspace.types';
 
 import { DMessage, DMessageId, DMessageMetadata, MESSAGE_FLAG_AIX_SKIP, messageHasUserFlag } from './chat.message';
-import { isVoidThinkingFragment } from './chat.fragments';
 import { V3StoreDataToHead, V4ToHeadConverters } from './chats.converters';
+import { applyAIBlockPoliciesToMessages } from './apply/history.apply.ai-block-policies';
 import { conversationTitle, createDConversation, DConversation, DConversationId, duplicateDConversation } from './chat.conversation';
 import { estimateTokensForFragments } from './chat.tokens';
 import { gcChatImageAssets } from '~/common/stores/chat/chat.gc';
@@ -42,7 +42,7 @@ export interface ChatActions {
   abortConversationTemp: (cId: DConversationId) => void;
   historyReplace: (cId: DConversationId, messages: DMessage[]) => void;
   historyTruncateToIncluded: (cId: DConversationId, mId: DMessageId, offset: number) => void;
-  historyStripThinking: (cId: DConversationId, keepCount: number /* 0 = discard all, 1 = keep last */) => void;
+  historyApplyAIContentStorePolicies: (cId: DConversationId) => void;
   historyView: (cId: DConversationId) => Readonly<DMessage[]> | undefined;
   appendMessage: (cId: DConversationId, message: DMessage) => void;
   deleteMessage: (cId: DConversationId, mId: DMessageId) => void;
@@ -254,40 +254,18 @@ export const useChatStore = create<ConversationsStore>()(/*devtools(*/
           };
         }),
 
-      historyStripThinking: (conversationId: DConversationId, keepCount: number) =>
-        _get()._editConversation(conversationId, ({ messages: _currentMessages }) => {
-          let madeChanges = false;
-          const updatedMessages = [..._currentMessages];
-          let assistantsSeen = 0;
+      historyApplyAIContentStorePolicies: (conversationId: DConversationId) =>
+        _get()._editConversation(conversationId, ({ messages: currentMessages }) => {
+          const updatedMessages = applyAIBlockPoliciesToMessages(currentMessages, 'store');
+          if (updatedMessages === currentMessages)
+            return false;
 
-          // reverse iterate to find and skip `keepCount` most recent assistant messages
-          for (let i = updatedMessages.length - 1; i >= 0; i--) {
-            const message = updatedMessages[i];
-
-            // skip non-assistant messages
-            if (message.role !== 'assistant') continue;
-
-            // preserve the N most recent assistant messages
-            if (assistantsSeen++ < keepCount) continue;
-
-            // strip thinking blocks from older messages
-            if (!message.fragments.some(isVoidThinkingFragment)) continue;
-
-            // filter out thinking blocks
-            updatedMessages[i] = {
-              ...message,
-              fragments: message.fragments.filter(fragment => !isVoidThinkingFragment(fragment)),
-            };
-            madeChanges = true;
-          }
-
-          if (!madeChanges) return {};
-
+          // Shallow-copy each message so the top-level `tokenCount` can be mutated by
+          // updateMessagesTokenCounts without aliasing the original store objects.
+          const prunedMessages = updatedMessages.map(m => ({ ...m } as DMessage));
           return {
-            messages: updatedMessages,
-            // No need to update the following as void fragments don't contribute
-            // tokenCount: updateMessagesTokenCounts(updatedMessages, true, 'historyStripThinking'),
-            // updated: Date.now(),
+            messages: prunedMessages,
+            tokenCount: updateMessagesTokenCounts(prunedMessages, true, 'historyApplyAIContentStorePolicies'),
           };
         }),
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import type { DAIBlockTypeId } from '~/common/stores/store-ai';
 import type { DConversationId } from '~/common/stores/chat/chat.conversation';
 import type { DLLMId } from '~/common/stores/llms/llms.types';
 import { agiUuid } from '~/common/util/idUtils';
@@ -159,6 +160,11 @@ export function useBeamScatterShowLettering() {
 
 export function useIsBeamOpenForConversation(conversationId: DConversationId | null): boolean {
   return useModuleBeamStore(state => conversationId ? state.openBeamConversationIds[conversationId] ?? false : false);
+}
+
+/** The block types removed from the Beams before a Merge reads them: the alternatives cross models, where another model's reasoning and tool runs do not hold. */
+export function getBeamGatherStripBlockTypes(): readonly DAIBlockTypeId[] {
+  return ['aix.thinking', 'aix.tools'];
 }
 
 export function updateBeamLastConfig(update: Partial<BeamConfigSnapshot>) {

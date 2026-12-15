@@ -10,7 +10,7 @@ import { ConversationsManager } from '~/common/chat-overlay/ConversationsManager
 import { DMessage, MESSAGE_FLAG_NOTIFY_COMPLETE, messageWasInterruptedAtStart } from '~/common/stores/chat/chat.message';
 
 import { PersonaChatMessageSpeak } from './persona/PersonaChatMessageSpeak';
-import { getChatAutoAI, getChatReasoningPolicy, getIsNotificationEnabledForModel } from '../store-app-chat';
+import { getChatAutoAI, getIsNotificationEnabledForModel } from '../store-app-chat';
 import { getInstantAppChatPanesCount } from '../components/panes/store-panes-manager';
 
 
@@ -125,11 +125,8 @@ export async function runPersonaOnConversationHead(
   if (!hasBeenAborted && (autoSuggestDiagrams || autoSuggestHTMLUI || autoSuggestQuestions))
     void autoChatFollowUps(conversationId, assistantMessageId, autoSuggestDiagrams, autoSuggestHTMLUI, autoSuggestQuestions);
 
-  const chatReasoningPolicy = getChatReasoningPolicy();
-  if (chatReasoningPolicy === 'last-only')
-    cHandler.historyStripThinking(1);
-  else if (chatReasoningPolicy === 'discard-all')
-    cHandler.historyStripThinking(0);
+  // [chat-gen] post-reply block storage policy application
+  cHandler.historyApplyAIContentStorePolicies();
 
   // return true if this succeeded
   return aixOutcomeIsSuccess(messageStatus.outcome);

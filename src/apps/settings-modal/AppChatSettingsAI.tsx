@@ -1,50 +1,24 @@
 import * as React from 'react';
 
-import { FormControl, ListDivider, Switch } from '@mui/joy';
+import { FormControl, ListDivider, Switch, Typography } from '@mui/joy';
 import CodeIcon from '@mui/icons-material/Code';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import WarningRoundedIcon from '@mui/icons-material/WarningRounded';
 
 import type { DModelDomainId } from '~/common/stores/llms/model.domains.types';
-import { AIVndAntInlineFilesPolicy, AIVndGeminiVertexLinksPolicy, useAIPreferencesStore } from '~/common/stores/store-ai';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
 import { FormSelectControl, FormSelectOption } from '~/common/components/forms/FormSelectControl';
+import { ConfirmIconButton } from '~/common/components/ConfirmIconButton';
+import { resetAIPreferencesToDefaults, useAIContentPoliciesAreDefault } from '~/common/stores/store-ai';
 import { useLLMSelect } from '~/common/components/forms/useLLMSelect';
 import { useModelDomain, useModelDomainAutoModelLabel } from '~/common/stores/llms/hooks/useModelDomain';
 
-import type { ChatReasoningPolicy, TokenCountingMethod } from '../chat/store-app-chat';
+import type { TokenCountingMethod } from '../chat/store-app-chat';
 import { useChatAutoAI } from '../chat/store-app-chat';
 
+import { BlockTypePoliciesTable } from './BlockTypePoliciesTable';
 
-const _keepThinkingBlocksOptions: FormSelectOption<ChatReasoningPolicy>[] = [
-  {
-    value: 'all',
-    label: 'Preserve All',
-    description: 'Default',
-  },
-  {
-    value: 'last-only',
-    label: 'Most Recent',
-    description: 'May reduce quality',
-  },
-  {
-    value: 'discard-all',
-    label: 'Discard All',
-    description: 'May reduce quality',
-  },
-] as const;
-
-const _vndAntInlineFilesOptions: FormSelectOption<AIVndAntInlineFilesPolicy>[] = [
-  { value: 'off', label: 'Show', description: 'Keep as links' },
-  { value: 'inline-file', label: 'Embed', description: 'Default, embed in chat' },
-  { value: 'inline-file-and-delete', label: 'Embed + Free', description: 'Embed, then free' },
-  { value: 'discard', label: 'Discard', description: 'Free, never embed' },
-] as const;
-
-const _vndGeminiVertexLinksOptions: FormSelectOption<AIVndGeminiVertexLinksPolicy>[] = [
-  { value: 'as-is', label: 'As-Is', description: 'Keep redirect URLs' },
-  { value: 'resolve', label: 'Resolve', description: 'Show destination URLs' },
-] as const;
 
 const _tokenCountingMethodOptions: FormSelectOption<TokenCountingMethod>[] = [
   {
@@ -92,17 +66,16 @@ function FormControlDomainModel(props: {
 
 export function AppChatSettingsAI() {
 
+  // external state
+  const contentPoliciesAreDefault = useAIContentPoliciesAreDefault();
   const {
     autoSuggestAttachmentPrompts, setAutoSuggestAttachmentPrompts,
     autoSuggestDiagrams, setAutoSuggestDiagrams,
     autoSuggestHTMLUI, setAutoSuggestHTMLUI,
     // autoSuggestQuestions, setAutoSuggestQuestions,
     autoTitleChat, setAutoTitleChat,
-    chatReasoningPolicy, setChatReasoningPolicy,
     tokenCountingMethod, setTokenCountingMethod,
   } = useChatAutoAI();
-  const vndAntInlineFiles = useAIPreferencesStore(state => state.vndAntInlineFiles);
-  const vndGeminiVertexLinks = useAIPreferencesStore(state => state.vndGeminiVertexLinks);
 
   const showModelIcons = false; // useUIComplexityMode() === 'extra';
 
@@ -166,38 +139,15 @@ export function AppChatSettingsAI() {
       onChange={setTokenCountingMethod}
     />
 
-    <FormSelectControl
-      title='Reasoning traces'
-      tooltip='Which replies keep their reasoning traces, in your chat history and in what is sent back to the model. "Preserve All" keeps them all (default): models reuse earlier reasoning only while all of it is sent back. "Most Recent" keeps those of the last reply and "Discard All" none: smaller chats, but models may reason again from scratch.'
-      options={_keepThinkingBlocksOptions}
-      value={chatReasoningPolicy}
-      onChange={setChatReasoningPolicy}
-    />
+    {/* Content Policies*/}
 
-    <FormSelectControl<AIVndAntInlineFilesPolicy>
-      title='Anthropic Files'
-      tooltip={<>
-        When Claude uses tools like code execution, it may produce text and image files stored in Anthropic&apos;s File API. This setting controls whether Big-AGI should automatically download and embed them in the chat.
-        <ul>
-          <li><b>Show</b>: keep as references.</li>
-          <li><b>Embed</b>: download and embed text/images (default).</li>
-          <li><b>Embed + Free</b>: embed, then delete from Anthropic to free storage.</li>
-          <li><b>Discard</b>: delete from Anthropic without embedding; the file stays in the code sandbox for the model.</li>
-        </ul>
-        Only affects Anthropic models.
-      </>}
-      options={_vndAntInlineFilesOptions}
-      value={vndAntInlineFiles}
-      onChange={useAIPreferencesStore.getState().setVndAntInlineFiles}
-    />
+    <Typography level='body-sm' endDecorator={
+      !contentPoliciesAreDefault && <ConfirmIconButton icon={RefreshIcon} tooltip='Reset to defaults' onConfirm={resetAIPreferencesToDefaults} />
+    }>
+      Content Policies:
+    </Typography>
 
-    <FormSelectControl<AIVndGeminiVertexLinksPolicy>
-      title='Vertex AI Links'
-      tooltip='Resolve Google redirect links in live search steps and save destination URLs when a message completes. Sends requests to Google’s redirect service. Failed or expired links stay unchanged.'
-      options={_vndGeminiVertexLinksOptions}
-      value={vndGeminiVertexLinks}
-      onChange={useAIPreferencesStore.getState().setVndGeminiVertexLinks}
-    />
+    <BlockTypePoliciesTable />
 
     <ListDivider inset='gutter'>Automatic AI Functions</ListDivider>
 

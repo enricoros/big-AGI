@@ -26,7 +26,9 @@ import { clipboardCopyDOMSelectionOrFallback, copyToClipboard } from '~/common/u
 import { closestTextField } from '~/common/components/dontBlurTextarea';
 import { createTextContentFragment, DMessageFragment, DMessageFragmentId, isContentFragment, isTextContentFragment, reorderFragmentsInSlots, updateFragmentWithEditedText } from '~/common/stores/chat/chat.fragments';
 import { findFirstUserPromptFragment } from '~/common/stores/chat/chat.fragment-order';
+import { getAIContentBlockTypeForFragment } from '~/common/stores/chat/apply/history.apply.ai-block-policies';
 import { resolveMessagePresentation } from '~/common/stores/chat/chat.message.presentation';
+import { useAIContentVisibilityPredicate } from '~/common/stores/store-ai';
 import { useUIPreferencesStore } from '~/common/stores/store-ui';
 import { useUXLabsStore } from '~/common/stores/store-ux-labs';
 
@@ -433,8 +435,11 @@ export function ChatMessage(props: {
   // Options interceptor: a trailing option list on the last text block becomes continuation buttons
   const lookForOptions = props.onMessageContinue !== undefined && props.isBottom === true && !msgGenOutOfTokens && fromAssistant && !messagePendingIncomplete && !isEditingText && uiComplexityMode !== 'minimal' && false;
 
+  // AI content policies hide block types (reasoning, tools, images) before grouping
+  const isFragmentVisible = useAIContentVisibilityPredicate(getAIContentBlockTypeForFragment);
+
   // Render tree: fragments grouped into nodes in message order, citations first; stable across streaming appends
-  const renderTreeOptions = React.useMemo((): CMBuildOptions => ({ trailingOptions: lookForOptions, ungrouped: fragmentGrouping === 'ungrouped' }), [fragmentGrouping, lookForOptions]);
+  const renderTreeOptions = React.useMemo((): CMBuildOptions => ({ isVisible: isFragmentVisible, trailingOptions: lookForOptions, ungrouped: fragmentGrouping === 'ungrouped' }), [fragmentGrouping, isFragmentVisible, lookForOptions]);
   const renderTree = useCMRenderTree(editableFragments ?? messageFragments, isEditingText && canEditText ? 'edit' : 'view', renderTreeOptions);
   const { trailingOptions } = renderTree;
 

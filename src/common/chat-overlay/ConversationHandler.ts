@@ -13,7 +13,7 @@ import { collectFragmentAssetIds, gcChatImageAssets } from '~/common/stores/chat
 import { getChatLLMId } from '~/common/stores/llms/store-llms';
 import { historyApply_systemInstruction } from '~/common/stores/chat/apply/history.apply.system-instruction';
 
-import { getChatAutoAI, getChatReasoningPolicy } from '../../apps/chat/store-app-chat';
+import { getChatAutoAI } from '../../apps/chat/store-app-chat';
 import { SystemPurposes } from '../../data';
 
 import { createDEphemeral, EPHEMERALS_DEFAULT_TIMEOUT } from './store-perchat-ephemerals_slice';
@@ -224,9 +224,9 @@ export class ConversationHandler {
     return _chatStoreActions.historyView(this.conversationId)?.find(m => m.id === messageId);
   }
 
-  /** Strips thinking fragments from assistant messages, preserving `keepCount` most recent (0 = discard all, 1 = keep last only). */
-  historyStripThinking(keepCount: number): void {
-    return _chatStoreActions.historyStripThinking(this.conversationId, keepCount);
+  /** Applies the global per-block 'storage' policy to this conversation. */
+  historyApplyAIContentStorePolicies(): void {
+    return _chatStoreActions.historyApplyAIContentStorePolicies(this.conversationId);
   }
 
   /** The history with the persona's instruction as its system message, as a send now renders it. Stores nothing. */
@@ -274,12 +274,8 @@ export class ConversationHandler {
         this.messageAppend(newMessage);
       }
 
-      // post-result: strip reasoning traces per the user's policy (issue #1003); the default keeps them all
-      const chatReasoningPolicy = getChatReasoningPolicy();
-      if (chatReasoningPolicy === 'last-only')
-        this.historyStripThinking(1);
-      else if (chatReasoningPolicy === 'discard-all')
-        this.historyStripThinking(0);
+      // [beam-apply] post-reply content storage policy application
+      this.historyApplyAIContentStorePolicies();
 
       // close beam
       terminateKeepingSettings();

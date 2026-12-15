@@ -8,11 +8,12 @@ import type { MaybePromise } from '~/common/types/useful.types';
 import { AIVndAntInlineFilesPolicy, getVndAntInlineFiles, getVndGeminiVertexLinks } from '~/common/stores/store-ai';
 import { AudioPlayer } from '~/common/util/audio/AudioPlayer';
 import { DLLM, DLLMId, LLM_IF_GEM_Interactions, LLM_IF_NoTemperature, LLM_IF_OAI_Responses, LLM_IF_Outputs_Audio, LLM_IF_Outputs_Image, LLM_IF_Outputs_NoText } from '~/common/stores/llms/llms.types';
-import { DMessage, DMessageGenerator, createGeneratorAIX_AutoLabel } from '~/common/stores/chat/chat.message';
+import { DMessage, DMessageGenerator, DMessageId, createGeneratorAIX_AutoLabel } from '~/common/stores/chat/chat.message';
 import { type DMessageTerminalOutcome, messageTerminalOutcome } from '~/common/stores/chat/chat.message.outcome';
 import { DMetricsChatGenerate_Lg, DMetricsChatGenerate_Md, metricsChatGenerateLgToMd, metricsComputeChatGenerateCostsMd, } from '~/common/stores/metrics/metrics.chatgenerate';
 import { DModelParameterValues, getAllModelParameterValues } from '~/common/stores/llms/llms.parameters';
 import { apiAsync, apiStream } from '~/common/util/trpc.client';
+import { applyAIBlockPoliciesToMessages } from '~/common/stores/chat/apply/history.apply.ai-block-policies';
 import { createAixIssueContentFragment, DMessageContentFragment, DMessageVoidFragment, fragmentFailureText } from '~/common/stores/chat/chat.fragments';
 import { findLLMOrThrow } from '~/common/stores/llms/store-llms';
 import type { AIVndOaiBeamSandboxPolicy } from '~/common/stores/store-ai';
@@ -335,7 +336,10 @@ export async function aixChatGenerateContent_DMessage_FromConversation(
   aixContextName: AixAPI_Context_ChatGenerate['name'],
   aixContextRef: AixAPI_Context_ChatGenerate['ref'],
   // others
-  clientOptions: AixClientOptions,
+  clientOptions: AixClientOptions & {
+    // [AI Content Policy] message IDs to exempt from the global send-time block policy applied below
+    aiContentPolicyExcludeIds?: ReadonlySet<DMessageId>;
+  },
   onStreamingUpdate: (update: AixChatGenerateContent_DMessageGuts, isDone: boolean) => MaybePromise<void>,
 ): Promise<AixChatGenerateContent_FromConversation_Result> {
 
@@ -354,7 +358,15 @@ export async function aixChatGenerateContent_DMessage_FromConversation(
     // Aix ChatGenerate Request
     const aixChatContentGenerateRequest: AixAPIChatGenerate_Request = {
       systemMessage: await aixCGR_SystemMessage_FromDMessageOrThrow(chatSystemInstruction),
-      chatSequence: await aixCGR_ChatSequence_FromDMessagesOrThrow(chatHistoryWithoutSystemMessages, _assistantImagesFor(findLLMOrThrow(llmId))),
+      chatSequence: await aixCGR_ChatSequence_FromDMessagesOrThrow(
+        // AI content policies on what is sent, user and AI messages alike; the system instruction is authored content, never pruned.
+        // `aiContentPolicyExcludeIds` keeps a caller's messages (the inputs of a Beam merge) out of the policy.
+        applyAIBlockPoliciesToMessages(chatHistoryWithoutSystemMessages, 'send', {
+          dropEmptyMessages: true,
+          excludeMessageIds: clientOptions.aiContentPolicyExcludeIds,
+        }),
+        _assistantImagesFor(findLLMOrThrow(llmId)),
+      ),
       ...(clientOptions.tools?.length ? { tools: clientOptions.tools } : undefined),
       ...(clientOptions.toolsPolicy ? { toolsPolicy: clientOptions.toolsPolicy } : undefined),
     };

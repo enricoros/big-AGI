@@ -211,7 +211,7 @@ export function aixToOpenAIResponses(
 
     // [2026-02-24, OpenAI] Retained reasoning: 'all_turns' makes gpt-5.4+ consume the reasoning items we
     // replay ('auto' is the model default: current_turn up to 5.5, all_turns on 5.6+ and 6). The user lever is
-    // what we send (chat 'Reasoning traces' policy); the API only bills consumed items, so this is free when
+    // what we send (the Reasoning row of the AI content policies); the API only bills consumed items, so this is free when
     // little/nothing is sent. Items are consumed only by the same model or a higher tier of the same generation (6.2 Sol
     // -> 6.2 Astra); a downgrade or another generation's items are omitted silently - no error, the echo still says
     // 'all_turns', only input_tokens shows it.

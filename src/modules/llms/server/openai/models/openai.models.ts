@@ -681,7 +681,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   //   orthogonal to effort (works with none..max), streams, takes summary=detailed; billed at standard token rates
   // - temperature/top_p only with effort=none; verbosity low|medium|high; web_search/code_interpreter/image_generation all work
   // ADOPTED 2026-07-30: retained reasoning - the adapter hardwires reasoning.context 'all_turns' on gpt-5.4+
-  // (no user parameter; the lever is the chat 'Reasoning traces' policy). API-verified: 5.4+ incl. mini/nano/pro
+  // (no user parameter; the lever is the Reasoning row of the AI content policies). API-verified: 5.4+ incl. mini/nano/pro
   // accept it, 5.3-codex and older 400 on it; only consumed reasoning items are billed, and old items or another
   // family's (5.6 vs 6) are omitted for free, so replaying full reasoning history never errors. Also adopted: assistant message
   // 'phase' (commentary|final_answer), captured/replayed via _vnd.openai.phase on text fragments.

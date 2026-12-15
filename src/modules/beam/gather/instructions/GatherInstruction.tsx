@@ -6,14 +6,14 @@ import { AixChatGenerateContent_DMessageGuts, aixChatGenerateContent_DMessage_Fr
 import { aixThrottleUnits } from '~/modules/aix/client/aix.client.throttle';
 import { promptMixer } from '~/modules/promptMixer/promptMixer';
 
+import type { Immutable } from '~/common/types/immutable.types';
 import { createDMessageTextContent, DMessage, messageFragmentsReduceText, messageWasInterruptedAtStart } from '~/common/stores/chat/chat.message';
+import { applyAIBlockStripToFragments } from '~/common/stores/chat/apply/history.apply.ai-block-policies';
 import { getVndOaiBeamSandbox } from '~/common/stores/store-ai';
-import { isVoidThinkingFragment, messageFailureText } from '~/common/stores/chat/chat.fragments';
+import { messageFailureText } from '~/common/stores/chat/chat.fragments';
 
 import type { BaseInstruction, ExecutionInputState } from './beam.gather.execution';
-
-// NOTE: we are making Beam depend on AppChat with this?
-import { getChatReasoningPolicy } from '../../../../apps/chat/store-app-chat';
+import { getBeamGatherStripBlockTypes } from '../../store-module-beam';
 
 
 type ChatGenerateMethods =
@@ -53,22 +53,26 @@ export async function executeGatherInstruction(_i: GatherInstruction, inputs: Ex
   const gatherSystemInstruction = createDMessageTextContent('system', _mixChatGeneratePrompt(_i.systemPrompt, inputs.rayMessages.length, prevStepOutput));
   const chatMessagesWithoutSystem = inputs.chatMessages.filter(_m => (_m.role === 'user' || _m.role === 'assistant'));
 
-  // #1042: strip thinking fragments from ray messages when the user has set reasoning traces to 'discard-all',
-  // to reduce token usage and help fit more beams within the context window for fusion
-  const discardThinking = getChatReasoningPolicy() === 'discard-all';
+  // aN: strip block types from the Alternatives, which cross models (getBeamGatherStripBlockTypes) - #1042
+  // Stripping thinking also drops vendor reasoning-continuity sidecars from surviving fragments - #1112
+  const gatherStripBlockTypes = getBeamGatherStripBlockTypes();
+  const alternativeMessages: Immutable<DMessage[]> = !gatherStripBlockTypes.length
+    ? inputs.rayMessages
+    : inputs.rayMessages.map((_m) => ({
+      ..._m,
+      fragments: applyAIBlockStripToFragments(_m.fragments, {
+        dropBlockTypes: gatherStripBlockTypes,
+        dropReasoningContinuity: gatherStripBlockTypes.includes('aix.thinking'),
+      }),
+    }));
 
-  const gatherHistory: DMessage[] = [
+  const gatherHistory: Immutable<DMessage[]> = [
     // s0-h0-u0
     ...chatMessagesWithoutSystem,
     // aN: every proposal is an assistant message
     // FIXME: there could be an issue with aix.dispatch fusion of assistant messages, and in the future, this should require a
     //        re-encoding or structuring of sorts, e.g.: .map(_m => ({ ..._m, metadata: { ..._m.metadata, asAttachment: true } }))
-    ...(!discardThinking
-      ? inputs.rayMessages
-      : inputs.rayMessages.map((_m) => ({
-          ..._m,
-          fragments: _m.fragments.filter((_f) => !isVoidThinkingFragment(_f)),
-        }))),
+    ...alternativeMessages,
     // u
     createDMessageTextContent('user', _mixChatGeneratePrompt(_i.userPrompt, inputs.rayMessages.length, prevStepOutput)),
   ];
@@ -102,7 +106,14 @@ export async function executeGatherInstruction(_i: GatherInstruction, inputs: Ex
     gatherSystemInstruction,
     gatherHistory,
     'beam-gather', inputs.contextRef,
-    { abortSignal: inputs.chainAbortController.signal, throttleParallelThreads: aixThrottleUnits(inputs.parallelFusions), oaiContainerShare: getVndOaiBeamSandbox() },
+    {
+      // exempt the original input `aN` ray messages from the global send-time block policy
+      aiContentPolicyExcludeIds: new Set(inputs.rayMessages.map(_m => _m.id)),
+      // ...AixClientOptions
+      abortSignal: inputs.chainAbortController.signal,
+      oaiContainerShare: getVndOaiBeamSandbox(),
+      throttleParallelThreads: aixThrottleUnits(inputs.parallelFusions),
+    },
     onMessageUpdated,
   ).then((status) => {
 
