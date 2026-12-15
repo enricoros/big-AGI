@@ -383,7 +383,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   // card, as in deepseek.models.ts (no time dimension in the schema; off-peak requests are over-shown 2x). The undated deepseek-v4-pro
   // keeps its flat rate, above the 0813 snapshot; deepseek-v4.1-flash and its -1017 snapshot are peak/off-peak from their listing.
   {
-    // V4.1-Flash 1017 snapshot (listed 2026-10-18; DeepSeek-direct moved 'deepseek-flash' onto it): self-feedback RL, gains on
+    // V4.1-Flash 1017 snapshot (listed 2026-10-18; no 1214 snapshot listed as of 2026-12-14): self-feedback RL, gains on
     // Terminal-Bench 4.0 / DeepSWE v1.1 / ProgramBench with shorter outputs; same 552B MoE, image input, 1M in / 384K out.
     // Live-probed 2026-10-21: image input with thinking on and off, tools OK, enable_thinking:false works, reasoning_effort enum
     // none|minimal|low|medium|high|xhigh|max|ultra with no per-tier preamble tell, max_tokens not range-checked.

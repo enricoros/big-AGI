@@ -72,7 +72,7 @@ const _modularKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'deepseek/deepseek-v4.1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017',
-    pubDate: '20261017', // = deepseek.models.ts 'deepseek-flash' (1017 checkpoint)
+    pubDate: '20261017', // 1017 checkpoint release (DeepSeek-direct 'deepseek-flash' serves 1214 since 2026-12-14)
     description: 'DeepSeek V4.1 Flash 1017 checkpoint: 1M-context multimodal MoE (552B) with stronger agentic coding and shorter outputs. Reasoning on by default (effort control, switchable off).',
     contextWindow: 1048576, // enforced by the shared endpoint (400 'exceeds the configured maximum context length of 1048576 tokens')
     maxCompletionTokens: 131072, // unverified

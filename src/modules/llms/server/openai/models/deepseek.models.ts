@@ -28,9 +28,9 @@ const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSe
 // - Unpinnable: 'deepseek-flash-1214' and 'deepseek-v4.1-flash-1214' 400. /models still names it 'DeepSeek-V4.1-Flash'; the
 //   only build tell there is client_metadata['deepseek-harness'].badge.text '1214'. /models also gained
 //   api_capabilities.anthropic_messages: flash system_prompt_update 'in-history', tool_update 'addition-only'; pro both 'leading-only'.
-// - Probed 2026-12-14: flash system_fingerprint 73542ed2c8053d571c85d712aa4ac397; deepseek-v4-flash, -vision-exp, -chat and
-//   -reasoner return it and report model 'deepseek-flash'. Pro unchanged (d400d062347a13495558bb956f2a0a0c). Effort enum
-//   unchanged (none|minimal|low|medium|high|xhigh|ultra|max; documented low/high/max).
+// - Probed 2026-12-14: new flash system_fingerprint (baselines in the 0813 note); deepseek-v4-flash, -vision-exp, -chat and
+//   -reasoner report model 'deepseek-flash'. Pro unchanged. Effort enum unchanged (none|minimal|low|medium|high|xhigh|ultra|max;
+//   documented low/high/max).
 // - Server-side search and fetch calls (DeepSeek web tools, the standard web_search) bill no per-call fee since 2026-11-18.
 
 // [DeepSeek, 2026-10-17] V4.1-Flash-1017: re-post-trained, swapped IN PLACE - https://api-docs.deepseek.com/news/news261017/

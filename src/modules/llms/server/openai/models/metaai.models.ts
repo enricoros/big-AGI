@@ -46,7 +46,6 @@ const _sparkStandardPrice: ModelDescriptionSchema['chatPrice'] = {
   tools: { webSearch: 2.5 },
 };
 
-// Ember 1.1: free on the API 2026-12-08 to 2026-12-15 (150 RPM / 3M TPM meanwhile); the card below applies after
 const _ember11StandardPrice: ModelDescriptionSchema['chatPrice'] = {
   input: 0.07,
   output: 0.35,
@@ -237,15 +236,17 @@ const _ortOpenWeightMetaModels: ReadonlyArray<Pick<KnownModel, 'idPrefix' | 'pub
 
 /**
  * Lookup for OpenRouter: match an OR Meta model ID to a known hardcoded model (OR's `created` is the onboarding date and
- * api.meta.ai reports created: 0, so pubDate must come from here). OR lists 'meta/muse-spark-*' (+ '-contributor'), the
- * unversioned 'meta/muse-wonder' (resolved to the newest curated Standard version of the line), and the open-weight
- * 'meta/muse-spark-open' and 'meta/muse-glimmer-30b' (_ortOpenWeightMetaModels).
+ * api.meta.ai reports created: 0, so pubDate must come from here). OR lists 'meta/muse-spark-*' (its '-contributor' ids no
+ * longer match), the unversioned 'meta/muse-wonder' and 'meta/muse-ember', and the open-weight 'meta/muse-spark-open' and
+ * 'meta/muse-glimmer-30b' (_ortOpenWeightMetaModels). An unversioned id is OR's launch listing of the line (canonical slugs
+ * muse-wonder-20261012, muse-ember-20261109) and later versions get their own ids ('meta/muse-ember-1.1:free'), so it
+ * resolves to the oldest curated Standard version of the line.
  * @param orModelName - The model name after stripping 'meta/' (e.g. 'muse-spark-1.3')
  */
 export function llmOrtMetaLookup(orModelName: string): OrtVendorLookupResult | undefined {
   const entry = _knownMetaAIModels.find(m => m.idPrefix === orModelName)
     ?? _ortOpenWeightMetaModels.find(m => m.idPrefix === orModelName)
-    ?? (/^muse-[a-z]+$/.test(orModelName) ? _knownMetaAIModels.find(m => m.idPrefix.startsWith(`${orModelName}-`) && !m.idPrefix.endsWith(_METAAI_CONTRIBUTOR_SUFFIX)) : undefined);
+    ?? (/^muse-[a-z]+$/.test(orModelName) ? _knownMetaAIModels.filter(m => m.idPrefix.startsWith(`${orModelName}-`) && !m.idPrefix.endsWith(_METAAI_CONTRIBUTOR_SUFFIX)).pop() : undefined); // newest-first array: last = oldest
   if (!entry?.interfaces) return undefined;
 
   const interfaces = entry.interfaces.filter(i => _ORT_META_IF_ALLOWLIST.has(i));
