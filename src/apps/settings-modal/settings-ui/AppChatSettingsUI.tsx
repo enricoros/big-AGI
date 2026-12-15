@@ -1,20 +1,18 @@
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import { Box, Button, FormControl, Switch } from '@mui/joy';
+import { Button, FormControl, Switch } from '@mui/joy';
 import BuildCircleIcon from '@mui/icons-material/BuildCircle';
 import WidthNormalIcon from '@mui/icons-material/WidthNormal';
 import WidthWideIcon from '@mui/icons-material/WidthWide';
 
-import { ModelsRefreshAlert, ModelsRefreshIconButton } from '~/modules/llms/components/ModelsRefreshAlert';
-
+import { DarkModeToggleButton } from '~/common/components/DarkModeToggleButton';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
 import { FormRadioControl } from '~/common/components/forms/FormRadioControl';
 import { useUIPreferencesStore } from '~/common/stores/store-ui';
 import { isPwa } from '~/common/util/pwaUtils';
 import { optimaOpenModels } from '~/common/layout/optima/useOptima';
 import { useIsMobile } from '~/common/components/useMatchMedia';
-import { useModelsZeroState } from '~/common/stores/llms/hooks/useModelsZeroState';
 
 import { SettingUIComplexity } from './SettingUIComplexity';
 import { SettingUIComposerQuickButton } from './SettingUIComposerQuickButton';
@@ -56,7 +54,7 @@ export function AppChatSettingsUI() {
 
   // external state
   const isMobile = useIsMobile();
-  const isMissingModels = useModelsZeroState();
+  // const isMissingModels = useModelsZeroState();
   const {
     centerMode, setCenterMode,
     disableMarkdown, setDisableMarkdown,
@@ -81,17 +79,16 @@ export function AppChatSettingsUI() {
 
   return <>
 
-    <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-      <FormLabelStart title='AI Models'
-                      description='Configure' />
-      <Box sx={{ display: 'flex', gap: 1 }}>
-        {!isMissingModels && <ModelsRefreshIconButton sx={{ boxShadow: 'xs' }} />}
-        <ModelsSetupButton isMissingModels={isMissingModels} />
-      </Box>
+    {/*<FormControl orientation='horizontal' sx={{ justifyContent: 'space-between', alignItems: 'center' }}>*/}
+    {/*  <FormLabelStart title='AI Models'*/}
+    {/*                  description='Configure' />*/}
+    {/*  <ModelsSetupButton isMissingModels={isMissingModels} />*/}
+    {/*</FormControl>*/}
 
+    <FormControl orientation='horizontal' sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+      <FormLabelStart title='Colors' />
+      <DarkModeToggleButton hasText />
     </FormControl>
-    {/* refresh session status, while it runs and after: opens the Updates screen */}
-    <ModelsRefreshAlert />
 
     <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
       <FormLabelStart title='Enter sends ⏎'

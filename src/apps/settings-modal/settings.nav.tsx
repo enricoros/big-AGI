@@ -80,7 +80,7 @@ export function resolveSettingsNavId(tab: PreferencesTabId): SettingsNavId {
     // NOTE: always start from the 'ai' configuration, it's most likely that something has
     //       to be changed there
     // return !llmsStoreState().sources?.length ? 'ai' : 'appearance';
-    return 'appearance';
+    return 'ai';
   }
   // legacy alias: Draw moved under Tools, callers still deep-link with 'draw'
   if (tab === 'draw')

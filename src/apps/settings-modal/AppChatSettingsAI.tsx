@@ -6,6 +6,8 @@ import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import WarningRoundedIcon from '@mui/icons-material/WarningRounded';
 
+import { ModelsRefreshAlert, ModelsRefreshIconButton } from '~/modules/llms/components/ModelsRefreshAlert';
+
 import type { DModelDomainId } from '~/common/stores/llms/model.domains.types';
 import { ExpanderSection } from '~/common/components/ExpanderSection';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
@@ -14,11 +16,13 @@ import { ConfirmIconButton } from '~/common/components/ConfirmIconButton';
 import { resetAIPreferencesToDefaults, useAIContentPoliciesAreDefault } from '~/common/stores/store-ai';
 import { useLLMSelect } from '~/common/components/forms/useLLMSelect';
 import { useModelDomain, useModelDomainAutoModelLabel } from '~/common/stores/llms/hooks/useModelDomain';
+import { useModelsZeroState } from '~/common/stores/llms/hooks/useModelsZeroState';
 
 import type { TokenCountingMethod } from '../chat/store-app-chat';
 import { useChatAutoAI } from '../chat/store-app-chat';
 
 import { BlockTypePoliciesTable } from './BlockTypePoliciesTable';
+import { ModelsSetupButton } from './settings-ui/AppChatSettingsUI';
 
 
 const _tokenCountingMethodOptions: FormSelectOption<TokenCountingMethod>[] = [
@@ -87,6 +91,7 @@ function FormControlDomainModel(props: {
 export function AppChatSettingsAI() {
 
   // external state
+  const isMissingModels = useModelsZeroState();
   const contentPoliciesAreDefault = useAIContentPoliciesAreDefault();
   const {
     autoSuggestAttachmentPrompts, setAutoSuggestAttachmentPrompts,
@@ -111,6 +116,16 @@ export function AppChatSettingsAI() {
   // const handleAutoSuggestQuestionsChange = (event: React.ChangeEvent<HTMLInputElement>) => setAutoSuggestQuestions(event.target.checked);
 
   return <>
+
+    <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+      <FormLabelStart title='AI Models' description='Configure' />
+      <Box sx={{ display: 'flex', gap: 1 }}>
+        {!isMissingModels && <ModelsRefreshIconButton sx={{ boxShadow: 'xs' }} />}
+        <ModelsSetupButton isMissingModels={isMissingModels} />
+      </Box>
+    </FormControl>
+    {/* refresh session status, while it runs and after: opens the Updates screen */}
+    <ModelsRefreshAlert />
 
     {/* Content Policies*/}
 
