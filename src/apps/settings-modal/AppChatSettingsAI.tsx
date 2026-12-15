@@ -13,7 +13,7 @@ import { ExpanderSection } from '~/common/components/ExpanderSection';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
 import { FormSelectControl, FormSelectOption } from '~/common/components/forms/FormSelectControl';
 import { ConfirmIconButton } from '~/common/components/ConfirmIconButton';
-import { resetAIPreferencesToDefaults, useAIContentPoliciesAreDefault } from '~/common/stores/store-ai';
+import { AIVndOaiBeamSandboxPolicy, resetAIPreferencesToDefaults, useAIContentPoliciesAreDefault, useAIPreferencesStore } from '~/common/stores/store-ai';
 import { useLLMSelect } from '~/common/components/forms/useLLMSelect';
 import { useModelDomain, useModelDomainAutoModelLabel } from '~/common/stores/llms/hooks/useModelDomain';
 import { useModelsZeroState } from '~/common/stores/llms/hooks/useModelsZeroState';
@@ -38,6 +38,12 @@ const _tokenCountingMethodOptions: FormSelectOption<TokenCountingMethod>[] = [
   },
 ] as const;
 
+
+const _vndOaiBeamSandboxOptions: FormSelectOption<AIVndOaiBeamSandboxPolicy>[] = [
+  { value: 'all', label: 'All beams', description: 'Default, all share it' },
+  { value: 'first', label: 'First beam', description: 'One keeps it, others fresh' },
+  { value: 'none', label: 'None', description: 'Every beam starts fresh' },
+] as const;
 
 const _styles = {
 
@@ -93,6 +99,7 @@ export function AppChatSettingsAI() {
   // external state
   const isMissingModels = useModelsZeroState();
   const contentPoliciesAreDefault = useAIContentPoliciesAreDefault();
+  const vndOaiBeamSandbox = useAIPreferencesStore(state => state.vndOaiBeamSandbox);
   const {
     autoSuggestAttachmentPrompts, setAutoSuggestAttachmentPrompts,
     autoSuggestDiagrams, setAutoSuggestDiagrams,
@@ -136,6 +143,22 @@ export function AppChatSettingsAI() {
     </Typography>
 
     <BlockTypePoliciesTable />
+
+    <FormSelectControl<AIVndOaiBeamSandboxPolicy>
+      title='OpenAI Sandbox in Beam'
+      tooltip={<>
+        Which parallel beams reuse the OpenAI code sandbox (files, Python state) from the previous turn. OpenAI runs one request per sandbox at a time, so 3+ beams sharing it can stall for minutes.
+        <ul>
+          <li><b>All beams</b>: all share it (default).</li>
+          <li><b>First beam</b>: one beam keeps it, the others start fresh.</li>
+          <li><b>None</b>: every beam starts fresh.</li>
+        </ul>
+        Only affects OpenAI models.
+      </>}
+      options={_vndOaiBeamSandboxOptions}
+      value={vndOaiBeamSandbox}
+      onChange={useAIPreferencesStore.getState().setVndOaiBeamSandbox}
+    />
 
 
     {/* Specialized Models */}
