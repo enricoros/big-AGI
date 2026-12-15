@@ -153,9 +153,11 @@ jobs:
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/cli-reference for available options
           # security: public repos get read-only tools - issue text is untrusted, and edits + 'npm run', 'find -exec' or Skill (repo commands may grant Bash) run code
+          # security: public runs load user settings only - a settings file in the checkout (.claude/settings*.json) must not add allow rules
           claude_args: |
             --model claude-fable-5-2
             --max-turns 200
+            ${{ !github.event.repository.private && '--setting-sources user' || '' }}
             --allowedTools "${{ github.event.repository.private && 'Edit,Read,Grep,Glob,Write,WebFetch,WebSearch,Skill,Agent,LSP,Bash(cat:*),Bash(cp:*),Bash(find:*),Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(mkdir:*),Bash(npm run:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)' || 'Read,Grep,Glob,WebSearch,Agent,LSP,Bash(git branch:*),Bash(grep:*),Bash(ls:*),Bash(gh issue:*),Bash(gh search:*),Bash(gh label:*),Bash(gh pr:*)' }}"
 
       # The action skips some events (e.g. fork PRs without allow_fork_prs) with a warning and a green step: make that red
