@@ -62,7 +62,7 @@ export function AlibabaServiceSetup(props: { serviceId: DModelsServiceId }) {
       autoCompleteId='alibaba-key' label='Alibaba Cloud API Key'
       rightLabel={needsUserKey
         ? (!alibabaOaiKey ? <Link level='body-sm' href={ALIBABA_REG_LINK} target='_blank'>get API key</Link> : undefined)
-        : <AlreadySet overridden={!!alibabaOaiKey} />
+        : (alibabaOaiHost ? undefined : <AlreadySet overridden={!!alibabaOaiKey} /> /* the server key only goes to the server's own endpoint */)
       }
       value={alibabaOaiKey}
       onChange={value => updateSettings({ alibabaOaiKey: value })}

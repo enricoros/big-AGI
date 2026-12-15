@@ -59,7 +59,7 @@ export function AnthropicServiceSetup(props: { serviceId: DModelsServiceId }) {
       autoCompleteId='anthropic-key' label={!!anthropicHost ? 'API Key' : 'Anthropic API Key'}
       rightLabel={<>{needsUserKey
         ? !anthropicKey && <Link level='body-sm' href='https://www.anthropic.com/earlyaccess' target='_blank'>request Key</Link>
-        : <AlreadySet overridden={!!anthropicKey} />
+        : !anthropicHost && <AlreadySet overridden={!!anthropicKey} /> /* the server key only goes to the server's own endpoint */
       } {anthropicKey && keyValid && <Link level='body-sm' href='https://console.anthropic.com/settings/usage' target='_blank'>show usage</Link>}
       </>}
       value={anthropicKey} onChange={value => updateSettings({ anthropicKey: value })}
