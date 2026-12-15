@@ -21,6 +21,18 @@ const IF_4 = [LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn];
 //   that does not take the web tools lists that one, llmVndAntWebSearch
 const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSearch', 'llmVndDeepseekReadUrl', 'llmVndAntWebSearch']);
 
+// [DeepSeek, 2026-12-14] V4.1-Flash-1214: swapped IN PLACE - https://api-docs.deepseek.com/updates/
+// - Same 'deepseek-flash' id and price; the pricing page MODEL VERSION row reads DeepSeek-V4.1-Flash-1214. Trained on NVIDIA
+//   and Ascend 950DT. Parallel tool calls cut end-to-end agentic time at similar output length; stronger computer use and
+//   project building (Terminal Bench 4.1 61.1, OSWorld V2.1 83.3 offline subset, Claude Code harness for the coding scores).
+// - Unpinnable: 'deepseek-flash-1214' and 'deepseek-v4.1-flash-1214' 400. /models still names it 'DeepSeek-V4.1-Flash'; the
+//   only build tell there is client_metadata['deepseek-harness'].badge.text '1214'. /models also gained
+//   api_capabilities.anthropic_messages: flash system_prompt_update 'in-history', tool_update 'addition-only'; pro both 'leading-only'.
+// - Probed 2026-12-14: flash system_fingerprint 73542ed2c8053d571c85d712aa4ac397; deepseek-v4-flash, -vision-exp, -chat and
+//   -reasoner return it and report model 'deepseek-flash'. Pro unchanged (d400d062347a13495558bb956f2a0a0c). Effort enum
+//   unchanged (none|minimal|low|medium|high|xhigh|ultra|max; documented low/high/max).
+// - Server-side search and fetch calls (DeepSeek web tools, the standard web_search) bill no per-call fee since 2026-11-18.
+
 // [DeepSeek, 2026-10-17] V4.1-Flash-1017: re-post-trained, swapped IN PLACE - https://api-docs.deepseek.com/news/news261017/
 // - Same 'deepseek-flash' id, arch and price; the pricing page MODEL VERSION row reads DeepSeek-V4.1-Flash-1017. Self-feedback
 //   RL for end-to-end project work, shorter outputs (Terminal-Bench 4.0 31.2 -> 42.3, DeepSWE v1.1 74.2 -> 77.0, ProgramBench
@@ -77,8 +89,8 @@ const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSe
 // - Pro's effort mapping now matches flash: 'low' is a real cheaper tier, skipping the ~79-token hidden agentic preamble
 //   (8 vs 87 prompt tokens on the same request). /responses serves pro too now (was 400 'available starting early August 2026').
 // - system_fingerprint is stable per model between deploys but also moves on serving changes, so it hints at an in-place
-//   swap and the pricing page confirms it. Current baselines, both new by 2026-11-17 with MODEL VERSION unchanged: flash
-//   bc19ba97cbe016479903222bb1578db6, pro d400d062347a13495558bb956f2a0a0c. Self-report is worthless (pro claims to be V3,
+//   swap and the pricing page confirms it. Current baselines: flash 73542ed2c8053d571c85d712aa4ac397 (1214, 2026-12-14),
+//   pro d400d062347a13495558bb956f2a0a0c (new by 2026-11-17, MODEL VERSION unchanged). Self-report is worthless (pro claims to be V3,
 //   or Claude, or Qwen, depending on the host).
 
 // [DeepSeek, 2026-07-31] V4-Flash 0731: re-post-trained, swapped IN PLACE - https://api-docs.deepseek.com/updates/
@@ -94,7 +106,7 @@ const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSe
 // - V4-Pro: 1.6T total / 49B active params; V4-Flash: 284B total / 13B active params (Novel Attention: token-wise compression + DSA)
 // - Model IDs listed by /models: deepseek-v4-flash, deepseek-v4-pro
 // - 1M context is the default across services; text-only (image parts rejected at the schema level)
-// - Legacy aliases: announced for retirement 2026-07-24 but still answering (on V4.1-Flash-1017); absent from /models, so
+// - Legacy aliases: announced for retirement 2026-07-24 but still answering (on V4.1-Flash-1214); absent from /models, so
 //   the entries below are documentation only. May die without notice.
 // - Reasoning: two SEPARATE top-level fields, `thinking: { type: 'enabled'|'disabled' }` and `reasoning_effort`
 //   (nesting the effort inside `thinking` is silently ignored). Live enum none|minimal|low|medium|high|xhigh|ultra|max;
@@ -107,9 +119,9 @@ const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSe
 const _knownDeepseekChatModels = llmsDefineManualMappings([
   {
     idPrefix: 'deepseek-flash',
-    label: 'DeepSeek V4.1 Flash (1017)', // house-added version: the API id is versionless, the pricing page MODEL VERSION row is the tell
-    pubDate: '20261017', // 1017 checkpoint, swapped in place (V4.1 GA was 2026-09-10)
-    description: 'Multimodal MoE (552B, 8B active on input) with 1M context and native image input; 1017 checkpoint released by DeepSeek on 2026-10-17, with stronger agentic coding and shorter outputs. Ahead of V4 Pro on agentic benchmarks at a fraction of the price. Supports extended thinking modes, JSON output, and function calling.',
+    label: 'DeepSeek V4.1 Flash (1214)', // house-added version: the API id is versionless, the pricing page MODEL VERSION row is the tell
+    pubDate: '20261214', // 1214 checkpoint, swapped in place (V4.1 GA was 2026-09-10)
+    description: 'Multimodal MoE (552B, 8B active on input) with 1M context and native image input; 1214 checkpoint released by DeepSeek on 2026-12-14, with parallel tool calls for faster agentic tasks and stronger computer use. Ahead of V4 Pro on agentic benchmarks at a fraction of the price. Supports extended thinking modes, JSON output, and function calling.',
     contextWindow: 1_048_576, // 1M
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
@@ -119,7 +131,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
     chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card; images billed as input tokens by dimensions
-    benchmark: { cbaElo: 1476 }, // lmarena: DeepSeek-V4.1-Flash-20260910 (Max); no 1017 row yet
+    benchmark: { cbaElo: 1476 }, // lmarena: DeepSeek-V4.1-Flash-20260910 (Max); no 1214 row yet
   },
   {
     idPrefix: 'deepseek-v4-pro',
