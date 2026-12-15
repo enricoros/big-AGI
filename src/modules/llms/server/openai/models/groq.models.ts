@@ -63,7 +63,7 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     contextWindow: 196608,
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    benchmark: { cbaElo: 1416 }, // lmarena: minimax-m2.7
+    benchmark: { cbaElo: 1415 }, // lmarena: minimax-m2.7
     // Enterprise-only on Groq (contact sales): standard API keys 404 it, so the DEV stale check will flag it
   },
 

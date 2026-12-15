@@ -73,7 +73,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072, // 128K
     parameterSpecs: _PS_Reasoning_Compulsory,
     chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
-    benchmark: { cbaElo: 1487 }, // lmarena: glm-5.3-max
+    benchmark: { cbaElo: 1481 }, // lmarena: glm-5.3-max
   },
 
   // GLM-5.3-Flash - 1M context multimodal Flash (paid, unlike prior free Flash tiers)
@@ -90,7 +90,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072, // 128K
     parameterSpecs: _PS_Reasoning_Compulsory,
     chatPrice: { input: 0.15, output: 0.5, cache: { read: 0.03 } }, // list price (the 50% launch promo ended 2026-09-09)
-    benchmark: { cbaElo: 1477 }, // lmarena: glm-5.3-flash
+    benchmark: { cbaElo: 1474 }, // lmarena: glm-5.3-flash
   },
 
   // GLM-5.3-FlashX - latency-optimized serving tier of GLM-5.3-Flash (~200 tokens/s per the docs), not on the GLM Coding Plan
@@ -135,7 +135,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072, // 128K
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'high', 'max'] }],
     chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
-    benchmark: { cbaElo: 1470 }, // lmarena: glm-5.2-max
+    benchmark: { cbaElo: 1475 }, // lmarena: glm-5.2-max
   },
 
   // GLM-5.1 / GLM-5 Series - Flagship (Agentic Engineering)
@@ -150,7 +150,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072, // 128K
     parameterSpecs: _PS_Reasoning,
     chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
-    benchmark: { cbaElo: 1468 }, // lmarena: glm-5.1
+    benchmark: { cbaElo: 1465 }, // lmarena: glm-5.1
   },
   {
     idPrefix: 'glm-5',
@@ -162,7 +162,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072, // 128K
     parameterSpecs: _PS_Reasoning,
     chatPrice: { input: 1, output: 3.2, cache: { read: 0.2 } },
-    benchmark: { cbaElo: 1457 }, // lmarena: glm-5
+    benchmark: { cbaElo: 1458 }, // lmarena: glm-5
   },
   // undocumented but live; price from the OpenRouter card
   {
@@ -212,7 +212,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072,
     parameterSpecs: _PS_Reasoning,
     chatPrice: { input: 'free', output: 'free' },
-    benchmark: { cbaElo: 1367 }, // lmarena: glm-4.7-flash
+    benchmark: { cbaElo: 1365 }, // lmarena: glm-4.7-flash
   },
 
   // GLM-5V-Turbo (Vision + Reasoning)
@@ -266,7 +266,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 32768,
     parameterSpecs: _PS_Reasoning,
     chatPrice: { input: 0.3, output: 0.9, cache: { read: 0.05 } },
-    benchmark: { cbaElo: 1377 }, // lmarena: glm-4.6v
+    benchmark: { cbaElo: 1378 }, // lmarena: glm-4.6v
   },
 
   // GLM-4.6 Text

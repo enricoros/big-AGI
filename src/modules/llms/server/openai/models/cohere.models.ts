@@ -133,7 +133,7 @@ const _knownCohereModels = llmsDefineModels<_CohereModelDef>()([
     interfaces: _IF_Tools,
     maxCompletionTokens: 4096,
     chatPrice: { input: 0.15, output: 0.6 },
-    benchmark: { cbaElo: 1250 }, // lmarena: command-r-08-2024
+    benchmark: { cbaElo: 1251 }, // lmarena: command-r-08-2024
     isLegacy: true,
   },
 

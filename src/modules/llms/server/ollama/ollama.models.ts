@@ -31,7 +31,7 @@ export const OLLAMA_BASE_MODELS: { [key: string]: { pulls: number, contextWindow
   'nemotron-3.5-super': { pulls: 39000, tags: ['thinking', '120b'], hasVision: true, hasTools: true, added: '20261105' },
   'mimo-v2.6-pro': { pulls: 8000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20261105' },
   'mimo-v2.6-flash': { pulls: 8000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20261105' },
-  'deepseek-v4.1-flash': { pulls: 240000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260912' }, // cloud-only tags (763B): 'cloud' (GA), '1017-cloud' (2026-10-17 checkpoint)
+  'deepseek-v4.1-flash': { pulls: 240000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260912' }, // cloud tags (763B): 'cloud' (GA), '1017-cloud' and '1214-cloud' (checkpoints); local '763b-a16b-1017-mxfp8' and '-1214-mxfp8'
   'qwen3.8-flash-next': { pulls: 261000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260831' },
   'glm-5.3-flash': { pulls: 227000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260831' },
   'ornith-1.5': { pulls: 489000, tags: ['thinking', '9b', '35b', '122b', '397b'], hasVision: true, hasTools: true, added: '20260824' },

@@ -126,7 +126,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _wonderStandardPrice,
-    benchmark: { cbaElo: 1507 }, // Muse Wonder (Max)
+    benchmark: { cbaElo: 1513 }, // Muse Wonder (Max)
     pubDate: '20261012',
   },
   {
@@ -138,7 +138,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _sparkStandardPrice,
-    benchmark: { cbaElo: 1495 }, // Muse Spark 1.3 (Max)
+    benchmark: { cbaElo: 1497 }, // Muse Spark 1.3 (Max)
     pubDate: '20260902',
   },
   {
@@ -150,7 +150,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _sparkParamSpecs,
     chatPrice: _sparkStandardPrice,
-    benchmark: { cbaElo: 1492 }, // Muse Spark 1.2 (xHigh)
+    benchmark: { cbaElo: 1494 }, // Muse Spark 1.2 (xHigh)
     pubDate: '20260805',
   },
   {
@@ -162,7 +162,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _sparkParamSpecs,
     chatPrice: _sparkStandardPrice,
-    benchmark: { cbaElo: 1490 }, // Muse Spark 1.1
+    benchmark: { cbaElo: 1491 }, // Muse Spark 1.1
     pubDate: '20260709',
   },
   {
@@ -185,6 +185,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _ember10StandardPrice,
+    benchmark: { cbaElo: 1478 }, // Muse Ember (Max)
     pubDate: '20261109',
   },
   {

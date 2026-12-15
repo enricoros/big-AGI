@@ -87,7 +87,7 @@ const _hardcodedAnthropicThinkingVariants: ModelVariantMap & { [id: string]: { i
       { paramId: 'llmVndAntEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'] },
       ...ANT_TOOLS_DYNAMIC,
     ],
-    benchmark: { cbaElo: 1462 + 1 }, // 1 (thinking) + claude-sonnet-5-high
+    benchmark: { cbaElo: 1461 + 1 }, // 1 (thinking) + claude-sonnet-5-high
   },
 
   // Claude 4.8 models with thinking variants (adaptive-only, manual budgets removed)
@@ -103,7 +103,7 @@ const _hardcodedAnthropicThinkingVariants: ModelVariantMap & { [id: string]: { i
       // migrate fast-mode users to Opus 5.5.
       ...ANT_TOOLS_DYNAMIC,
     ],
-    benchmark: { cbaElo: 1481 }, // claude-opus-4-8-high
+    benchmark: { cbaElo: 1482 }, // claude-opus-4-8-high
   },
 
   // Claude 4.7 models with thinking variants (adaptive-only, manual budgets removed)
@@ -119,7 +119,7 @@ const _hardcodedAnthropicThinkingVariants: ModelVariantMap & { [id: string]: { i
       // an error (unlike Opus 4.6's silent no-op removal). Toggle dropped; migrate fast-mode users to Opus 5/4.8.
       ...ANT_TOOLS_DYNAMIC,
     ],
-    benchmark: { cbaElo: 1502 }, // claude-opus-4-7-high
+    benchmark: { cbaElo: 1501 }, // claude-opus-4-7-high
   },
 
   // Claude 4.6 models with thinking variants
@@ -191,7 +191,7 @@ const _hardcodedAnthropicThinkingVariants: ModelVariantMap & { [id: string]: { i
       { paramId: 'llmVndAntThinkingBudget' },
       ...ANT_TOOLS,
     ],
-    benchmark: { cbaElo: 1413 + 1 }, // 1 (thinking) + claude-haiku-4-5-20251001
+    benchmark: { cbaElo: 1414 + 1 }, // 1 (thinking) + claude-haiku-4-5-20251001
   },
 
   // Claude 4.1 models with thinking variants (retired August 5, 2026)
@@ -248,7 +248,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // Preserved thinking: the prefix check runs for every account, whatever its age (AIX sends 'drop_block'); its blocks are dropped by
     // Opus 5.5 and Fable 5.1, while it reads theirs. Docs: only Fable/Mythos 5.2 read them, within the producing account.
     chatPrice: { input: 8, output: 40, cache: { read: 0.20, write: 10, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1504 + 4 }, // (no arena data yet) assuming: claude-fable-5-1 + 4
+    benchmark: { cbaElo: 1507 }, // claude-fable-5-2-max
   },
   {
     id: 'claude-mythos-5-2', // Limited availability (verified organizations) - 2026-11-09
@@ -267,7 +267,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // Mythos 5.2: same specs/pricing/constraints as Fable 5.2 per the docs, prefix check included; verified organizations only
     // (404 elsewhere, not on OpenRouter, not in the Bedrock listings).
     chatPrice: { input: 8, output: 40, cache: { read: 0.20, write: 10, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1504 + 5 }, // (no arena data yet) assuming: claude-fable-5-2 + 1
+    benchmark: { cbaElo: 1507 + 1 }, // (no arena data yet) assuming: claude-fable-5-2 + 1
   },
 
   // Claude Haiku 5.5 - single entry with a user-facing Thinking switch, as Opus 5: thinking is ON by default; off is
@@ -300,7 +300,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
       },
       tools: ANT_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1425 }, // claude-haiku-5-5-high
+    benchmark: { cbaElo: 1422 }, // claude-haiku-5-5-high
   },
 
   // Claude Sonnet 5.5 - single entry with a user-facing Thinking switch, as Opus 5 (no base + '(Adaptive)' split as on Sonnet 5):
@@ -325,7 +325,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // only Opus 5.5 also reads; it reads Sonnet 5 / Opus 4.8 / Haiku 4.5 / Haiku 5.5 blocks, not Opus 5.x / Fable / Mythos.
     // Cache reads $0.10 (0.05x) since 2026-10-07, down from $0.20.
     chatPrice: { input: 2, output: 10, cache: { read: 0.10, write: 2.50, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1477 }, // claude-sonnet-5-5-xhigh
+    benchmark: { cbaElo: 1473 }, // claude-sonnet-5-5-xhigh
   },
 
   // Claude Opus 5.5 - SINGLE always-thinking entry: unlike Opus 5, thinking cannot be disabled at all
@@ -348,7 +348,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // computer_20251124 400 (toolset only). Preserved thinking: blocks replay onto Opus 5.5 and Fable/Mythos 5.1 only.
     // Same tokenizer as Opus 4.8/5, 512-token min cacheable prompt, cache reads 0.05x, knowledge cutoff Jun 2026.
     chatPrice: { input: 4, output: 20, cache: { read: 0.20, write: 5, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1509 }, // claude-opus-5-5-high
+    benchmark: { cbaElo: 1504 }, // claude-opus-5-5-high
   },
 
   // Claude 5.1 models (Fable/Mythos) - NOTE: no thinking variants, adaptive thinking is always on (as Fable 5)
@@ -369,7 +369,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // forced tool_choice 400, refusals, 30-day retention), same tokenizer; cache reads $0.25 (0.025x, vs 0.1x elsewhere),
     // knowledge cutoff Jun 2026. New: preserved thinking (replayed thinking blocks bound to model + prefix) - handled in AIX.
     chatPrice: { input: 10, output: 50, cache: { read: 0.25, write: 12.50, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1504 }, // claude-fable-5-1-max
+    benchmark: { cbaElo: 1500 }, // claude-fable-5-1-max
   },
   {
     id: 'claude-mythos-5-1', // Limited availability (Project Glasswing) - 2026-09-01
@@ -387,7 +387,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // Mythos 5.1: same specs/pricing/constraints as Fable 5.1; invitation-only (404 elsewhere, not on OpenRouter; gated preview on Bedrock).
     // Skips the history-editing check on replayed thinking blocks (model binding only).
     chatPrice: { input: 10, output: 50, cache: { read: 0.25, write: 12.50, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1504 + 1 }, // (no arena data yet) assuming: claude-fable-5-1 + 1
+    benchmark: { cbaElo: 1500 + 1 }, // (no arena data yet) assuming: claude-fable-5-1 + 1
   },
 
   // Claude 5 models (Fable/Mythos) - NOTE: no thinking variants, adaptive thinking is always on
@@ -458,7 +458,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // tool changes (beta `mid-conversation-tool-changes-2026-07-01`); `fallbacks` 'default' mode (beta
     // `server-side-fallback-2026-07-01`).
     chatPrice: { input: 5, output: 25, cache: { read: 0.50, write: 6.25, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1493 }, // claude-opus-5-high (also: claude-opus-5-max=1489)
+    benchmark: { cbaElo: 1490 }, // claude-opus-5-high (also: claude-opus-5-max=1489)
   },
 
   // Claude Sonnet 5 (Claude 5 gen) - unlike Fable/Mythos 5, thinking CAN be disabled, so it keeps a base + thinking variant (like Opus 4.7/4.8)
@@ -484,7 +484,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     // stop_reason 'refusal', HTTP 200). Pricing: $2/$10 (cache w$2.50/r$0.20) - the launch "introductory" price became the
     // STANDARD price on 2026-08-10; the scheduled 2026-09-01 increase to $3/$15 will not occur (pricing page + release notes).
     chatPrice: { input: 2, output: 10, cache: { read: 0.20, write: 2.50, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1462 }, // claude-sonnet-5-high
+    benchmark: { cbaElo: 1461 }, // claude-sonnet-5-high
   },
 
   // Claude 4.8 models
@@ -549,7 +549,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     ],
     // Opus 4.6: flat $5/$25 pricing (1M context GA at standard pricing since 2026-03-13, no opt-in required)
     chatPrice: { input: 5, output: 25, cache: { read: 0.50, write: 6.25, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1497 }, // claude-opus-4-6
+    benchmark: { cbaElo: 1496 }, // claude-opus-4-6
   },
   {
     id: 'claude-sonnet-4-6', // Active
@@ -620,7 +620,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     interfaces: [...IF_4, LLM_IF_ANT_ToolsSearch],
     parameterSpecs: ANT_TOOLS,
     chatPrice: { input: 1, output: 5, cache: { read: 0.10, write: 1.25, duration: 300 }, tools: ANT_PRICE_TOOLS },
-    benchmark: { cbaElo: 1413 }, // claude-haiku-4-5-20251001
+    benchmark: { cbaElo: 1414 }, // claude-haiku-4-5-20251001
   },
 
   // Claude 4.1 models

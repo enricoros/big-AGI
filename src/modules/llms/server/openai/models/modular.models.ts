@@ -66,7 +66,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     maxCompletionTokens: 131072, // unverified
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     parameterSpecs: _PS_MiniMaxThinking,
-    benchmark: { cbaElo: 1444 }, // lmarena: minimax-m3
+    benchmark: { cbaElo: 1432 }, // lmarena: minimax-m3
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.06 } },
   },
   {
@@ -79,7 +79,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     // family ladder: 'none' = off (0 reasoning tokens), 'max' the deep tier; 'minimal'/'medium' 400, 'xhigh' measures as 'high'
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
-    benchmark: { cbaElo: 1476 }, // lmarena: DeepSeek-V4.1-Flash-20260910 (Max); no 1017 row yet
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1017 row
     chatPrice: { input: 0.17, output: 1.20, cache: { read: 0.02 } }, // modular.com/models/deepseek-v4-1-flash-1017-public (not in the /pricing table)
   },
   {
@@ -92,7 +92,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     // no Reasoning (the catalog claims it, but this deployment exposes no reasoning surface) and no Json
     // (json_object emits type-corrupted output here)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_PromptCaching],
-    benchmark: { cbaElo: 1451 }, // lmarena: gemma-4-31b
+    benchmark: { cbaElo: 1452 }, // lmarena: gemma-4-31b
     chatPrice: { input: 0.25, output: 0.65, cache: { read: 0.08 } },
   },
   {
@@ -117,7 +117,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     maxCompletionTokens: 131072, // unverified
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     parameterSpecs: _PS_GlmEffort,
-    benchmark: { cbaElo: 1487 }, // lmarena: glm-5.3-max
+    benchmark: { cbaElo: 1481 }, // lmarena: glm-5.3-max
     chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.26 } }, // modular.com/pricing 2026-08-31, same card as GLM 5.2
   },
 ]);

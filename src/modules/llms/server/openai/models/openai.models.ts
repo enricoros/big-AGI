@@ -284,7 +284,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    // benchmark: no arena data yet
+    benchmark: { cbaElo: 1549 }, // gpt-6.3-astra-max
   },
 
   // GPT-6.2 Astra - GPT-6.2 flagship
@@ -312,7 +312,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 10 }, { upTo: null, price: 20 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    // benchmark: no arena data yet
+    benchmark: { cbaElo: 1461 }, // gpt-6.2-astra-max
   },
 
   // GPT-6.2 Sol - balanced
@@ -340,7 +340,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }], write: [{ upTo: 272000, price: 2.5 }, { upTo: null, price: 5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    // benchmark: no arena data yet
+    benchmark: { cbaElo: 1466 }, // gpt-6.2-sol-max
   },
 
   // GPT-6 Astra - GPT-6 flagship
@@ -368,7 +368,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 1 }, { upTo: null, price: 2 }], write: [{ upTo: 272000, price: 12.5 }, { upTo: null, price: 25 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1476 }, // gpt-6-astra-max
+    benchmark: { cbaElo: 1478 }, // gpt-6-astra-max
   },
 
   // GPT-6.1 Sol - balanced, near-Astra
@@ -396,7 +396,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.1 }, { upTo: null, price: 0.2 }], write: [{ upTo: 272000, price: 2.5 }, { upTo: null, price: 5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1481 }, // gpt-6.1-sol-max
+    benchmark: { cbaElo: 1482 }, // gpt-6.1-sol-max
   },
 
   // GPT-6.1 Terra - https://developers.openai.com/api/docs/models/gpt-6.1-terra
@@ -424,7 +424,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.05 }, { upTo: null, price: 0.1 }], write: [{ upTo: 272000, price: 1.25 }, { upTo: null, price: 2.5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    // benchmark: no arena data yet
+    benchmark: { cbaElo: 1473 }, // gpt-6.1-terra-max
   },
 
   // GPT-6 Sol - balanced
@@ -452,7 +452,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.2 }, { upTo: null, price: 0.4 }], write: [{ upTo: 272000, price: 2.5 }, { upTo: null, price: 5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1458 }, // gpt-6-sol-max
+    benchmark: { cbaElo: 1459 }, // gpt-6-sol-max
   },
 
   // GPT-6 Luna - fast & affordable
@@ -743,7 +743,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.2 }, { upTo: null, price: 0.4 }], write: [{ upTo: 272000, price: 2.5 }, { upTo: null, price: 5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1464 }, // gpt-5.6-terra-xhigh
+    benchmark: { cbaElo: 1468 }, // gpt-5.6-terra-xhigh
   },
 
   // GPT-5.6 Luna - fast & affordable
@@ -771,7 +771,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.02 }, { upTo: null, price: 0.04 }], write: [{ upTo: 272000, price: 0.25 }, { upTo: null, price: 0.5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1450 }, // gpt-5.6-luna-xhigh
+    benchmark: { cbaElo: 1453 }, // gpt-5.6-luna-xhigh
   },
   {
     idPrefix: 'gpt-5.6',
@@ -828,7 +828,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.5 }, { upTo: null, price: 1 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1482 }, // gpt-5.5-high
+    benchmark: { cbaElo: 1481 }, // gpt-5.5-high
   },
   {
     idPrefix: 'gpt-5.5',
@@ -888,7 +888,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       cache: { read: [{ upTo: 272000, price: 0.25 }, { upTo: null, price: 0.5 }] },
       tools: OAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1476 }, // gpt-5.4-high
+    benchmark: { cbaElo: 1475 }, // gpt-5.4-high
   },
   {
     idPrefix: 'gpt-5.4',
@@ -939,7 +939,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       { paramId: 'llmForceNoStream' },
     ],
     chatPrice: { input: 0.75, cache: { read: 0.075 }, output: 4.5, tools: OAI_PRICE_TOOLS },
-    benchmark: { cbaElo: 1448 }, // gpt-5.4-mini-high
+    benchmark: { cbaElo: 1447 }, // gpt-5.4-mini-high
   },
   {
     idPrefix: 'gpt-5.4-mini',
@@ -967,7 +967,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       { paramId: 'llmForceNoStream' },
     ],
     chatPrice: { input: 0.2, cache: { read: 0.02 }, output: 1.25, tools: OAI_PRICE_TOOLS },
-    benchmark: { cbaElo: 1402 }, // gpt-5.4-nano-high
+    benchmark: { cbaElo: 1401 }, // gpt-5.4-nano-high
   },
   {
     idPrefix: 'gpt-5.4-nano',
@@ -1350,7 +1350,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_CHAT_CACHE_REASON,
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }, { paramId: 'llmForceNoStream' }],
     chatPrice: { input: 2, cache: { read: 0.5 }, output: 8 },
-    benchmark: { cbaElo: 1431 }, // o3-2025-04-16
+    benchmark: { cbaElo: 1432 }, // o3-2025-04-16
   },
   {
     idPrefix: 'o3',
@@ -1375,7 +1375,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     maxCompletionTokens: 32768,
     interfaces: IFS_CHAT_CACHE,
     chatPrice: { input: 2, cache: { read: 0.5 }, output: 8 },
-    benchmark: { cbaElo: 1414 }, // gpt-4.1-2025-04-14
+    benchmark: { cbaElo: 1415 }, // gpt-4.1-2025-04-14
   },
   {
     idPrefix: 'gpt-4.1',
@@ -1508,7 +1508,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     maxCompletionTokens: 16384,
     interfaces: IFS_CHAT_CACHE,
     chatPrice: { input: 2.5, cache: { read: 1.25 }, output: 10 },
-    benchmark: { cbaElo: 1335 }, // gpt-4o-2024-08-06
+    benchmark: { cbaElo: 1336 }, // gpt-4o-2024-08-06
   },
   {
     idPrefix: 'gpt-4o-2024-05-13',
@@ -1570,7 +1570,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     contextWindow: 8192,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn],
     chatPrice: { input: 30, output: 60 },
-    benchmark: { cbaElo: 1275 }, // gpt-4-0613
+    benchmark: { cbaElo: 1276 }, // gpt-4-0613
     isLegacy: true,
   },
   // gpt-4-0314: removed, no longer returned by API

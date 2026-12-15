@@ -90,7 +90,7 @@ const _knownXAIChatModels = llmsDefineModels<_XaiModelDef>()([
       cache: { read: [{ upTo: 200000, price: 0.50 }, { upTo: null, price: 1.00 }] },
       tools: XAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1441 }, // grok-4.7-xhigh (CBA name)
+    benchmark: { cbaElo: 1442 }, // grok-4.7-xhigh (CBA name)
   },
 
   // Grok 4.6 (flagship, August 2026) - post-training refresh extending 4.5 (same base, context, $2/$6 price); always-on reasoning, effort low/medium/high/xhigh (default high)
@@ -113,7 +113,7 @@ const _knownXAIChatModels = llmsDefineModels<_XaiModelDef>()([
       cache: { read: [{ upTo: 200000, price: 0.50 }, { upTo: null, price: 1.00 }] }, // higher than grok-4.5's 0.30/0.60 - tick-verified 2026-08-13
       tools: XAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1464 }, // grok-4.6-high (CBA name)
+    benchmark: { cbaElo: 1457 }, // grok-4.6-high (CBA name)
   },
 
   // Grok 4.5 (flagship, July 2026) - premium tier over 4.3; reasoning always-on: effort low/medium/high/xhigh, 'none' rejected by API (2026-07-08 probe)
@@ -135,7 +135,7 @@ const _knownXAIChatModels = llmsDefineModels<_XaiModelDef>()([
       cache: { read: [{ upTo: 200000, price: 0.30 }, { upTo: null, price: 0.60 }] },
       tools: XAI_PRICE_TOOLS,
     },
-    benchmark: { cbaElo: 1469 }, // grok-4.5
+    benchmark: { cbaElo: 1465 }, // grok-4.5
   },
 
   // Grok 4.3 (flagship, April 2026) - reasoning_effort: none/low(default)/medium/high/xhigh
@@ -194,7 +194,7 @@ const _knownXAIChatModels = llmsDefineModels<_XaiModelDef>()([
       ...XAI_PAR_Reasoning,
     ],
     chatPrice: PRICE_FLAGSHIP,
-    benchmark: { cbaElo: 1470 }, // grok-4.20-multi-agent-beta-0309
+    benchmark: { cbaElo: 1471 }, // grok-4.20-multi-agent-beta-0309
   },
 
   // Retired (slugs still resolve, redirect to grok-4.3 at $1.25/$2.50 pricing):

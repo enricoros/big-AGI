@@ -117,7 +117,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K (live-probed with thinking on; 64K with thinking off)
     chatPrice: { input: 2.00, output: 6.00, cache: { read: 0.25 } }, // cache-hit input per the model page (not the 20% rule)
-    benchmark: { cbaElo: 1491 }, // lmarena: qwen3.8-max
+    benchmark: { cbaElo: 1484 }, // lmarena: qwen3.8-max
   },
   {
     // Upgraded snapshot (alias qwen3.8-max-2026-09-02), listed 2026-09-02: engineering-scale coding, multi-tool orchestration and vision
@@ -204,7 +204,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
       input: [{ upTo: 256000, price: 0.40 }, { upTo: null, price: 1.20 }],
       output: [{ upTo: 256000, price: 1.60 }, { upTo: null, price: 4.80 }],
     }, // implicit cache: 0.08 (<=256K) / 0.24 (>256K)
-    benchmark: { cbaElo: 1458 }, // lmarena: qwen3.7-plus
+    benchmark: { cbaElo: 1455 }, // lmarena: qwen3.7-plus
   },
   {
     idPrefix: 'qwen3.7-flash',
@@ -377,18 +377,33 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   // DeepSeek on DashScope: dated snapshots are listed ALONGSIDE the undated ids (each with its own free-tier quota), unlike
   // api.deepseek.com, which only exposes undated ids and swaps checkpoints in place behind them. Alibaba does not print the
   // "Currently equivalent to <snapshot>" note it uses for Qwen on the DeepSeek rows, so which checkpoint the undated ids
-  // serve is undocumented - hence the 0813 and 1017 snapshots are curated visible, as the pinnable routes here.
+  // serve is undocumented - hence the 0813 and 1214 snapshots are curated visible, as the pinnable routes here.
   // Prices: the GA snapshots (-0813, -0731) moved to peak/off-peak billing on 2026-08-17 (Intl table + model pages; peak is 08:00-22:00
   // UTC+8 per the Intl table) at exactly DeepSeek-direct's card, off-peak = half. chatPrice carries the PEAK
   // card, as in deepseek.models.ts (no time dimension in the schema; off-peak requests are over-shown 2x). The undated deepseek-v4-pro
-  // keeps its flat rate, above the 0813 snapshot; deepseek-v4.1-flash and its -1017 snapshot are peak/off-peak from their listing.
+  // keeps its flat rate, above the 0813 snapshot; deepseek-v4.1-flash and its -1017 and -1214 snapshots are peak/off-peak from their listing.
   {
-    // V4.1-Flash 1017 snapshot (listed 2026-10-18; no 1214 snapshot listed as of 2026-12-14): self-feedback RL, gains on
+    // V4.1-Flash 1214 snapshot (listed 2026-12-15): parallel tool calls, stronger computer use; same 552B MoE and card as 1017.
+    // Live-probed 2026-12-15: image input with thinking off, reasoning_effort 'none' and 'high' accepted.
+    idPrefix: 'deepseek-v4.1-flash-1214',
+    label: 'DeepSeek V4.1 Flash 1214 (Alibaba)',
+    parameterSpecs: _PS_DeepSeekEffort,
+    pubDate: '20261214',
+    description: 'DeepSeek V4.1 Flash 1214 snapshot served via Alibaba Model Studio. Parallel tool calls for faster agentic tasks and stronger computer use. Multimodal 552B MoE with 1M context, native image input, and thinking on by default.',
+    contextWindow: 1_000_000, // 1M, as the 1017 snapshot
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
+    maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // peak card, same as -1017 (Intl table, 2026-12-15)
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1214 row
+  },
+  {
+    // V4.1-Flash 1017 snapshot (listed 2026-10-18): self-feedback RL, gains on
     // Terminal-Bench 4.0 / DeepSWE v1.1 / ProgramBench with shorter outputs; same 552B MoE, image input, 1M in / 384K out.
     // Live-probed 2026-10-21: image input with thinking on and off, tools OK, enable_thinking:false works, reasoning_effort enum
     // none|minimal|low|medium|high|xhigh|max|ultra with no per-tier preamble tell, max_tokens not range-checked.
     idPrefix: 'deepseek-v4.1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017 (Alibaba)',
+    hidden: true, // superseded by deepseek-v4.1-flash-1214
     parameterSpecs: _PS_DeepSeekEffort,
     pubDate: '20261017',
     description: 'DeepSeek V4.1 Flash 1017 snapshot served via Alibaba Model Studio. Stronger agentic coding with shorter outputs. Multimodal 552B MoE with 1M context, native image input, and thinking on by default.',
@@ -396,14 +411,14 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // peak card, same as deepseek-v4.1-flash (Intl table + model page)
-    benchmark: { cbaElo: 1476 }, // lmarena: deepseek-v4.1-flash-20260910-max (0910 checkpoint; no 1017 row)
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1017 row
   },
   {
     // V4.1-Flash on DashScope (DeepSeek GA 2026-09-10): 552B MoE, native image input. Same probe results as the 1017 snapshot
     // ('none' effort now accepted too); OR's Alibaba endpoint still names this undated id 20260910.
     idPrefix: 'deepseek-v4.1-flash',
     label: 'DeepSeek V4.1 Flash (Alibaba)',
-    hidden: true, // superseded by deepseek-v4.1-flash-1017
+    hidden: true, // superseded by deepseek-v4.1-flash-1214
     parameterSpecs: _PS_DeepSeekEffort,
     pubDate: '20260910', // DeepSeek V4.1-Flash GA, not the DashScope listing
     description: 'DeepSeek V4.1 Flash served via Alibaba Model Studio. Multimodal 552B MoE with 1M context, native image input, and thinking on by default.',
@@ -411,7 +426,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // peak card (Singapore: busy 0.3/1.2 hit 0.006, idle half); matches DeepSeek-direct, cache-hit fixed in all regions per context-cache
-    benchmark: { cbaElo: 1476 }, // lmarena: deepseek-v4.1-flash-20260910-max
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board)
   },
   {
     idPrefix: 'deepseek-v4-pro',
@@ -439,7 +454,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning], // text-only (no vision); thinking on by default
     maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
     chatPrice: { input: 1.32, output: 3.96, cache: { read: 0.132 } }, // peak card (Singapore model page: busy 1.32/3.96 hit 0.132, idle 0.66/1.98 hit 0.066); was flat 2.40/4.80 before 2026-08-17
-    benchmark: { cbaElo: 1458 }, // lmarena: deepseek-v4-pro (preview checkpoint; the board's 0813 row is AutoEval-only, not human votes)
+    benchmark: { cbaElo: 1464 }, // lmarena: deepseek-v4-pro-high-20260813 (ranked, 9.5k votes, 2026-12-15)
   },
   {
     // pinnable 0731 revision (re-post-train, same arch/size; structured outputs unsupported per its page); curated so it lists with a clean label
@@ -452,7 +467,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K house cap; the model page states 393216 (384K)
     chatPrice: { input: 0.44, output: 1.32, cache: { read: 0.044 } }, // peak card (Singapore model page: busy 0.44/1.32 hit 0.044, idle 0.22/0.66 hit 0.022); was flat 0.20/0.40 before 2026-08-17
-    benchmark: { cbaElo: 1435 }, // lmarena: deepseek-v4-flash
+    benchmark: { cbaElo: 1436 }, // lmarena: deepseek-v4-flash
     hidden: true, // superseded by deepseek-v4.1-flash
   },
   {
@@ -477,7 +492,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning], // text-only (image parts are dropped)
     maxCompletionTokens: 131072, // 128K
     chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.28 } },
-    benchmark: { cbaElo: 1487 }, // lmarena: glm-5.3-max
+    benchmark: { cbaElo: 1481 }, // lmarena: glm-5.3-max
   },
   {
     // GLM-5.3 on Alibaba's Fast mode (Prime: 1.5-2x output TPS, same token billing - model-studio/prime-mode), listed 2026-09-28.
@@ -504,7 +519,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 131072, // 128K
     chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.28 } }, // repriced 2026-07-24 (was 1.10/3.851); implicit hit 0.28 on the Singapore model page since 2026-09-02 (was 0.35 = 25%; the Global regions still print 25% of 1.10)
-    benchmark: { cbaElo: 1471 }, // lmarena: glm-5.2-max
+    benchmark: { cbaElo: 1475 }, // lmarena: glm-5.2-max
   },
   {
     idPrefix: 'glm-5.2-fast',
@@ -538,6 +553,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature], // temperature: same 400 as kimi-k3
     maxCompletionTokens: 131072, // house cap; live ceiling is 1,048,576 (= context window)
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } },
+    benchmark: { cbaElo: 1484 }, // lmarena: kimi-k3.1-pro-max
   },
   {
     // Live on DashScope since the 08-17 pass; model page published 2026-08-24. Singapore $3/$15 with implicit cache 0.30
@@ -551,7 +567,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature], // temperature other than 0 / 0.6 / 1 400s: "Parameter 'temperature'=0.5 is not supported for kimi-k3 model"
     maxCompletionTokens: 131072, // house cap; live ceiling is 1,048,576 (= context window)
     chatPrice: { input: 3.00, output: 15.00, cache: { read: 0.30 } },
-    benchmark: { cbaElo: 1489 }, // lmarena: kimi-k3-max
+    benchmark: { cbaElo: 1488 }, // lmarena: kimi-k3-max
   },
   {
     idPrefix: 'kimi-k2.7-code',

@@ -326,7 +326,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
     ],
-    benchmark: { cbaElo: 1526 }, // gemini-4-carbon-high (LMArena 2026-11-09, preliminary, CI +/-10)
+    benchmark: { cbaElo: 1528 }, // gemini-4-carbon-high (LMArena 2026-12-15)
   },
 
   // Gemini 4 Argon (Stable) - Announced September 30, 2026 (Fairwind-gated); API GA October 13, 2026; DEPRECATED December 1, 2026:
@@ -369,6 +369,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
     ],
+    benchmark: { cbaElo: 1511 }, // gemini-4-neon-xhigh (LMArena 2026-12-15)
   },
 
   // Gemini 4 Hydrogen (Stable) - Released November 12, 2026; everyday coding and agents - on the free tier per the pricing page, Carbon/Argon are not
@@ -386,6 +387,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
     ],
+    benchmark: { cbaElo: 1495 }, // gemini-4-hydrogen-xhigh (LMArena 2026-12-15)
   },
 
 
@@ -408,7 +410,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
     ],
-    benchmark: { cbaElo: 1494 }, // gemini-3.8-flash-high (LMArena 2026-09-30, preliminary, CI +/-5)
+    benchmark: { cbaElo: 1496 }, // gemini-3.8-flash-high (LMArena 2026-12-15)
   },
 
 
@@ -457,7 +459,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
     ],
-    benchmark: { cbaElo: 1483 }, // gemini-3.6-flash-high (LMArena 2026-09-30)
+    benchmark: { cbaElo: 1482 }, // gemini-3.6-flash-high (LMArena 2026-12-15)
   },
 
 
@@ -497,7 +499,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
       { paramId: 'llmVndGeminiUrlContext' },
     ],
-    benchmark: { cbaElo: 1454 }, // gemini-3.5-flash-lite (LMArena 2026-09-30)
+    benchmark: { cbaElo: 1455 }, // gemini-3.5-flash-lite (LMArena 2026-12-15)
   },
 
 
@@ -1206,7 +1208,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
       { paramId: 'llmVndGeminiGoogleSearch' },
     ],
     chatPrice: geminiExpFree, // Free tier only according to pricing page
-    benchmark: { cbaElo: 1453 }, // gemma-4-31b
+    benchmark: { cbaElo: 1452 }, // gemma-4-31b
   },
   {
     hidden: true, // smaller MoE variant

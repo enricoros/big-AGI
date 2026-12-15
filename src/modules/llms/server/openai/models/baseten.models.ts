@@ -45,9 +45,10 @@ const _PS_GlmEffort52: ModelDescriptionSchema['parameterSpecs'] = [{ paramId: 'l
 const _PS_GlmEffort53: ModelDescriptionSchema['parameterSpecs'] = [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }];
 
 const _basetenCurated: Record<string, _BasetenCurated> = {
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214': { pubDate: '20261214', parameterSpecs: _PS_MiscEffortFull }, // same card as -1017; image input, 'none' hard-off (0 reasoning tokens) and 'high' live-verified 2026-12-15
   'deepseek-ai/DeepSeek-V4.1-Flash-1017': { pubDate: '20261017', parameterSpecs: _PS_MiscEffortFull }, // post-training update of V4.1-Flash, same card; image input (OCR) + tools live-verified 2026-10-21
   'deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast': { pubDate: '20261017', parameterSpecs: _PS_MiscEffortFull }, // same weights and precision as -1017; usage omits image tokens (reads images, bills text only)
-  'deepseek-ai/DeepSeek-V4.1-Flash': { pubDate: '20260910', parameterSpecs: _PS_MiscEffortFull }, // V4.1-Flash GA; superseded by -1017 (same card), still on the 0910 weights (hugging_face_id unchanged)
+  'deepseek-ai/DeepSeek-V4.1-Flash': { pubDate: '20260910', parameterSpecs: _PS_MiscEffortFull }, // V4.1-Flash GA; superseded by -1214 (same card), still on the 0910 weights (hugging_face_id unchanged)
   'deepseek-ai/DeepSeek-V4.1-Flash-Fast': { pubDate: '20260910', parameterSpecs: _PS_MiscEffortFull }, // responses report model 'DeepSeek-V4.1-Flash-1017-Fast': served by the -1017 weights
   'deepseek-ai/DeepSeek-V4-Flash-0731': { pubDate: '20260731', parameterSpecs: _PS_MiscEffortFull },
   'deepseek-ai/DeepSeek-V4-Pro-0813': { pubDate: '20260813', parameterSpecs: _PS_MiscEffortFull },

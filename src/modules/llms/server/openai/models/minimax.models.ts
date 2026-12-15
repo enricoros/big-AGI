@@ -43,6 +43,7 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     // Always thinks; omitting reasoning_effort defaults to 'max'.
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'] }],
     chatPrice: { input: 0.80, output: 3.10, cache: { read: 0.05 } },
+    benchmark: { cbaElo: 1458 }, // lmarena: minimax-m4
   },
 
   // M3.1 Flash - efficient open-weight, natively multimodal, 1M context (2026-10-19). The retired 'MiniMax-M3.1-Flash-Preview' name is served as this model
@@ -77,7 +78,7 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
       output: [{ upTo: 512000, price: 1.20 }, { upTo: null, price: 2.40 }],
       cache: { read: [{ upTo: 512000, price: 0.06 }, { upTo: null, price: 0.12 }] },
     },
-    benchmark: { cbaElo: 1444 }, // lmarena: minimax-m3
+    benchmark: { cbaElo: 1432 }, // lmarena: minimax-m3
   },
 
   // M2.7 series - [MiniMax] closed to new users, retires 2026-11-18; gone from the docs model enum and price list. Kept hidden while

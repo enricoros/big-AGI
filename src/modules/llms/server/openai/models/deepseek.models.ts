@@ -53,7 +53,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
     chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card; images billed as input tokens by dimensions
-    benchmark: { cbaElo: 1476 }, // lmarena: DeepSeek-V4.1-Flash-20260910 (Max); no 1214 row yet
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1214 row
   },
   {
     idPrefix: 'deepseek-v4-pro',
@@ -73,7 +73,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
     chatPrice: { input: 1.32, output: 3.96, cache: { read: 0.044 } }, // peak card
-    benchmark: { cbaElo: 1458 }, // lmarena: deepseek-v4-pro (preview-era votes, 54k since 0424; the only 0813 row, -max-20260813, is AutoEval-only at 1465, unranked)
+    benchmark: { cbaElo: 1464 }, // lmarena: deepseek-v4-pro-high-20260813 (ranked, 9.5k votes, 2026-12-15)
   },
   // Retired ids, still accepted: all four route to deepseek-flash (V4.1) and bill at its card. Absent from /models, so
   // these entries are documentation only, and may die without notice.

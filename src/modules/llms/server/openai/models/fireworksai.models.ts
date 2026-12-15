@@ -71,6 +71,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: _PS_Thinking, // 'none' hard-off; low/high/max show no tier order
+    benchmark: { cbaElo: 1412 }, // lmarena: inkling-2-small
     chatPrice: { input: 0.30, output: 1.00, cache: { read: 0.03 } },
   },
   {
@@ -82,7 +83,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     interfaces: IF_CHAT_FN_VISION_REASON,
     // thinking compulsory ('none' 400s); n=6/arm: low ~0.18K chars, high ~0.25K, medium = xhigh = max = Default ~1.7K
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high'] }],
-    benchmark: { cbaElo: 1477 }, // lmarena: glm-5.3-flash
+    benchmark: { cbaElo: 1474 }, // lmarena: glm-5.3-flash
     chatPrice: { input: 0.15, output: 0.50, cache: { read: 0.03 } }, // joined the docs pricing table by 2026-08-31 (was unpriced at launch)
   },
   {
@@ -94,7 +95,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     interfaces: IF_CHAT_FN_REASON, // text-only, like Z.ai's own serving
     // thinking compulsory ('none' -> 400 "thinking-only model"); n=4/arm: low ~0.17K chars, medium = high ~0.25K, xhigh = Default ~5.5K, max ~8.3K
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }],
-    benchmark: { cbaElo: 1487 }, // lmarena: glm-5.3-max
+    benchmark: { cbaElo: 1481 }, // lmarena: glm-5.3-max
     chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.26 } },
   },
   {
@@ -112,11 +113,11 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     idPrefix: 'accounts/fireworks/routers/glm-5p3-spot',
     label: 'GLM 5.3 Spot',
     pubDate: '20260814', // = glm-5p3
-    description: 'Spot serving path for GLM 5.3: same model at 30% lower price, on best-effort capacity that can drop to zero.',
+    description: 'Spot serving path for GLM 5.3: same model at half the price, on best-effort capacity that can drop to zero.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }], // same ladder as glm-5p3 ('none' 400s "thinking-only model")
-    chatPrice: { input: 0.98, output: 3.08, cache: { read: 0.182 } }, // Spot = Standard less 30% (docs: guides/spot-serverless)
+    chatPrice: { input: 0.70, output: 2.20, cache: { read: 0.13 } }, // Spot = half of Standard (pricing page, 2026-12-15)
   },
   {
     // NOTE: listed with supports_image_input=false, yet reads images (live-verified 2026-08-28) - it shares the
@@ -144,6 +145,38 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     hidden: true, // serverless shutdown announced for 2026-11-07 (docs changelog), yet still served and in the pricing table
   },
   {
+    idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash-1214',
+    label: 'DeepSeek V4.1 Flash 1214 (Vision)',
+    pubDate: '20261214', // upstream release; Fireworks listed it the same day
+    description: 'Post-training update of DeepSeek V4.1 Flash (552B multimodal MoE, 1M-token context): parallel tool calls for faster agentic tasks and stronger computer use.',
+    contextWindow: 1_048_576, // 1M
+    interfaces: IF_CHAT_FN_VISION_REASON, // image input live-verified 2026-12-15
+    // 2026-12-15, one arm each: 'none' hard-off (0 reasoning tokens), 'high' reasons - family ladder kept
+    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1214 row
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // not on the pricing page yet (2026-12-15): the -1017 card
+  },
+  {
+    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast',
+    label: 'DeepSeek V4.1 Flash 1214 Ultra-fast (Vision)',
+    pubDate: '20261214', // = deepseek-v4p1-flash-1214
+    description: 'Ultra-fast serving path for DeepSeek V4.1 Flash 1214: same model and quality at 3-6x generation speed, 4x the per-token price.',
+    contextWindow: 1_048_576, // 1M
+    interfaces: IF_CHAT_FN_VISION_REASON, // image input live-verified 2026-12-15; responses name the base model
+    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
+    chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } }, // not on the pricing page yet (2026-12-15): the -1017-ultrafast card
+  },
+  {
+    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot',
+    label: 'DeepSeek V4.1 Flash 1214 Spot (Vision)',
+    pubDate: '20261214', // = deepseek-v4p1-flash-1214
+    description: 'Spot serving path for DeepSeek V4.1 Flash 1214: same model at half the price, on best-effort capacity that can drop to zero.',
+    contextWindow: 1_048_576, // 1M
+    interfaces: IF_CHAT_FN_VISION_REASON,
+    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+  },
+  {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017 (Vision)',
     pubDate: '20261017', // upstream HF release; Fireworks listed it the same day
@@ -152,29 +185,32 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     interfaces: IF_CHAT_FN_VISION_REASON, // image input (OCR) and tool calls live-verified 2026-10-21
     // 2026-10-21, n=2/arm: 'none' hard-off (0 reasoning tokens); low/high/max accepted, gaps within noise on its short traces - family ladder kept
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
-    benchmark: { cbaElo: 1476 }, // lmarena: deepseek-v4.1-flash-20260910-max (0910 checkpoint; no 1017 row)
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1017 row
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // same card as deepseek-v4p1-flash
+    hidden: true, // superseded by -1214 (same card)
   },
   {
     idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast',
     label: 'DeepSeek V4.1 Flash 1017 Ultra-fast (Vision)',
     pubDate: '20261017', // = deepseek-v4p1-flash-1017
-    description: 'Ultra-fast serving path (preview) for DeepSeek V4.1 Flash 1017: same model and quality at 6-8x generation speed, 4x the per-token price.',
+    description: 'Ultra-fast serving path for DeepSeek V4.1 Flash 1017: same model and quality at 3-6x generation speed, 4x the per-token price.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     // 'none' hard-off (0 reasoning tokens); low < medium = xhigh = high < max, Default between high and max
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } },
+    hidden: true, // superseded by -1214-ultrafast
   },
   {
     idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot',
     label: 'DeepSeek V4.1 Flash 1017 Spot (Vision)',
     pubDate: '20261017', // = deepseek-v4p1-flash-1017
-    description: 'Spot serving path for DeepSeek V4.1 Flash 1017: same model at 30% lower price, on best-effort capacity that can drop to zero.',
+    description: 'Spot serving path for DeepSeek V4.1 Flash 1017: same model at half the price, on best-effort capacity that can drop to zero.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.21, output: 0.84, cache: { read: 0.0042 } }, // Spot = Standard less 30% (docs: guides/spot-serverless)
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+    hidden: true, // superseded by -1214-spot
   },
   {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash',
@@ -186,18 +222,18 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     // 2026-09-12, one arm each: 'none' hard-off (0 reasoning tokens); low/high/max accepted - tiers per the native docs, not re-measured here
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } },
-    hidden: true, // superseded by -1017 (same card); still served on the 0910 weights (control-plane HF URL unchanged, changelog: "not affected")
+    hidden: true, // superseded by -1214 (same card); still served on the 0910 weights (control-plane HF URL unchanged, changelog: "not affected")
   },
   {
     idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-spot',
     label: 'DeepSeek V4.1 Flash Spot (Vision)',
     pubDate: '20260910', // = deepseek-v4p1-flash
-    description: 'Spot serving path for DeepSeek V4.1 Flash: same model at 30% lower price, on best-effort capacity that can drop to zero.',
+    description: 'Spot serving path for DeepSeek V4.1 Flash: same model at half the price, on best-effort capacity that can drop to zero.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.21, output: 0.84, cache: { read: 0.0042 } }, // Spot = Standard less 30% (docs: guides/spot-serverless)
-    hidden: true, // superseded by -1017-spot, like its base id
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+    hidden: true, // superseded by -1214-spot, like its base id
   },
   {
     idPrefix: 'accounts/fireworks/models/ember-1',
@@ -218,6 +254,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     interfaces: IF_CHAT_FN_VISION_REASON,
     // 'none' hard-off (0 reasoning tokens); n=2/arm: low ~0.17K tokens, high ~0.44K, max = Default ~1.6K; medium not separable from high
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
+    benchmark: { cbaElo: 1484 }, // lmarena: kimi-k3.1-pro-max
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } },
   },
   {
@@ -228,7 +265,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: _PS_Thinking,
-    benchmark: { cbaElo: 1489 }, // lmarena: kimi-k3-max
+    benchmark: { cbaElo: 1488 }, // lmarena: kimi-k3-max
     chatPrice: { input: 3.00, output: 15.00, cache: { read: 0.30 } },
   },
   {
@@ -251,7 +288,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: null, // not published by Fireworks
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high'] }],
-    benchmark: { cbaElo: 1491 }, // lmarena: qwen3.8-max
+    benchmark: { cbaElo: 1484 }, // lmarena: qwen3.8-max
     chatPrice: { input: 2.00, output: 6.00, cache: { read: 0.25 } },
   },
   {
@@ -284,7 +321,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 512_000, // 500K
     interfaces: IF_CHAT_FN_REASON, // native multimodal upstream, but Fireworks serves it text-only (supports_image_input=false)
     parameterSpecs: _PS_Thinking, // 'adaptive' is also accepted here (Fireworks: "only supported by MiniMax M3"), but it is not an llmVndMiscEffort value
-    benchmark: { cbaElo: 1444 }, // lmarena: minimax-m3
+    benchmark: { cbaElo: 1432 }, // lmarena: minimax-m3
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.06 } },
   },
   {

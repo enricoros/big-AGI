@@ -60,6 +60,7 @@ const _knownNvidiaNIMModels = [
     contextWindow: 1000000, // measured 2026-10-21 (build.nvidia.com advertises 262144)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
     parameterSpecs: _PS_Thinking, // verified 2026-10-21: chat_template_kwargs thinking:false zeroes reasoning_content
+    benchmark: { cbaElo: 1415 - 2 }, // lmarena: nvidia-nemotron-3.5-super-vl-120b-a12b-nvfp4 - 2 (free trial catalog: yield to paid hosts of the same weights - NVIDIA is the native vendor here)
     chatPrice: _freePrice,
     pubDate: '20261015', // harvest: catalog createdDate
   },
@@ -70,7 +71,7 @@ const _knownNvidiaNIMModels = [
     contextWindow: 1000000, // measured 2026-08-17 (build.nvidia.com advertises 1048576)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     parameterSpecs: _PS_Thinking, // verified 2026-08-17: chat_template_kwargs thinking:false zeroes reasoning_content
-    benchmark: { cbaElo: 1348 - 2 }, // lmarena: nvidia-nemotron-3.5-lightning-30b-a3b-nvfp4 - 2 (free trial catalog: yield to paid hosts of the same weights - NVIDIA is the native vendor here)
+    benchmark: { cbaElo: 1351 - 2 }, // lmarena: nvidia-nemotron-3.5-lightning-30b-a3b-nvfp4 - 2 (free trial catalog: yield to paid hosts of the same weights - NVIDIA is the native vendor here)
     chatPrice: _freePrice,
     pubDate: '20260811', // harvest: catalog createdDate
   },
@@ -104,7 +105,7 @@ const _knownNvidiaNIMModels = [
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
     // no _PS_Thinking: verified 2026-08-17 that both chat_template_kwargs thinking:false and enable_thinking:false
     // are ignored here - reasoning_content comes back either way, so a toggle would lie
-    benchmark: { cbaElo: 1426 - 2 }, // lmarena: muse-glimmer - 2 (yield to native vendor)
+    benchmark: { cbaElo: 1425 - 2 }, // lmarena: muse-glimmer - 2 (yield to native vendor)
     chatPrice: _freePrice,
     pubDate: '20260810', // harvest: catalog createdDate
   },
@@ -142,7 +143,7 @@ const _knownNvidiaNIMModels = [
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
     // no _PS_Thinking: chat_template_kwargs thinking:false and enable_thinking:false still return reasoning_content
     // (top-level reasoning_effort low|high still reason, none|max 400) - a toggle would lie
-    benchmark: { cbaElo: 1432 - 2 }, // lmarena: mistral-large-4 - 2 (yield to native vendor)
+    benchmark: { cbaElo: 1425 - 2 }, // lmarena: mistral-large-4 - 2 (yield to native vendor)
     chatPrice: _freePrice,
     pubDate: '20261006', // = mistral.models.ts 'mistral-large-4-0'
   },
@@ -165,7 +166,7 @@ const _knownNvidiaNIMModels = [
     contextWindow: 131072, // measured 2026-07-25 - build.nvidia.com claims 262144 but the endpoint SILENTLY truncates at 131072
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
     parameterSpecs: _PS_Thinking,
-    benchmark: { cbaElo: 1451 - 2 }, // lmarena: gemma-4-31b - 2 (yield to native vendor)
+    benchmark: { cbaElo: 1452 - 2 }, // lmarena: gemma-4-31b - 2 (yield to native vendor)
     chatPrice: _freePrice,
     pubDate: '20260402', // = gemini.models.ts 'gemma-4-31b-it' (actual release; NVIDIA onboarding was later)
   },

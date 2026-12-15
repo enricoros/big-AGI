@@ -64,7 +64,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: IF_K2_7_CODE,
     parameterSpecs: _PS_ReasoningEffortNoOff, // effort low/high/max (default 'high'); thinking off is rejected (HTTP 400)
-    benchmark: { cbaElo: 1489 + 2 }, // same weights as kimi-k3.1-pro
+    benchmark: { cbaElo: 1484 }, // same weights as kimi-k3.1-pro
   },
   {
     idPrefix: 'k3.1-pro-highspeed',
@@ -75,7 +75,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: IF_K2_7_CODE,
     parameterSpecs: _PS_ReasoningEffortNoOff,
-    benchmark: { cbaElo: 1489 + 1 }, // same weights as kimi-k3.1-pro-highspeed
+    benchmark: { cbaElo: 1484 - 1 }, // same weights as kimi-k3.1-pro-highspeed
   },
   {
     idPrefix: 'k3',
@@ -87,7 +87,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     interfaces: IF_K2_7_CODE,
     // effort low/high/max (default 'high'); thinking off is served by K2.8 Preview (no thinking)
     parameterSpecs: _PS_ReasoningEffort,
-    benchmark: { cbaElo: 1489 }, // same weights as kimi-k3
+    benchmark: { cbaElo: 1488 }, // same weights as kimi-k3
   },
   {
     idPrefix: 'k3-256k',
@@ -98,7 +98,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: IF_K2_7_CODE,
     parameterSpecs: _PS_ReasoningEffort,
-    benchmark: { cbaElo: 1489 }, // same weights as kimi-k3
+    benchmark: { cbaElo: 1488 }, // same weights as kimi-k3
   },
   {
     idPrefix: 'kimi-for-coding',
@@ -134,7 +134,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     // zeroes reasoning as on K3, though the docs say thinking cannot be turned off, so keep the Off level
     parameterSpecs: _PS_ReasoningEffort,
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } }, // cache write: default 5m TTL = input price; 1h TTL ($4) never requested
-    benchmark: { cbaElo: 1489 + 2 }, // not available yet, assuming kimi-k3 + 2
+    benchmark: { cbaElo: 1484 }, // kimi-k3.1-pro-max
   },
   {
     idPrefix: 'kimi-k3.1-pro-highspeed',
@@ -146,7 +146,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     interfaces: IF_K2_7_CODE,
     parameterSpecs: _PS_ReasoningEffort, // same constraints as kimi-k3.1-pro (probed 2026-10-23: thinking off zeroes reasoning, effort low < default)
     chatPrice: { input: 4.00, output: 20.00, cache: { read: 0.20 } }, // cache read as listed (same as K3.1 Pro, not 2x); 5m write = input, 1h TTL ($8) never requested
-    benchmark: { cbaElo: 1489 + 1 }, // not available yet, assuming kimi-k3 + 1
+    benchmark: { cbaElo: 1484 - 1 }, // no highspeed row, assuming kimi-k3.1-pro-max - 1
   },
 
   // Kimi K3 - previous-generation 1M-context flagship (native multimodal, always-on thinking at 'max' effort)
@@ -163,7 +163,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     // 'supports_thinking_type: only' and the OpenAPI K3 schema dropping `thinking`, so keep the Off level
     parameterSpecs: _PS_ReasoningEffort,
     chatPrice: { input: 3.00, output: 15.00, cache: { read: 0.30 } }, // cache write: default 5m TTL = input price; 1h TTL ($6) never requested
-    benchmark: { cbaElo: 1489 }, // kimi-k3-max
+    benchmark: { cbaElo: 1488 }, // kimi-k3-max
   },
 
   // Kimi K2.7-code Series - Code-focused flagship (native multimodal, always-on thinking)
