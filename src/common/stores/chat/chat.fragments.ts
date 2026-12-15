@@ -964,6 +964,23 @@ export function filterDocAttachmentFragments(fragments: DMessageAttachmentFragme
   return fragments.filter(fragment => isDocPart(fragment.part));
 }
 
+
+/**
+ * Clears vendor reasoning-continuity sidecars (Gemini `thoughtSignature`, Responses-vendor `reasoningItem`:
+ * metaai, openai, sakanaai, xai) from a fragment's `vendorState`. Use when crossing a context boundary where the original model's
+ * reasoning context is no longer meaningful (e.g. N rays → one merger). NOT for same-model continuation.
+ */
+export function fragmentDropReasoningContinuity<T extends DMessageFragment>(fragment: T): T {
+  if (!('vendorState' in fragment) || !fragment.vendorState) return fragment;
+  const { gemini: _g, metaai: _m, openai: _o, sakanaai: _s, xai: _x, ...rest } = fragment.vendorState;
+  if (!_g && !_m && !_o && !_s && !_x) return fragment;
+  const { vendorState: _vs, ...withoutVendorState } = fragment;
+  return (Object.keys(rest).length > 0
+      ? { ...withoutVendorState, vendorState: rest as DMessageFragmentVendorState }
+      : withoutVendorState
+  ) as T;
+}
+
 /**
  * Updates a fragment with the edited text, ensuring the fragment retains its type and structure.
  * @returns A new fragment with the edited text applied or null if the fragment type isn't handled.
