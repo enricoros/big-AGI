@@ -1,12 +1,13 @@
 import * as React from 'react';
 
-import { FormControl, ListDivider, Switch, Typography } from '@mui/joy';
+import { Box, FormControl, Switch, Typography } from '@mui/joy';
 import CodeIcon from '@mui/icons-material/Code';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import WarningRoundedIcon from '@mui/icons-material/WarningRounded';
 
 import type { DModelDomainId } from '~/common/stores/llms/model.domains.types';
+import { ExpanderSection } from '~/common/components/ExpanderSection';
 import { FormLabelStart } from '~/common/components/forms/FormLabelStart';
 import { FormSelectControl, FormSelectOption } from '~/common/components/forms/FormSelectControl';
 import { ConfirmIconButton } from '~/common/components/ConfirmIconButton';
@@ -34,6 +35,24 @@ const _tokenCountingMethodOptions: FormSelectOption<TokenCountingMethod>[] = [
 ] as const;
 
 
+const _styles = {
+
+  // sub-section content inside an ExpanderSection: stack the form rows with their own rhythm
+  sectionBody: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 2,
+    pt: 1,
+  },
+
+  domainModelSelect: {
+    minWidth: 214,
+    backgroundColor: 'background.popup',
+  },
+
+} as const;
+
+
 function FormControlDomainModel(props: {
   domainId: DModelDomainId,
   title: React.ReactNode,
@@ -49,6 +68,7 @@ function FormControlDomainModel(props: {
     setLlmToAuto: assignDomainModelAuto,
     isLlmAuto: resolvedModelIsAuto,
     autoModelLabel,
+    sx: _styles.domainModelSelect,
   });
 
   return (
@@ -72,7 +92,6 @@ export function AppChatSettingsAI() {
     autoSuggestAttachmentPrompts, setAutoSuggestAttachmentPrompts,
     autoSuggestDiagrams, setAutoSuggestDiagrams,
     autoSuggestHTMLUI, setAutoSuggestHTMLUI,
-    // autoSuggestQuestions, setAutoSuggestQuestions,
     autoTitleChat, setAutoTitleChat,
     tokenCountingMethod, setTokenCountingMethod,
   } = useChatAutoAI();
@@ -93,52 +112,6 @@ export function AppChatSettingsAI() {
 
   return <>
 
-    <FormControlDomainModel
-      domainId='codeApply'
-      title={!showModelIcons ? 'Coding model' : <><CodeIcon color='primary' sx={{ fontSize: 'lg', mr: 0.5, mb: 0.25 }} />Coding model</>}
-      description='Code tasks'
-      tooltip={<>
-        Smart <b>code editing</b> model (must support Tool Calls) with great coding skills and not too slow. Used for:
-        <ul>
-          <li>Diagrams generation</li>
-          <li>HTML UI generation</li>
-          <li>Forward compatibility</li>
-        </ul>
-        Ideally select a Sonnet 3.5-class model.
-      </>}
-    />
-
-    <FormControlDomainModel
-      domainId='fastUtil'
-      title={!showModelIcons ? 'Utility model' : <><EditRoundedIcon color='primary' sx={{ fontSize: 'lg', mr: 0.5, mb: 0.25 }} />Utility model</>}
-      description='Titles, misc tasks'
-      tooltip={<>
-        Lightweight model (must support Tool Calls) used for &quot;fast&quot;, low-cost operations, such as:
-        <ul>
-          <li>Chat title generation</li>
-          <li>Attachment prompts</li>
-          <li>Drawing prompts</li>
-          <li>And more</li>
-        </ul>
-        For chat messages and similar high-quality content, the chat model is used instead.
-      </>}
-    />
-
-    <FormControlDomainModel
-      domainId='imageCaption'
-      title='Vision model'
-      description='Image captioning'
-      tooltip='Vision model used to generate text descriptions of images when the Caption (Text) attachment option is selected.'
-    />
-
-    <FormSelectControl
-      title='Token Counting'
-      tooltip='Controls how tokens are counted for context limits and pricing estimates.'
-      options={_tokenCountingMethodOptions}
-      value={tokenCountingMethod}
-      onChange={setTokenCountingMethod}
-    />
-
     {/* Content Policies*/}
 
     <Typography level='body-sm' endDecorator={
@@ -149,65 +122,128 @@ export function AppChatSettingsAI() {
 
     <BlockTypePoliciesTable />
 
-    <ListDivider inset='gutter'>Automatic AI Functions</ListDivider>
 
-    <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
-      <FormLabelStart title='Chat Auto-Title'
-                      description={autoTitleChat ? 'Auto' : 'Manual only'}
-                      tooltip='[Utility model]  Automatically generates relevant titles for new chat conversations.'
-                      tooltipWarning={!autoTitleChat} />
-      <Switch checked={autoTitleChat} onChange={handleAutoSetChatTitleChange}
-              endDecorator={autoTitleChat ? 'On' : 'Off'}
-              slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
-    </FormControl>
+    {/* Specialized Models */}
 
-    <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
-      <FormLabelStart title='Attachment Prompts'
-                      description={autoSuggestAttachmentPrompts ? 'Guess Actions' : 'Off'}
-                      tooltip={!autoSuggestAttachmentPrompts ? undefined : '[Utility model]  Suggests actions/prompts when attachments are added to the conversation.'} />
-      <Switch checked={autoSuggestAttachmentPrompts} onChange={handleAutoSuggestAttachmentPromptsChange}
-              endDecorator={autoSuggestAttachmentPrompts ? 'On' : 'Off'}
-              slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
-    </FormControl>
+    <div>
+      <ExpanderSection title='Default Models' initialExpanded={false} persistentDivider>
+        <Box sx={_styles.sectionBody}>
+
+          <FormControlDomainModel
+            domainId='codeApply'
+            title={!showModelIcons ? 'Coding model' : <><CodeIcon color='primary' sx={{ fontSize: 'lg', mr: 0.5, mb: 0.25 }} />Coding model</>}
+            description='Code tasks'
+            tooltip={<>
+              Smart <b>code editing</b> model (must support Tool Calls) with great coding skills and not too slow. Used for:
+              <ul>
+                <li>Diagrams generation</li>
+                <li>HTML UI generation</li>
+                <li>Forward compatibility</li>
+              </ul>
+              Ideally select a Sonnet 3.5-class model.
+            </>}
+          />
+
+          <FormControlDomainModel
+            domainId='fastUtil'
+            title={!showModelIcons ? 'Utility model' : <><EditRoundedIcon color='primary' sx={{ fontSize: 'lg', mr: 0.5, mb: 0.25 }} />Utility model</>}
+            description='Titles, misc tasks'
+            tooltip={<>
+              Lightweight model (must support Tool Calls) used for &quot;fast&quot;, low-cost operations, such as:
+              <ul>
+                <li>Chat title generation</li>
+                <li>Attachment prompts</li>
+                <li>Drawing prompts</li>
+                <li>And more</li>
+              </ul>
+              For chat messages and similar high-quality content, the chat model is used instead.
+            </>}
+          />
+
+          <FormControlDomainModel
+            domainId='imageCaption'
+            title='Vision model'
+            description='Image captioning'
+            tooltip='Vision model used to generate text descriptions of images when the Caption (Text) attachment option is selected.'
+          />
+
+          <FormSelectControl
+            title='Token Counting'
+            tooltip='Controls how tokens are counted for context limits and pricing estimates.'
+            options={_tokenCountingMethodOptions}
+            value={tokenCountingMethod}
+            onChange={setTokenCountingMethod}
+          />
+
+        </Box>
+      </ExpanderSection>
+    </div>
 
 
-    <ListDivider inset='gutter'>Auto-augment Messages</ListDivider>
+    {/* Box wrap collapses the ExpanderSection fragment (header + content) into a single
+        parent-grid cell so the surrounding grid gap only applies between sections. */}
+    <div>
+      <ExpanderSection title='Automatic AI Functions' initialExpanded={false} persistentDivider>
+        <Box sx={_styles.sectionBody}>
 
-    <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
-      <FormLabelStart title='Generative Diagrams'
-                      description={autoSuggestDiagrams ? 'Add Diagrams' : 'Off'}
-                      tooltip={!autoSuggestDiagrams ? undefined : '[Coding model]  Automatically creates visual diagrams and flowcharts when the AI detects that a response would be clearer with a visual representation.'} />
-      <Switch checked={autoSuggestDiagrams} onChange={handleAutoSuggestDiagramsChange}
-              endDecorator={autoSuggestDiagrams ? 'On' : 'Off'}
-              slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
-    </FormControl>
+          <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
+            <FormLabelStart title='Chat Auto-Title'
+                            description={autoTitleChat ? 'Auto' : 'Manual only'}
+                            tooltip='[Utility model]  Automatically generates relevant titles for new chat conversations. Highly advised to leave this on.'
+                            tooltipWarning={!autoTitleChat} />
+            <Switch checked={autoTitleChat} onChange={handleAutoSetChatTitleChange}
+                    endDecorator={autoTitleChat ? 'On' : 'Off'}
+                    slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
+          </FormControl>
 
-    <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
-      <FormLabelStart
-        title='Generative UIs'
-        description={autoSuggestHTMLUI ? 'Add HTML' : 'Off'}
-        tooltipWarning={autoSuggestHTMLUI}
-        tooltip={!autoSuggestHTMLUI ? undefined : <>
-          [Coding model] Creates interactive UI components within chat responses when appropriate.
-          <hr />
-          SECURITY WARNING: THIS TURNS ON JS/HTML CODE EXECUTION WITHIN CHAT MESSAGES
-          <hr />
-          ALPHA QUALITY FOR TESTING ONLY. Use at your own risk.
-        </>}
-      />
-      <Switch checked={autoSuggestHTMLUI} onChange={handleAutoSuggestHTMLUIChange}
-              endDecorator={autoSuggestHTMLUI ? <div>On{' '}<WarningRoundedIcon sx={{ cursor: 'pointer', color: 'red' }} /></div> : 'Off'}
-              slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
-    </FormControl>
+          <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
+            <FormLabelStart title='Attachment Prompts'
+                            description={autoSuggestAttachmentPrompts ? 'Guess Actions' : 'Off'}
+                            tooltip={!autoSuggestAttachmentPrompts ? undefined : '[Utility model]  Suggests actions/prompts when attachments are added to the conversation.'} />
+            <Switch checked={autoSuggestAttachmentPrompts} onChange={handleAutoSuggestAttachmentPromptsChange}
+                    endDecorator={autoSuggestAttachmentPrompts ? 'On' : 'Off'}
+                    slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
+          </FormControl>
 
-    {/*<FormControl disabled orientation='horizontal' sx={{ justifyContent: 'space-between' }}>*/}
-    {/*  <FormLabelStart title='Auto Questions'*/}
-    {/*                  description={autoSuggestQuestions ? 'LLM Questions' : 'No'}*/}
-    {/*                  tooltip={<>Vote <Link href='https://github.com/enricoros/big-agi/issues/228' target='_blank'>#228</Link></>} />*/}
-    {/*  <Switch checked={autoSuggestQuestions} onChange={handleAutoSuggestQuestionsChange}*/}
-    {/*          endDecorator={autoSuggestQuestions ? 'On' : 'Off'}*/}
-    {/*          slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />*/}
-    {/*</FormControl>*/}
+          <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
+            <FormLabelStart title='Generative Diagrams'
+                            description={autoSuggestDiagrams ? 'Add Diagrams' : 'Off'}
+                            tooltip={!autoSuggestDiagrams ? undefined : '[Coding model]  Automatically creates visual diagrams and flowcharts when the AI detects that a response would be clearer with a visual representation.'} />
+            <Switch checked={autoSuggestDiagrams} onChange={handleAutoSuggestDiagramsChange}
+                    endDecorator={autoSuggestDiagrams ? 'On' : 'Off'}
+                    slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
+          </FormControl>
+
+          <FormControl orientation='horizontal' sx={{ justifyContent: 'space-between' }}>
+            <FormLabelStart
+              title='Generative UIs'
+              description={autoSuggestHTMLUI ? 'Add HTML' : 'Off'}
+              tooltipWarning={autoSuggestHTMLUI}
+              tooltip={!autoSuggestHTMLUI ? undefined : <>
+                [Coding model] Creates interactive UI components within chat responses when appropriate.
+                <hr />
+                SECURITY WARNING: THIS TURNS ON JS/HTML CODE EXECUTION WITHIN CHAT MESSAGES
+                <hr />
+                ALPHA QUALITY FOR TESTING ONLY. Use at your own risk.
+              </>}
+            />
+            <Switch checked={autoSuggestHTMLUI} onChange={handleAutoSuggestHTMLUIChange}
+                    endDecorator={autoSuggestHTMLUI ? <div>On{' '}<WarningRoundedIcon sx={{ cursor: 'pointer', color: 'red' }} /></div> : 'Off'}
+                    slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />
+          </FormControl>
+
+          {/*<FormControl disabled orientation='horizontal' sx={{ justifyContent: 'space-between' }}>*/}
+          {/*  <FormLabelStart title='Auto Questions'*/}
+          {/*                  description={autoSuggestQuestions ? 'LLM Questions' : 'Off'}*/}
+          {/*                  tooltip={<>Vote <Link href='https://github.com/enricoros/big-agi/issues/228' target='_blank'>#228</Link></>} />*/}
+          {/*  <Switch checked={autoSuggestQuestions} onChange={handleAutoSuggestQuestionsChange}*/}
+          {/*          endDecorator={autoSuggestQuestions ? 'On' : 'Off'}*/}
+          {/*          slotProps={{ endDecorator: { sx: { minWidth: 26 } } }} />*/}
+          {/*</FormControl>*/}
+
+        </Box>
+      </ExpanderSection>
+    </div>
 
   </>;
 }
