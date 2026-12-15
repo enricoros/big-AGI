@@ -45,7 +45,9 @@ export type DAIBlockPolicyStore =
 
 // single source of truth: per-block defaults + the visibility-mask bit baked in
 const _BP_DEFAULTS: Record<DAIBlockTypeId, DAIBlockPolicy & { readonly _showBit: number }> = {
-  'aix.images': { _showBit: 1 << 0, show: true, send: 'send-last-msgs-with:5', store: 'all' },
+  // images are sent whole: a window (last N) changes the request before later reasoning each time it moves, and by the rule
+  // below that reasoning is then dropped (inferred from it, not measured for images)
+  'aix.images': { _showBit: 1 << 0, show: true, send: 'all', store: 'all' },
   // thinking is sent and stored whole: a vendor reuses reasoning only while everything before it goes back unchanged, and
   // OpenAI (GPT-6.2 and later) drops the newest trace too when an older one is missing (kb/modules/LLM-openai-responses.md)
   'aix.thinking': { _showBit: 1 << 1, show: true, send: 'all', store: 'all' },
