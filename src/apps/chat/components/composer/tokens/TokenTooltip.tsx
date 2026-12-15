@@ -57,11 +57,11 @@ export function tokenCountsMathAndMessage(tokenLimit: number | 0, directTokens: 
           message += '\n' +
             `       Input tokens: ${_alignRight(usedInputTokens)}\n` +
             `    Input Price $/M: ${inputPricePerM.toFixed(2).padStart(8)}\n` +
-            `         Input cost: ${('$' + costMin.toFixed(4)).padStart(8)}\n`;
+            `         Input cost: ${formatModelsCost(costMin).padStart(8)}\n`;
           // cold prompt: the cache write rate applies (GPT-5.6+, Anthropic breakpoints)
           const costWrite = getLlmCostForTokens(usedInputTokens, usedInputTokens, chatPricing.cache?.write);
           if (costWrite !== undefined && costWrite > costMin)
-            message += `  Cold (cache write): ${('$' + costWrite.toFixed(4)).padStart(8)}\n`;
+            message += `  Cold (cache write): ${formatModelsCost(costWrite).padStart(8)}\n`;
         }
 
         if (costOutMax !== undefined) {
@@ -69,7 +69,7 @@ export function tokenCountsMathAndMessage(tokenLimit: number | 0, directTokens: 
           message += '\n' +
             `  Max output tokens: ${_alignRight(responseMaxTokens!)}\n` +
             `   Output Price $/M: ${outputPricePerM.toFixed(2).padStart(8)}\n` +
-            `    Max output cost: ${('$' + costOutMax.toFixed(4)).padStart(8)}\n`;
+            `    Max output cost: ${formatModelsCost(costOutMax).padStart(8)}\n`;
         }
 
         if (costMin !== undefined) {

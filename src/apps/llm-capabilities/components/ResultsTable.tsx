@@ -4,6 +4,7 @@ import { Box, Checkbox, Chip, Sheet, Table, Tooltip, Typography } from '@mui/joy
 
 import type { DLLM } from '~/common/stores/llms/llms.types';
 import { LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision, LLM_IF_Outputs_Image, LLM_IF_Tools_WebSearch, getLLMLabel, isLLMHidden } from '~/common/stores/llms/llms.types';
+import { formatModelsCost } from '~/common/util/costUtils';
 
 import type { ProbeOutcome, ProbeResult } from '../probes/probe.types';
 import { PROBE_SCENARIOS } from '../probes/probe.scenarios';
@@ -221,7 +222,7 @@ export function ResultsTable(props: ResultsTableProps) {
                   <Typography level='body-xs'>{maxLatency ? `${maxLatency}ms` : '-'}</Typography>
                 </td>
                 <td>
-                  <Typography level='body-xs'>{hasCost ? `$${sumCost.toFixed(sumCost < 1 ? 4 : 2)}` : '-'}</Typography>
+                  <Typography level='body-xs'>{hasCost ? formatModelsCost(sumCost) : '-'}</Typography>
                 </td>
               </tr>
             );
