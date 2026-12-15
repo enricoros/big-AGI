@@ -131,6 +131,7 @@ const _429_RETRY_DENY_CODES: readonly string[] = [
   'credit_balance_exhausted',            // [OpenAI] no prepaid credits remaining
   'organization_spend_limit_exceeded',   // [OpenAI] org monthly spend limit
   'project_spend_limit_exceeded',        // [OpenAI] project monthly spend limit
+  'api_key_spend_limit_exceeded',        // [OpenAI] API key spend limit
   'organization_usage_limit_exceeded',   // [OpenAI] OpenAI-assigned monthly usage limit
   'enforced_spend_limit_reached',        // [Anthropic] usage tier monthly spend cap
 ];
