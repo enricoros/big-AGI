@@ -21,6 +21,7 @@ Vendor `deepseek` serves `deepseek-flash` and `deepseek-v4-pro` at `https://api.
 - `max_tokens` is optional and limits each inference step. Unset, the vendor's default applies: 8,192 with thinking off (measured, both wires). The adapter sends the model's value or none, never the Anthropic adapter's default.
 - The legacy ids (`deepseek-chat`, `deepseek-reasoner`, `deepseek-v4-flash`, `deepseek-v4-flash-vision-exp`) answer on this wire, with their Chat Completions meaning.
 - `deepseek-v4-pro` reads no images on any wire (it answers about an image it did not see): the model keeps `LLM_IF_HOTFIX_StripImages`.
+- `/models` declares `api_capabilities.anthropic_messages` (2026-12-14): `deepseek-flash` `system_prompt_update: in-history`, `tool_update: addition-only`; `deepseek-v4-pro` `leading-only` for both. What each value permits is not measured.
 
 ## Stream
 
