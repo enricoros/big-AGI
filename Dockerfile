@@ -46,6 +46,18 @@ ENV NEXT_PUBLIC_POSTHOG_KEY=${NEXT_PUBLIC_POSTHOG_KEY}
 ARG NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID
 ENV NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID=${NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID}
 
+# Optional argument to show a Message of the Day banner at build time (see: docs/customizations.md)
+ARG NEXT_PUBLIC_MOTD
+ENV NEXT_PUBLIC_MOTD=${NEXT_PUBLIC_MOTD}
+
+# Optional argument to use a custom PlantUML rendering server at build time
+ARG NEXT_PUBLIC_PLANTUML_SERVER_URL
+ENV NEXT_PUBLIC_PLANTUML_SERVER_URL=${NEXT_PUBLIC_PLANTUML_SERVER_URL}
+
+# Optional argument to stop the app's own requests to big-agi.com at build time ('off') (see: docs/environment-variables.md)
+ARG NEXT_PUBLIC_BIG_AGI_REMOTE_FEEDS
+ENV NEXT_PUBLIC_BIG_AGI_REMOTE_FEEDS=${NEXT_PUBLIC_BIG_AGI_REMOTE_FEEDS}
+
 # Copy development deps and source
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
