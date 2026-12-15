@@ -162,7 +162,7 @@ function WebInputModal(props: {
         Enter web page addresses to import their content.
       </Box>
       <Typography level='body-sm'>
-        Works on most websites and for YouTube videos (e.g., youtube.com/...) the transcript will be imported.
+        Works on most websites.
         {/*You can add up to {MAX_URLS} URLs.*/}
       </Typography>
 
