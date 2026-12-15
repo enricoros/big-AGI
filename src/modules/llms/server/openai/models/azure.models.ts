@@ -21,9 +21,9 @@ const AZURE_FORCE_DISABLE_WEB_SEARCH_TOOL = true;
 /**
  * Azure OpenAI picks the image_generation tool's model by an 'x-ms-oai-image-generation-deployment' request header, which
  * we never send, and has no streaming mode for the tool (#832): the tool cannot work there yet.
- * TODO: flip this to true, or send the header.
+ * TODO: send the header, then flip this to false.
  */
-const AZURE_FORCE_DISABLE_IMAGE_GENERATION_TOOL = false;
+const AZURE_FORCE_DISABLE_IMAGE_GENERATION_TOOL = true;
 
 
 // [Azure]
@@ -153,7 +153,7 @@ export function azureDeploymentToModelDescription(deployment: AzureOpenAIDeploym
   if (AZURE_FORCE_DISABLE_WEB_SEARCH_TOOL && restOfModelDescription.parameterSpecs?.length)
     restOfModelDescription.parameterSpecs = restOfModelDescription.parameterSpecs.filter(({ paramId }) => paramId !== 'llmVndOaiWebSearchContext');
 
-  // Azure hotfix: remove image generation tool disabling if flag is set
+  // Azure hotfix: remove image generation tool if flag is set
   if (AZURE_FORCE_DISABLE_IMAGE_GENERATION_TOOL && restOfModelDescription.parameterSpecs?.length)
     restOfModelDescription.parameterSpecs = restOfModelDescription.parameterSpecs.filter(({ paramId }) => paramId !== 'llmVndOaiImageGeneration');
 
