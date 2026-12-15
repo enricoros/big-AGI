@@ -531,7 +531,7 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
 
       zaiKey = llmsRandomKeyFromMultiKey(zaiKey);
       if (!zaiKey || !zaiHost)
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Missing Z.ai API Key or Host. Add it on the UI (Models Setup) or server side (your deployment).' });
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Missing Z.ai API Key. Add it on the UI (Models Setup).' });
 
       return {
         headers: {
