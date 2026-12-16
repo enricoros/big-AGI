@@ -259,6 +259,8 @@ function _advice(issue: DAixIssue): string | undefined {
     if (status === 402) return 'Check the balance or the plan of the account.';
     if (status === 403) return 'Check what the key is allowed to do, and from which region.';
     if (status === 404) return 'Not found at the service: check the model and the service address.';
+    if (status === 429 && issue.causeCode?.endsWith('-FreeTier')) // [Gemini] a quota id: the same for a used-up limit and a model with none
+      return `The free quota for this model is used up, or there is none. Choose another model, or, if this one worked before, try again ${issue.causeCode.includes('PerDay') ? 'after midnight Pacific time' : 'in a minute'}.`;
     if (status === 429) return _retryIn(issue.retryAfterMs) ?? 'A rate limit or a quota was reached: try again later, or check the plan of the account.';
     if (status >= 500) return _retryIn(issue.retryAfterMs) ?? 'The service is having problems: try again in a moment.';
     return undefined; // 400, 413, 422 and the rest: the service's own words say what to change
