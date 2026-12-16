@@ -1,4 +1,4 @@
-import { aixChatGenerateText_Simple } from '~/modules/aix/client/aix.client';
+import { aifnUtilityText } from '~/modules/aifn/aifnUtilityText';
 
 import { excludeSystemMessages } from '~/common/stores/chat/chat.conversation';
 import { getConversation, useChatStore } from '~/common/stores/chat/store-chats';
@@ -45,7 +45,7 @@ export async function autoConversationTitle(conversationId: string, forceReplace
   try {
 
     // LLM chat-generate call
-    let title = await aixChatGenerateText_Simple(
+    let title = await aifnUtilityText(conversation.messages,
       autoTitleLlmId,
       'You are an AI conversation titles assistant who specializes in creating expressive yet few-words chat titles.',
       `Analyze the given short conversation (every line is truncated) and extract a concise chat title that summarizes the conversation in as little as a couple of words.
