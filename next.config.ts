@@ -163,6 +163,12 @@ let nextConfig: NextConfig = {
       { source: '/preview', destination: 'https://big-agi.com/', permanent: true },
     ];
   },
+  async headers() {
+    return [
+      // Shared chats are unlisted, not searchable. Not a robots.txt Disallow: a blocked page can still be listed, and its noindex is never read
+      { source: '/link/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+    ];
+  },
 
   // Note: disabled to check whether the project becomes slower with this
   // modularizeImports: {
