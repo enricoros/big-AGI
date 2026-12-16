@@ -1,3 +1,4 @@
+import * as z from 'zod/v4';
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 
 import { appRouterEdge } from '~/server/trpc/trpc.router-edge';
@@ -8,10 +9,15 @@ const handlerEdgeRoutes = (req: Request) => fetchRequestHandler({
   router: appRouterEdge,
   req,
   createContext: createTRPCFetchContext,
-  onError:
-    process.env.NODE_ENV === 'development'
-      ? ({ path, error }) => console.error(`\n❌ tRPC-edge failed on ${path ?? 'unk-path'}: ${error.message}`)
-      : undefined,
+  onError: function({ path, error, type }) {
+
+    // -> Error logging: all on DEV, server faults only on PROD
+    if (process.env.NODE_ENV === 'development' || error.code === 'INTERNAL_SERVER_ERROR') {
+      const errorString = error?.cause instanceof z.ZodError ? z.prettifyError(error.cause) : error.message;
+      console.error(`\n❌ tRPC-edge "${path ?? 'unk-path'}" ${type} onError:\n${errorString}`);
+    }
+
+  },
 });
 
 // NOTE: Vercel's Edge runtime has fixed limits, which neither maxDuration nor the project's duration setting changes:

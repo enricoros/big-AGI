@@ -1,3 +1,4 @@
+import * as z from 'zod/v4';
 import { fetchRequestHandler } from '@trpc/server/adapters/fetch';
 
 import { appRouterCloud } from '~/server/trpc/trpc.router-cloud';
@@ -11,9 +12,11 @@ const handlerNodeRoutes = (req: Request) => fetchRequestHandler({
   createContext: createTRPCFetchContext,
   onError: async function({ path, error, type, ctx }) {
 
-    // -> DEV error logging
-    if (process.env.NODE_ENV === 'development')
-      console.error(`❌ tRPC-cloud failed on ${path ?? 'unk-path'}: ${error.message}`);
+    // -> Error logging: all on DEV, server faults only on PROD
+    if (process.env.NODE_ENV === 'development' || error.code === 'INTERNAL_SERVER_ERROR') {
+      const errorString = error?.cause instanceof z.ZodError ? z.prettifyError(error.cause) : error.message;
+      console.error(`\n❌ tRPC-cloud "${path ?? 'unk-path'}" ${type} onError:\n${errorString}`);
+    }
 
     // -> Capture node errors
     await posthogServerSendException(error, undefined, {
