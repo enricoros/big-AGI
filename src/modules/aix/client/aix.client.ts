@@ -31,7 +31,7 @@ import { webGeolocationCached } from '~/common/util/webGeolocationUtils';
 // NOTE: pay particular attention to the "import type", as this is importing from the server-side Zod definitions
 import type { AixAPI_Access, AixAPI_ConnectionOptions_ChatGenerate, AixAPI_Context_ChatGenerate, AixAPI_Model, AixAPIChatGenerate_Request, AixTools_ToolDefinition, AixTools_ToolsPolicy } from '../server/api/aix.wiretypes';
 
-import { aixIssue, aixIssuePlainText } from '../shared/aix.issues';
+import { aixIssue, aixIssueFails, aixIssuePlainText } from '../shared/aix.issues';
 
 import { AixStreamRetry } from './aix.client.retry';
 import { ReassemblerParticleTransforms, ContentReassembler } from './ContentReassembler';
@@ -486,7 +486,7 @@ interface _AixChatGenerateText_Simple {
  * Contract - expects ONLY text/text in/out (e.g. no Tools, no upstream Error messages, no Empty messages):
  * - User aborts are thrown as AbortError
  * - Other issues are thrown as Error
- * - Aix issues (network, model, etc.) that failed the generation (`aix.issue` parts, read with fragmentFailureText) are re-thrown as Error
+ * - Aix issues (network, model, etc.) that failed the generation (`aix.issue` parts, read with fragmentFailureText) are re-thrown as AixIssueThrow, carrying the failed record
  *
  * @throws AbortError if the user aborts the operation
  * @throws Error if there are issues with the LLM Output, the Upstream AI service, the Aix API
@@ -590,8 +590,9 @@ export async function aixChatGenerateText_Simple(
   const errorMessage = llFinal.fragments
     .map(fragmentFailureText)
     .filter(text => text !== null).join('\n');
+  const failedPart = llFinal.fragments.find(f => f.part.pt === 'aix.issue' && aixIssueFails(f.part.issue))?.part;
   if (errorMessage)
-    throw new Error('AIX: Error in response: ' + errorMessage);
+    throw failedPart?.pt === 'aix.issue' ? new AixIssueThrow('AIX: Error in response: ' + errorMessage, failedPart.issue) : new Error('AIX: Error in response: ' + errorMessage);
 
   // throw if the outcome is failed
   if (outcome === 'failed')
