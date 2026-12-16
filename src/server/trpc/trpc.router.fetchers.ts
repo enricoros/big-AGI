@@ -204,8 +204,8 @@ async function _fetchFromTRPC<TBody extends object | undefined | FormData, TOut>
   let debugCleanUrl, debugHost, hiddenHostname: string | undefined;
   try {
     const { protocol, pathname, host, hostname } = new URL(url);
-    // an API key pasted into a host field: a single label holding a long run with digits (names are words, or dotted)
-    hiddenHostname = !hostname.includes('.') && /(?=[a-z0-9]*\d)[a-z0-9]{20,}/.test(hostname) ? hostname : undefined;
+    // an API key pasted into a host field: a single label opening with `sk-` or holding a long run with digits (names are words, or dotted)
+    hiddenHostname = !hostname.includes('.') && /^sk-|(?=[a-z0-9]*\d)[a-z0-9]{20,}/.test(hostname) ? hostname : undefined;
     debugHost = hiddenHostname ? '(hidden: looks like an API key)' : host;
     debugCleanUrl = decodeURIComponent(`${protocol}//${debugHost}${pathname}`);
   } catch {
@@ -261,7 +261,7 @@ async function _fetchFromTRPC<TBody extends object | undefined | FormData, TOut>
   } catch (error: any) {
 
     const errorName: string = error?.name || 'UnknownError';
-    const errorString = safeErrorString(error) || 'unknown fetch error';
+    const errorString = hiddenHostname ? 'fetch failed' : safeErrorString(error) || 'unknown fetch error'; // the runtime's text can quote the URL
 
     // 1. [shall be handled before] AbortError - user cancelled the request, signal?.aborted shall be true, or ResponseAborted in Next.js (when HMR or similar)
     if (['AbortError', 'ResponseAborted'].includes(errorName) /*|| (signal && signal.aborted)*/)
