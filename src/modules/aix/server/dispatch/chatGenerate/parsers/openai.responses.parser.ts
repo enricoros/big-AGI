@@ -94,6 +94,12 @@ function _isSalvageableFailedOutput(output: TResponse['output']): boolean {
   return OpenAIWire_Responses_Items.isKnownOutputItem(lastItem) && lastItem.type === 'message' && lastItem.status === 'completed';
 }
 
+/** Events that end an open part with no `.done` of its own: the next item (xAI runs items in parallel, Sakana closes no part), a cut, a failure */
+const PART_CLOSING_EVENTS: TEventType[] = ['response.output_item.added', 'response.output_item.done', 'response.incomplete', 'response.failed', 'error'];
+
+/** Response fields that settle while it runs: the status and what comes with it, the served tier, the reasoning the API removed, and created_at, which relays restamp */
+const RESPONSE_MOVING_FIELDS = ['status', 'created_at', 'error', 'incomplete_details', 'output', 'usage', 'service_tier', 'tool_usage', 'input_transformations'];
+
 /**
  * We need this just to ensure events are not out of order, as out streaming is progressive
  * and ordered part-by-part.
@@ -163,10 +169,11 @@ class ResponseParserStateMachine {
   }
 
   validateExpectedEventType(eventType: TEventType) {
-    if (!this.#expectedEvents || !this.#expectedEvents.length || this.#expectedEvents.includes(eventType))
-      return true;
+    if (!this.#expectedEvents || eventType === 'keepalive' || this.#expectedEvents.includes(eventType))
+      return;
+    if (PART_CLOSING_EVENTS.includes(eventType))
+      return this.expectEvents(undefined);
     console.warn(`[DEV] AIX: OpenAI Responses: unexpected event type: got ${eventType}, expected one of ${this.#expectedEvents.join(', ')}`);
-    return false;
   }
 
   expectEvents(events: TEventType[] | undefined) {
@@ -176,14 +183,14 @@ class ResponseParserStateMachine {
 
   // Response validation
 
-  setResponse(label: string, response: TResponse, excludeFields: string[] = []) {
+  setResponse(label: string, response: TResponse) {
     if (!this.#response) {
       this.#response = response;
       return false;
     }
-    const diff = _warnIfObjectPropertiesDiffer(this.#response, response, excludeFields);
+    const diff = _warnIfObjectPropertiesDiffer(this.#response, response, RESPONSE_MOVING_FIELDS);
     if (diff)
-      console.warn(`[DEV] AIX: ${label}: response differs:`, { diff, excludedFields: excludeFields });
+      console.warn(`[DEV] AIX: ${label}: response differs:`, { diff });
     return !!diff;
   }
 
@@ -439,8 +446,7 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
         break;
 
       case 'response.completed':
-        // CHANGE of { ..fields.. } expected
-        R.setResponse(eventType, event.response, ['status', 'output', 'usage', 'service_tier', 'tool_usage', 'input_transformations' /*, 'completed_at' (not parsed) */]); // service_tier settles ('auto' -> served tier) and tool_usage fills in along the way
+        R.setResponse(eventType, event.response);
 
         // -> Status: determine stop reason based on streamed content; an 'error' kept before this verdict is dropped: the answer stands (#1288)
         R.takePendingError();
