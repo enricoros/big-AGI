@@ -1843,7 +1843,7 @@ export namespace OpenAIWire_API_Responses {
 
 
   export type Response = z.infer<typeof Response_schema>;
-  export const Response_schema = z.object({
+  const ResponseStrict_schema = z.object({
     object: z.literal('response')
       .or(z.literal('chat.completion')), // [LiteLLM, 2026-01-30] Accept 'chat.completion' for proxy compatibility (should be 'response')
 
@@ -1938,6 +1938,9 @@ export namespace OpenAIWire_API_Responses {
 
   });
 
+  // [Responses-compatible relays] omit these fields, and none is required downstream
+  export const Response_schema = ResponseStrict_schema.partial({ object: true, id: true, created_at: true, model: true });
+
 
   // Response - Streaming Events
 
@@ -1967,7 +1970,7 @@ export namespace OpenAIWire_API_Responses {
   // finishes as failed
   const ResponseFailedEvent_schema = _BaseEvent_schema.extend({
     type: z.literal('response.failed'),
-    response: Response_schema,
+    response: Response_schema.extend({ output: Response_schema.shape.output.default([]) }), // [Responses-compatible relays] can lack output; a completed one without it still fails
   });
 
   // finishes as incomplete

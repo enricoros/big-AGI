@@ -414,7 +414,7 @@ export function createOpenAIResponsesEventParser(rspVendor: AixWire_Vendors.RspV
         R.setResponse(eventType, event.response);
 
         // -> Model
-        pt.setModelName(event.response.model);
+        if (event.response.model) pt.setModelName(event.response.model);
 
         // -> Upstream Handle (for remote control: resume, cancel, delete)
         // Implementation NOTE: we won't uproll sequence numbers for partial resumes - we'll just download the full response
