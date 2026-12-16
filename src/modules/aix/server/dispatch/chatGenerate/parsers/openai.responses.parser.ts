@@ -174,6 +174,7 @@ class ResponseParserStateMachine {
     if (PART_CLOSING_EVENTS.includes(eventType))
       return this.expectEvents(undefined);
     console.warn(`[DEV] AIX: OpenAI Responses: unexpected event type: got ${eventType}, expected one of ${this.#expectedEvents.join(', ')}`);
+    this.expectEvents(undefined); // [Responses-compatible relays] a part may never close: told once, not for every event after it
   }
 
   expectEvents(events: TEventType[] | undefined) {
