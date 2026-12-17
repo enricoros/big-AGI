@@ -11,17 +11,14 @@
 import * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 
-import { Alert, Box, Button, IconButton, Textarea, Typography } from '@mui/joy';
+import { Alert, Box, Button, Typography } from '@mui/joy';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import WarningRoundedIcon from '@mui/icons-material/WarningRounded';
 
-import { CloseablePopup } from '~/common/components/CloseablePopup';
-import { PhSlidersHorizontalIcon } from '~/common/components/icons/phosphor/PhSlidersHorizontalIcon';
-import { TooltipOutlined } from '~/common/components/TooltipOutlined';
+import { ButtonTestPrompt } from '~/common/components/ButtonTestPrompt';
 import { ViewImageRefPartModal } from '~/common/components/modals/ViewImageRefPartModal';
 import { frontendHashString } from '~/common/util/textUtils';
-import { themeZIndexOverMobileDrawer } from '~/common/app.theme';
 
 import type { DT2IEngineAny } from '../t2i.types';
 import { t2iImageGenerateForEngine, t2iImageGenerateRequests } from '../t2i.client.imageGenerate';
@@ -80,17 +77,11 @@ export function T2IEngineTestButtons({ test, disabled }: {
   disabled: boolean;
 }) {
 
-  const [settingsAnchor, setSettingsAnchor] = React.useState<HTMLElement | null>(null);
-
   const isError = test.result?.outcome === 'error';
 
   return <>
 
-    <TooltipOutlined title='Test prompt'>
-      <IconButton size='sm' variant={settingsAnchor ? 'soft' : 'plain'} disabled={disabled} onClick={event => setSettingsAnchor(settingsAnchor ? null : event.currentTarget)}>
-        <PhSlidersHorizontalIcon />
-      </IconButton>
-    </TooltipOutlined>
+    <ButtonTestPrompt title='Test prompt' defaultPrompt={_DEFAULT_PROMPT} prompt={test.prompt} onPromptChange={test.setPrompt} disabled={disabled} />
 
     <Button
       size='sm'
@@ -105,24 +96,6 @@ export function T2IEngineTestButtons({ test, disabled }: {
     >
       {test.running ? 'Testing...' : isError ? 'Retry' : 'Test'}
     </Button>
-
-    <CloseablePopup
-      anchorEl={settingsAnchor}
-      onClose={() => setSettingsAnchor(null)}
-      placement='top-end'
-      minWidth={320}
-      maxWidth={400}
-      zIndex={themeZIndexOverMobileDrawer}
-      sx={_styles.settings}
-    >
-      <Textarea
-        minRows={3}
-        maxRows={8}
-        placeholder={_DEFAULT_PROMPT}
-        value={test.prompt}
-        onChange={event => test.setPrompt(event.target.value)}
-      />
-    </CloseablePopup>
 
   </>;
 }
@@ -177,12 +150,6 @@ export function T2IEngineTestResult({ result }: { result: _TestResult }) {
 const _styles = {
   button: {
     minWidth: 120,
-  },
-  settings: {
-    p: 1.5,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 1.5,
   },
   alert: {
     alignItems: 'flex-start', // icon on the first line

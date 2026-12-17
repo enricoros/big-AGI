@@ -7,6 +7,7 @@ import LinkIcon from '@mui/icons-material/Link';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 import StopRoundedIcon from '@mui/icons-material/StopRounded';
 
+import { ButtonTestPrompt } from '~/common/components/ButtonTestPrompt';
 import { ExpanderSection } from '~/common/components/ExpanderSection';
 import { FormApiKeyFields } from '~/common/components/forms/FormApiKeyFields';
 import { FormChipModelControl, FormChipModelLabels } from '~/common/components/forms/FormChipModelControl';
@@ -27,26 +28,33 @@ import { speexFindVendor } from '../speex.vendors-registry';
 import { speexVendorTypeLabel } from './SpeexEngineSelect';
 
 
-function PreviewButton({ engineId }: { engineId: DSpeexEngineAny['engineId'] }) {
+function PreviewButtons({ engineId }: { engineId: DSpeexEngineAny['engineId'] }) {
+
+  // state - kept when the engine changes, to compare voices on the same text
+  const [text, setText] = React.useState(SPEEX_PREVIEW_TEXT);
 
   // async + cache
   const queryClient = useQueryClient();
   const { isFetching, isError, error, refetch: previewVoice } = useQuery({
     enabled: false, // manual trigger only
-    queryKey: ['speex-preview', engineId],
+    queryKey: ['speex-preview', engineId], // without the text: a key change cancels the query, so typing would stop the speech
     queryFn: async ({ signal }) => {
       const result = await speakText(
-        SPEEX_PREVIEW_TEXT,
+        text.trim() || SPEEX_PREVIEW_TEXT,
         { engineId: engineId },
         { label: 'Engine preview', rpcDisableStreaming: !SPEEX_PREVIEW_STREAM },
         signal,
       );
       if (!result.success && !signal.aborted) throw new Error(result.errorText || 'Preview failed');
+      if (!result.totalChunks) throw new Error('Nothing to speak in the preview text'); // e.g. only symbols, or only a code block
       return result;
     },
   });
 
-  return (
+  return <Box sx={_styles.previewButtons}>
+
+    <ButtonTestPrompt title='Preview text' defaultPrompt={SPEEX_PREVIEW_TEXT} prompt={text} onPromptChange={setText} />
+
     <TooltipOutlined color='danger' title={error?.message ? <div style={{ whiteSpace: 'pre-wrap' }}>{error.message}</div> : false}>
       <Button
         variant={isFetching ? 'soft' : 'outlined'}
@@ -55,12 +63,13 @@ function PreviewButton({ engineId }: { engineId: DSpeexEngineAny['engineId'] }) 
         onClick={() => !isFetching ? previewVoice() : queryClient.cancelQueries({ queryKey: ['speex-preview', engineId] })}
         // disabled={isFetching}
         startDecorator={isFetching ? <StopRoundedIcon /> : <PlayArrowRoundedIcon />}
-        sx={{ ml: 'auto', minWidth: 130 }}
+        sx={{ minWidth: 130 }}
       >
         {isFetching ? 'Speaking...' : isError ? 'Retry' : 'Preview'}
       </Button>
     </TooltipOutlined>
-  );
+
+  </Box>;
 }
 
 
@@ -78,6 +87,12 @@ const _styles = {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'flex-end',
+  },
+  previewButtons: {
+    ml: 'auto',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 1,
   },
   advancedToggle: {
     textDecoration: 'underline',
@@ -187,7 +202,7 @@ export function SpeexConfigureEngineFull(props: {
                 Reset to defaults ...
               </Link>
             )}
-            <PreviewButton engineId={engine.engineId} />
+            <PreviewButtons engineId={engine.engineId} />
           </Box>
 
         </Box>
