@@ -647,6 +647,7 @@ function _prettyGeminiModelName(cutModel: string): string {
     .replace('deep research', 'Deep Research')
     .replace('antigravity', 'Antigravity')
     .replace('nano banana', 'Nano Banana')
+    .replace('omni', 'Omni')
     // size/price variants
     .replace('pro', 'Pro')
     .replace('flash', 'Flash')

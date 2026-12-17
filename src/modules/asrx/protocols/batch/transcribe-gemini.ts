@@ -1,8 +1,8 @@
 /**
  * Gemini batch transcription adapter (gemini-3.5-transcribe).
  *
- * Endpoint: POST {host}/v1beta/interactions - the ONLY working surface: `generateContent` is also
- *           listed, but accepts + bills the audio and returns an empty part (verified 2026-08-28).
+ * Endpoint: POST {host}/v1beta/interactions. `generateContent` transcribes too, with the mode, speakers
+ *           and vocabulary in `generationConfig.audioTranscriptionConfig` (not used here).
  *           Synchronous: the POST completes with the transcript (44-min audio -> ~20s).
  * Access:   isomorphic `geminiAccess` in CSF form (`?key=` + JSON Content-Type only, CORS-verified).
  *           Multi-key (GH #653) is pinned to ONE key for the whole run - a file uploaded under one
