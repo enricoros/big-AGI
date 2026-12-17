@@ -20,7 +20,8 @@
  * Speakers: `mode: {type: 'verbatim', diarization_mode: 'speaker'}` - smart mode 400s with
  *           diarization, and there is no speaker-count hint. Labels never enter the text:
  *           `word_info` annotations on the content item carry `speaker: 'spk:N'` per turn with
- *           start/end indices into it; rebuilt here as 'Speaker N:' turns, like Deepgram and OpenAI.
+ *           start/end positions into it, in UTF-8 bytes; rebuilt here as 'Speaker N:' turns, like
+ *           Deepgram and OpenAI.
  *           Smart mode dropped one speaker's turns on a two-speaker clip where verbatim was complete.
  *           TODO: default to verbatim? smart is the default (gemini.vendor.ts, and the fallback below).
  * Config:   `mode` takes 'smart' | 'verbatim' as plain strings; `language_codes` (BCP-47) and
@@ -191,12 +192,14 @@ export const asrxTranscribeGemini: TranscribeBackendFn<ASRxAccess_Gemini> = asyn
 function _speakerTurns(content: GeminiWire_Content): string | undefined {
   const { text, annotations } = content;
   if (!text || !annotations?.length) return undefined;
+  const utf8 = new TextEncoder().encode(text); // the span positions are UTF-8 bytes
+  const textBetween = (start: number, end?: number) => new TextDecoder().decode(utf8.subarray(start, end)).trim();
   const turns: string[] = [];
   let speaker: string | undefined;
   let cursor = 0;
   for (const span of annotations) {
     if (span.type !== 'word_info' || !span.speaker || span.end_index === undefined || span.end_index <= cursor) continue;
-    const spanText = text.slice(cursor, span.end_index).trim();
+    const spanText = textBetween(cursor, span.end_index);
     cursor = span.end_index;
     if (!spanText) continue;
     if (span.speaker !== speaker) {
@@ -206,7 +209,7 @@ function _speakerTurns(content: GeminiWire_Content): string | undefined {
       turns[turns.length - 1] += ' ' + spanText;
   }
   if (!turns.length) return undefined;
-  const tail = text.slice(cursor).trim();
+  const tail = textBetween(cursor);
   if (tail) turns[turns.length - 1] += ' ' + tail;
   return turns.join('\n\n');
 }
