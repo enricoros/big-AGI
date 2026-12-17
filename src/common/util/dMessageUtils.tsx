@@ -432,8 +432,10 @@ export function prettyTokenStopReason(reason: DMessageGenerator['tokenStopReason
 }
 
 
-const oaiORegex = /gpt-[3-6](?:o|\.\d+)?-|o[1345]-|osb-|chatgpt-[45]o?|gpt-5-chat|computer-use-/;
+const oaiORegex = /gpt-[3-9](?:o|\.\d+)?(?:-|$)|gpt-audio|o[1345]-|osb-|chatgpt-[45]o?|gpt-5-chat|computer-use-/;
 const geminiRegex = /gemini-|gemma-|learnlm-|deep-research-|antigravity-|nano-banana-/;
+// families that many hosts serve, matched on the name after the host's path; 'muse-' without a path has its own rule
+const openFamilyRegex = /^(?:deepseek-(?:v[4-9]|flash)|glm-|hy\d|inkling|k\d|kimi-|laguna-|minimax-|muse-|(?:nvidia-)?nemotron-|qwen|step-\d|codestral|devstral-|magistral-|ministral-|mistral-(?!large)|voxtral-|sonar$)/i;
 
 
 /** Pretty name for a chat model ID - VERY HARDCODED - shall use the Avatar Label-style code instead */
@@ -465,6 +467,7 @@ export function prettyShortChatModelName(model: string | undefined): string {
     return cutModel
       .replace('chatgpt-', 'ChatGPT_')
       .replace('gpt-5-chat-', 'ChatGPT-5 ')
+      .replace('gpt-audio', 'GPT Audio')
       .replace('gpt-', 'GPT_')
       .replace('osb-', 'OSB_')
       // feature variants
@@ -493,18 +496,13 @@ export function prettyShortChatModelName(model: string | undefined): string {
       .replaceAll('-', ' ')
       .replaceAll('_', '-');
   }
+  if (model === 'chat-latest' || model === 'gpt-chat-latest') return 'ChatGPT Instant';
   // [LocalAI?]
   if (model.endsWith('.bin')) return model.slice(0, -4);
-  // [Alibaba]
-  if (model.startsWith('alibaba-qwen-') || model.startsWith('qwen-')) {
-    return model
-      .replace('alibaba-', ' ')
-      .replace('qwen', 'Qwen')
-      .replace('max', 'Max')
-      .replace('plus', 'Plus')
-      .replace('turbo', 'Turbo')
-      .replaceAll('-', ' ');
-  }
+  // [Open-weight families] on their own vendor and on every host; ':' is Ollama's, below
+  const hostedName = model.slice(model.lastIndexOf('/') + 1).replace(/^(?:alibaba-|zai-|(?:moonshotai|qwen|zai)\.)/, '');
+  if (openFamilyRegex.test(hostedName) && !model.includes(':') && !model.startsWith('muse-'))
+    return _prettyOpenFamilyModelName(hostedName);
   // [Anthropic]
   const prettyAnthropic = _prettyAnthropicModelName(model);
   if (prettyAnthropic) return prettyAnthropic;
@@ -561,21 +559,6 @@ export function prettyShortChatModelName(model: string | undefined): string {
       .replaceAll('-', ' ')
       .replace(/(\d+)b\b/i, '$1B'); // '120b' -> '120B'
   }
-  // [Z.ai] GLM family - also handles the 'zai-glm-...' ids exposed by Cerebras
-  if (model.startsWith('glm-') || model.startsWith('zai-glm-')) {
-    return model
-      .replace('zai-', '')
-      .replace('glm-', 'GLM-')
-      .replace('ocr', 'OCR')
-      .replace(/(\d)v/, '$1 V')   // vision suffix: 4.6v → 4.6 V
-      .replace('-flashx', ' FlashX')
-      .replace('-flash', ' Flash')
-      .replace('-airx', ' AirX')
-      .replace('-air', ' Air')
-      .replace('-code', ' Code')
-      .replace(/-x$/, ' X')
-      .replace(/-32b.*$/, ' 32B');
-  }
   // [Cohere] Command / Aya / North families - guarded on Cohere-exclusive shapes (command-a/-r, not bare 'command-'
   // which is a generic word; c4ai/aya/north-mini/tiny-aya are Cohere-only) + the 'cohere/' aggregator form.
   if (model.startsWith('command-a') || model.startsWith('command-r') || model.startsWith('c4ai-') || model.startsWith('north-mini') || model.startsWith('tiny-aya') || model.startsWith('cohere/') || model.startsWith('cohere-')) {
@@ -596,7 +579,7 @@ export function prettyShortChatModelName(model: string | undefined): string {
       .trim();
   }
   // [Sakana.ai] fugu, fugu-ultra, fugu-ultra-v2.0 / -20260615, fugu-max-v1.0 (service prefix already stripped by the auto-label heuristic)
-  if (model === 'fugu' || model.startsWith('fugu-')) {
+  if (model === 'fugu' || model.startsWith('fugu-') || model.startsWith('sakana-namazu')) {
     return model
       .replace(/-20\d{6}$/, '') // strip dated snapshot suffix (e.g. -20260615)
       .split('-').map(s => /^v\d/.test(s) ? s : s.charAt(0).toUpperCase() + s.slice(1)).join(' '); // keep version tokens as-is (v1.1, not V1.1)
@@ -614,6 +597,24 @@ export function prettyShortChatModelName(model: string | undefined): string {
     return subStr.replaceAll('/models/', ' · ').replaceAll(/[_-]/g, ' ');
   }
   return model;
+}
+
+/** 'qwen3.8-27b' -> 'Qwen3.8 27B', 'kimi-k3p1-pro' -> 'Kimi K3.1 Pro', 'nemotron-3-ultra-550b-a55b' -> 'Nemotron 3 Ultra 550B' */
+function _prettyOpenFamilyModelName(name: string): string {
+  const brands: Record<string, string> = { airx: 'AirX', deepseek: 'DeepSeek', flashx: 'FlashX', glm: 'GLM', minimax: 'MiniMax', ocr: 'OCR', vl: 'VL', xs: 'XS' };
+  return name
+    .replace(/(\d)p(\d)/g, '$1.$2') // Fireworks writes 3.1 as 3p1
+    .replace(/(^|-)(v?\d)-(\d)(?=-|$)/, '$1$2.$3') // Mistral writes 5.3 as 5-3
+    .replace(/^nvidia-/i, '')
+    .replace(/^k(?=\d)/i, 'kimi-k')
+    .replace(/-a\d+b(?=-|$)/i, '') // active parameters, next to the total
+    .replace(/-(?:instruct|latest)$/i, '')
+    .split('-')
+    .map(word => brands[word.toLowerCase()]
+      ?? (/^(?:[ekmv]?\d[\d.]*[bktv]?|(?:nv)?fp\d+)$/i.test(word) ? word.toUpperCase() // sizes and versions: 27b, 256k, k3.1, v4, e4b
+        : word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()))
+    .join(' ')
+    .replace(/^GLM (?=\d)/, 'GLM-');
 }
 
 function _prettyGeminiModelName(cutModel: string): string {
