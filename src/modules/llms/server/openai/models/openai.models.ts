@@ -709,10 +709,10 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
       { paramId: 'llmVndOaiCodeInterpreter' },
       { paramId: 'llmForceNoStream' },
     ],
-    chatPrice: { // 2026-08-21 promo (-20% in, -33% out) until 2026-11-30
-      input: [{ upTo: 272000, price: 4 }, { upTo: null, price: 8 }],
-      output: [{ upTo: 272000, price: 20 }, { upTo: null, price: 30 }],
-      cache: { read: [{ upTo: 272000, price: 0.4 }, { upTo: null, price: 0.8 }], write: [{ upTo: 272000, price: 5 }, { upTo: null, price: 10 }] },
+    chatPrice: {
+      input: [{ upTo: 272000, price: 5 }, { upTo: null, price: 10 }],
+      output: [{ upTo: 272000, price: 30 }, { upTo: null, price: 45 }],
+      cache: { read: [{ upTo: 272000, price: 0.5 }, { upTo: null, price: 1 }], write: [{ upTo: 272000, price: 6.25 }, { upTo: null, price: 12.5 }] },
       tools: OAI_PRICE_TOOLS,
     },
     benchmark: { cbaElo: 1485 }, // gpt-5.6-sol-xhigh
