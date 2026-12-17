@@ -260,10 +260,10 @@ export function llmOrtMetaLookup(orModelName: string): OrtVendorLookupResult | u
 }
 
 
-// [Meta AI] The list API is type-blind and the catalog mixes families: 'muse-voice-transcribe-1.0' (speech-to-text on its
-// own /v1/asr endpoints; 404 model_not_found on /v1/responses) and 'sam-3.1' (segmentation: boxes and masks as special-token
-// text on /v1/responses) must never reach the chat picker. Muse Image stays: it is a Responses-API model with image output.
-const _METAAI_NON_CHAT_PREFIXES = ['muse-voice-transcribe-', 'sam-'];
+// The list mixes endpoints without a type field. ASR, live voice and video have their own protocols.
+// SAM returns segmentation tokens. Image needs per-version opt-in: Image 1 works on Responses,
+// Image 2 only on /images (verified 2026-12-17). Never infer that route from a sibling.
+const _METAAI_NON_CHAT_PREFIXES = ['muse-voice-', 'muse-realtime-', 'muse-video-', 'sam-'];
 
 const _METAAI_CONTRIBUTOR_SUFFIX = '-contributor';
 
@@ -345,8 +345,9 @@ export function metaAIModelsToModelDescriptions(wireModels: unknown): ModelDescr
       continue;
     }
 
-    // drop the non-chat families by id (the API gives us nothing else to go by)
     if (_METAAI_NON_CHAT_PREFIXES.some(prefix => model.id.startsWith(prefix)))
+      continue;
+    if (model.id.startsWith('muse-image-') && !_knownMetaAIModels.some(m => model.id === m.idPrefix || model.id.startsWith(m.idPrefix + '-')))
       continue;
 
     // known models get full caps/pricing (a suffixed id of a curated version, e.g. a dated snapshot, prefix-matches it);

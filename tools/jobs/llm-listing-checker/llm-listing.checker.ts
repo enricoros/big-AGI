@@ -101,12 +101,12 @@ const LISTINGS: Listing[] = [
   { label: 'lmstudio', dialect: 'lmstudio', needs: ['BIGAGI_TEST_LMSTUDIO_HOST'], minModels: 0, access: () => _openai('lmstudio', '', _key('BIGAGI_TEST_LMSTUDIO_HOST')) },
   { label: 'localai', dialect: 'localai', needs: ['BIGAGI_TEST_LOCALAI_HOST'], minModels: 0, access: () => _openai('localai', '', _key('BIGAGI_TEST_LOCALAI_HOST')) },
   {
-    // the catalog mixes families and the list has no type field: the transcription id must be filtered out, the image model curated
+    // Meta lists models from several endpoints together, without a type field.
     label: 'metaai', dialect: 'metaai', needs: ['METAAI_API_KEY'], minModels: 1, access: () => _openai('metaai', _key('METAAI_API_KEY')),
     facts: (models, isUncurated) => _holds([
-      [!models.some(m => m.id.startsWith('muse-voice-')), 'the transcription model is dropped'],
+      [!models.some(m => /^(?:muse-(?:voice|realtime|video)-|sam-)/.test(m.id)), 'speech, video and segmentation stay out of chat'],
       [models.some(m => m.id.startsWith('muse-spark-')), 'the Muse Spark family is listed'],
-      [models.filter(m => m.id.startsWith('muse-image-')).every(m => m.interfaces.includes('outputs-image')), 'Muse Image is an image-output model'],
+      [models.filter(m => m.id.startsWith('muse-image-')).every(m => !isUncurated(m.label) && m.interfaces.includes('outputs-image')), 'only curated Responses image models are listed'],
       [models.filter(m => !isUncurated(m.label) && !m.interfaces.includes('outputs-image')).every(m => m.contextWindow !== null), 'every curated chat model carries a context window'],
     ]),
   },

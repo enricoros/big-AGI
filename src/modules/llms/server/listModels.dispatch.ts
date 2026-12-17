@@ -514,8 +514,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
                 .sort(localAIModelSortFn);
 
             case 'metaai':
-              // [Meta AI] ids-only list (created is a constant 0, no type field): caps/pricing/params from the curated
-              // table; the transcription id is filtered out by name, the image model is curated and kept
+              // Meta mixes endpoints in one list. The mapper selects the models usable through Responses.
               return metaAIModelsToModelDescriptions(maybeModels);
 
             case 'mistral':
