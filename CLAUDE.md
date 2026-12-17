@@ -16,8 +16,11 @@ Dev servers may already run on ports 3xxx, started by the user or other agents: 
 The app is single-instance per browser and origin (`src/common/providers/single-tab/`): in browser automation, open a given dev server in one tab only. A second tab gets a `Transfer Here` screen instead of the app, and transferring wipes the first tab.
 
 ```bash
+# First, after every branch switch and in a new worktree: `main` and `dev` have different packages, and the wrong set makes tsc and the tests fail with false 'Cannot find module' errors
+npm install
+
 # Validate - safe while a dev server runs, and far quicker than `next build` for the same checks
-npm run tscheck && npm run lint  # includes npm install
+npm run tscheck && npm run lint  # tscheck includes npm install
 
 # Full build - slow, only when suspecting runtime/bundle issues
 npm run build  # compile+lint+types, stops at the first type-error file; tsc shows all at once
