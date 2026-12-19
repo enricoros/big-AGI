@@ -4,12 +4,16 @@ import type { SxProps } from '@mui/joy/styles/types';
 import { Box, Divider, Typography } from '@mui/joy';
 
 import { InlineTextarea } from '~/common/components/InlineTextarea';
+import { PromptMixerVariables } from '~/modules/promptMixer/promptMixer.variables';
 
 import type { BeamStoreApi } from '../store-beam.hooks';
 import type { GatherInstruction } from './instructions/GatherInstruction';
 import type { FusionFactorySpec } from './instructions/beam.gather.factories';
 import type { Instruction } from './instructions/beam.gather.execution';
 import { useModuleBeamStore } from '../store-module-beam';
+
+
+const supportedMergeVariables = Object.keys(PromptMixerVariables).join(', ');
 
 
 // Editor for a ChatInstruction
@@ -110,6 +114,9 @@ function EditableInstruction(props: {
           label='System Instruction:'
           onEdit={handleEditInstructionItem}
         />
+        <Typography level='body-xs' sx={{ gridColumn: '2 / -1' }}>
+          Supported variables: {supportedMergeVariables}, {'{{N}}'}, and {'{{PrevStepOutput}}'}.
+        </Typography>
       )}
       <EditableChatInstructionPrompt
         isEditable={props.isEditable}
