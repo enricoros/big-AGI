@@ -4,6 +4,7 @@ import type { DModelsService, DModelsServiceId } from '~/common/stores/llms/llms
 import { DLLM, DLLMId, DModelInterfaceV1, LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn } from '~/common/stores/llms/llms.types';
 import { DModelsChangelogVia, llmsChangelogErrorText } from '~/common/stores/llms/llms.changelog';
 import { abortSignalReason } from '~/common/util/abortUtils';
+import { agiCustomId } from '~/common/util/idUtils';
 import { applyModelParameterSpecsInitialValues, DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 import { isLLMChatPricingFree } from '~/common/stores/llms/llms.pricing';
 import { llmsStoreActions } from '~/common/stores/llms/store-llms';
@@ -94,6 +95,14 @@ export async function llmsUpdateModelsForServiceOrThrow(
   if (signal?.aborted)
     throw abortSignalReason(signal);
 
+
+  // the host serves no models list: a distinct outcome, not an empty list - the service keeps its listed models, user
+  // edits and custom models untouched (an empty list would drop them); the setup words it from the access status
+  if (accessStatus?.modelsListUnavailable) {
+    llmsStoreActions().setServiceAccessStatus(service.id, accessStatus);
+    llmsStoreActions().stampServiceDefs(service.id, llmsDefsVersionFor(vendor.id, service.setup));
+    return { models: [] };
+  }
 
   // update the global models store
   const factoryLLMs: ReadonlyArray<DLLM> = models.map(
@@ -271,6 +280,46 @@ export function createDLLMUserClone(sourceLlm: DLLM, cloneLabel: string, cloneVa
     isUserClone: true,
     cloneSourceId: sourceLlm.id,
   };
+}
+
+/**
+ * Creates a custom DLLM for a service: a model the service does not list (e.g. a host with no /v1/models), added by
+ * its Model ID. Capabilities are unknown: chat + function calling, no context/output limits, the vendor's default temperature.
+ *
+ * Persisted shape: `isUserCustom: true` names it; `isUserClone: true` keeps it a user-made model everywhere (kept across
+ * listings, removed with the user models, editable Model ID), in this build and in builds that predate the marker.
+ * The id is opaque and never derived from the Model ID, which stays editable: `<serviceId>::custom-<nanoid>`.
+ */
+export function createDLLMUserCustom(service: Pick<DModelsService, 'id' | 'vId'>, label: string, llmRef: string): DLLM {
+  return {
+    id: `${service.id}::custom-${agiCustomId(10)}` as DLLMId,
+    label,
+    created: 0,
+    updated: 0,
+    description: '',
+    hidden: false,
+
+    contextTokens: null,
+    maxOutputTokens: null,
+    interfaces: [..._fallbackInterfaces],
+    parameterSpecs: [],
+    initialParameters: {
+      llmRef,
+      llmResponseTokens: null,
+      // llmTemperature: unset, as on listed models: not sent, the vendor's default applies
+    },
+
+    sId: service.id,
+    vId: service.vId,
+
+    isUserClone: true,
+    isUserCustom: true,
+  };
+}
+
+/** The custom model of a service that calls this Model ID, if any: one custom model per Model ID and service. */
+export function findDLLMUserCustomByRef(llms: ReadonlyArray<DLLM>, serviceId: DModelsServiceId, llmRef: string): DLLM | undefined {
+  return llms.find(llm => llm.sId === serviceId && llm.isUserCustom === true && llm.initialParameters?.llmRef === llmRef);
 }
 
 /**
