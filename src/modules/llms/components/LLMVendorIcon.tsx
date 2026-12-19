@@ -18,6 +18,7 @@ import { CohereIcon } from '~/common/components/icons/vendors/CohereIcon';
 import { DeepseekIcon } from '~/common/components/icons/vendors/DeepseekIcon';
 import { GeminiIcon } from '~/common/components/icons/vendors/GeminiIcon';
 import { GroqIcon } from '~/common/components/icons/vendors/GroqIcon';
+import { ImagineArtIcon } from '~/common/components/icons/vendors/ImagineArtIcon';
 import { LMStudioIcon } from '~/common/components/icons/vendors/LMStudioIcon';
 import { LocalAIIcon } from '~/common/components/icons/vendors/LocalAIIcon';
 import { MetaAIIcon } from '~/common/components/icons/vendors/MetaAIIcon';
@@ -40,7 +41,8 @@ import { ZAIIcon } from '~/common/components/icons/vendors/ZAIIcon';
  *
  * They are used throughout the app and frequently.
  */
-const vendorIcons: Record<ModelVendorId, React.FunctionComponent<SvgIconProps>> = {
+// 'imagineart' is image-only (no AI service), but its image engine shows the same mark
+const vendorIcons: Record<ModelVendorId | 'imagineart', React.FunctionComponent<SvgIconProps>> = {
   alibaba: AlibabaCloudIcon,
   anthropic: AnthropicIcon,
   azure: AzureIcon,
@@ -50,6 +52,7 @@ const vendorIcons: Record<ModelVendorId, React.FunctionComponent<SvgIconProps>> 
   deepseek: DeepseekIcon,
   googleai: GeminiIcon,
   groq: GroqIcon,
+  imagineart: ImagineArtIcon,
   lmstudio: LMStudioIcon,
   localai: LocalAIIcon,
   metaai: MetaAIIcon,
@@ -73,7 +76,7 @@ const vendorIcons: Record<ModelVendorId, React.FunctionComponent<SvgIconProps>> 
  * @param vendorId - The vendor ID to get the icon for
  * @returns The icon component or undefined if not found
  */
-export function llmsGetVendorIcon(vendorId: ModelVendorId | undefined): React.FunctionComponent<SvgIconProps> {
+export function llmsGetVendorIcon(vendorId: ModelVendorId | 'imagineart' | undefined): React.FunctionComponent<SvgIconProps> {
   return vendorId ? vendorIcons[vendorId] ?? PhRobot : PhRobot;
 }
 

@@ -39,7 +39,8 @@ export interface TextToImageProvider {
   configured: boolean;
 }
 
-type TextToImageVendor = Extract<ModelVendorId, 'azure' | 'openai' | 'localai' | 'googleai' | 'openrouter' | 'xai'>;
+// 'imagineart' is image-only: it has no AI service (ModelVendorId), its engine carries its own key
+type TextToImageVendor = Extract<ModelVendorId, 'azure' | 'openai' | 'localai' | 'googleai' | 'openrouter' | 'xai'> | 'imagineart';
 
 export interface CapabilityTextToImage {
   mayWork: boolean;

@@ -10,7 +10,7 @@
  */
 
 import type { AixParts_InlineImagePart } from '~/modules/aix/server/api/aix.wiretypes';
-import { findModelVendor } from '~/modules/llms/vendors/vendors.registry';
+import { findModelVendor, type ModelVendorId } from '~/modules/llms/vendors/vendors.registry';
 import { findServiceAccessOrThrow } from '~/modules/llms/vendors/vendor.helpers';
 
 import { apiStream } from '~/common/util/trpc.client';
@@ -20,6 +20,7 @@ import type { T2iCreateImageOutput, T2IWire_ImageGenerate_Input } from './protoc
 import type { DT2IEngineAny, T2iGenerateOptions, T2IImageTask } from './t2i.types';
 import { GEMINI_NB3_MODEL_REF, geminiImageModelLabel, geminiImageResolve } from './vendors/gemini/gemini.models';
 import { GPT_IMAGE_AUTO, gptImageClampQuality, gptImageResolveModel } from './vendors/gptimage/gptimage.models';
+import { imagineArtImageModelLabel, imagineArtImageResolveModel, imagineArtResolveAspectRatio } from './vendors/imagineart/imagineart.models';
 import { LOCALAI_IMAGE_AUTO } from './vendors/localai/localai.models';
 import { openRouterImageResolveModel } from './vendors/openrouter/openrouter.models';
 import { t2iFindVendor } from './vendors/vendors.registry';
@@ -148,6 +149,27 @@ export function t2iImageGenerateRequests(
       };
     }
 
+    case 't2i-imagineart': {
+      if (aixInlineImageParts?.length)
+        throw new Error('Image transformation is not yet available with ImagineArt. Please use an OpenAI or Gemini service instead.');
+
+      // one image per generation: fan out, as with OpenRouter
+      const model = imagineArtImageResolveModel(engine.profile.model);
+      const aspectRatio = imagineArtResolveAspectRatio(model, engine.profile.aspectRatio);
+      return {
+        vendorName: 'ImagineArt',
+        requests: _batches<_RequestBody>(count, 1, () => ({
+          api: 'imagineart',
+          generationConfig: {
+            model,
+            prompt: prompt.slice(0, 2000), // the catalog caps prompts at 2000 characters
+            ...(agiProfilePic ? { aspectRatio: '1:1' as const } : aspectRatio && { aspectRatio }),
+          },
+        })),
+        generatorName: imagineArtImageModelLabel(model), // painter = model label (see t2iIsPainterName)
+      };
+    }
+
     default:
       const _exhaustiveCheck: never = engine;
       throw new Error('Unknown T2I engine');
@@ -214,8 +236,13 @@ function _engineAccessOrThrow(engine: DT2IEngineAny): T2IWire_ImageGenerate_Inpu
     return findServiceAccessOrThrow<{}, T2IWire_ImageGenerate_Input['access']>(credentials.serviceId).transportAccess;
 
   const vendor = t2iFindVendor(engine.vendorType);
-  const llmVendor = findModelVendor<object, T2IWire_ImageGenerate_Input['access']>(vendor?.llmVendorId);
-  if (!vendor?.ownKey || !llmVendor)
+  if (!vendor?.ownKey)
+    throw new Error(`No credentials for ${engine.label}`);
+  // an image-only vendor has no AI service: its key builds the access directly
+  if (vendor.ownKey.toAccess)
+    return vendor.ownKey.toAccess(credentials) as T2IWire_ImageGenerate_Input['access'];
+  const llmVendor = findModelVendor<object, T2IWire_ImageGenerate_Input['access']>(vendor.llmVendorId as ModelVendorId);
+  if (!llmVendor || !vendor.ownKey.toServiceSetup)
     throw new Error(`No credentials for ${engine.label}`);
   return llmVendor.getTransportAccess(vendor.ownKey.toServiceSetup(credentials));
 }
