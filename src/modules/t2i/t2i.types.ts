@@ -39,7 +39,7 @@ export type T2IImageTask = { label: string, task: 'upscale', imageSize: '2K' | '
 
 // T2I Vendor Types - image vendors, prefixed so a saved id never reads as an AI service (LLM vendor) id
 
-export type DT2IVendorType = 't2i-openai' | 't2i-azure' | 't2i-localai' | 't2i-openrouter' | 't2i-googleai';
+export type DT2IVendorType = 't2i-openai' | 't2i-azure' | 't2i-localai' | 't2i-openrouter' | 't2i-googleai' | 't2i-imagineart';
 // REMOVED: 'openai' | 'azure' | 'localai' | 'openrouter' | 'googleai' (store v3) - renamed to the t2i-* ids by the store migration to v4
 
 
@@ -70,6 +70,7 @@ interface _TypeMap extends Record<DT2IVendorType, { profile: unknown; credential
   't2i-localai': { profile: DT2IProfileLocalAI; credentials: DCredentialsLLMSService | DCredentialsApiKey };
   't2i-openrouter': { profile: DT2IProfileOpenRouter; credentials: DCredentialsLLMSService | DCredentialsApiKey };
   't2i-googleai': { profile: DT2IProfileGemini; credentials: DCredentialsLLMSService | DCredentialsApiKey };
+  't2i-imagineart': { profile: DT2IProfileImagineArt; credentials: DCredentialsApiKey };
 }
 
 
@@ -108,6 +109,12 @@ export interface DT2IProfileOpenRouter {
 }
 
 /** LocalAI - stable diffusion models behind the OpenAI images endpoint. */
+/** ImagineArt - its own text-to-image models; the aspect ratios are per model (imagineart.models). */
+export interface DT2IProfileImagineArt {
+  model?: string; // Auto = the first model in the curated list
+  aspectRatio?: string; // Auto = the model default; a ratio the model does not take is dropped per request
+}
+
 export interface DT2IProfileLocalAI {
   model?: string; // a model name of the LocalAI server
   size?: LocalAIImageSize;

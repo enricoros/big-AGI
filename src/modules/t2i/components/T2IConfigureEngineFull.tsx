@@ -12,6 +12,7 @@ import { useToggleableBoolean } from '~/common/util/hooks/useToggleableBoolean';
 import type { DT2IEngineAny, DT2IEngineId } from '../t2i.types';
 import { GPTImageSettings } from '../vendors/gptimage/GPTImageSettings';
 import { GeminiSettings } from '../vendors/gemini/GeminiSettings';
+import { ImagineArtSettings } from '../vendors/imagineart/ImagineArtSettings';
 import { LocalAISettings } from '../vendors/localai/LocalAISettings';
 import { OpenRouterSettings } from '../vendors/openrouter/OpenRouterSettings';
 import { t2iAreCredentialsValid, useT2IStore } from '../store-module-t2i';
@@ -62,6 +63,9 @@ function T2IEngineProfilePanel(props: {
       break;
     case 't2i-openrouter':
       panel = <OpenRouterSettings profile={engine.profile} onUpdateProfile={handleUpdateProfile} />;
+      break;
+    case 't2i-imagineart':
+      panel = <ImagineArtSettings profile={engine.profile} onUpdateProfile={handleUpdateProfile} />;
       break;
     default:
       const _exhaustiveCheck: never = engine;

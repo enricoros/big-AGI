@@ -4,6 +4,8 @@ import { GeminiWire_API_Generate_Content } from '~/modules/aix/server/dispatch/w
 import { OpenAIWire_API_Images_Generations } from '~/modules/aix/server/dispatch/wiretypes/openai.wiretypes';
 import { geminiAccessSchema } from '~/modules/llms/server/gemini/gemini.access';
 import { openAIAccessSchema } from '~/modules/llms/server/openai/openai.access';
+import { imagineArtAccessSchema } from '~/modules/llms/server/imagineart/imagineart.access';
+import { IMAGINEART_ASPECT_RATIOS } from '../vendors/imagineart/imagineart.models';
 
 import { T2I_CONTEXT_NAMES } from '../t2i.types';
 
@@ -13,6 +15,7 @@ export type T2IWire_ImageGenerate_OpenAI = z.infer<typeof T2IWire.ImageGenerateO
 export type T2IWire_ImageGenerate_LocalAI = z.infer<typeof T2IWire.ImageGenerateLocalAI_schema>;
 export type T2IWire_ImageGenerate_OpenRouter = z.infer<typeof T2IWire.ImageGenerateOpenRouter_schema>;
 export type T2IWire_ImageGenerate_Gemini = z.infer<typeof T2IWire.ImageGenerateGemini_schema>;
+export type T2IWire_ImageGenerate_ImagineArt = z.infer<typeof T2IWire.ImageGenerateImagineArt_schema>;
 
 
 /**
@@ -95,11 +98,24 @@ export namespace T2IWire {
     t2iContextName: z.enum(T2I_CONTEXT_NAMES),
   });
 
+  /** ImagineArt: asynchronous generation - submit, poll, download (imageGenerate-imagineart) */
+  export const ImageGenerateImagineArt_schema = z.object({
+    api: z.literal('imagineart'),
+    access: imagineArtAccessSchema,
+    generationConfig: z.object({
+      model: z.string(),
+      prompt: z.string().max(2000),
+      aspectRatio: z.enum(IMAGINEART_ASPECT_RATIOS).optional(),
+    }),
+    t2iContextName: z.enum(T2I_CONTEXT_NAMES),
+  });
+
   export const ImageGenerate_input_schema = z.discriminatedUnion('api', [
     ImageGenerateOpenAI_schema,
     ImageGenerateLocalAI_schema,
     ImageGenerateOpenRouter_schema,
     ImageGenerateGemini_schema,
+    ImageGenerateImagineArt_schema,
   ]);
 
 }

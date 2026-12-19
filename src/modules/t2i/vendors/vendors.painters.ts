@@ -17,5 +17,6 @@ export function t2iIsPainterName(generatorName: string | undefined): boolean {
     || generatorName === 'Prodia' // legacy painter
     || generatorName === 'Gemini 2.5 Flash Image (Nano Banana)' // retired OpenRouter painter, still in message history
     || generatorName.startsWith('Nano Banana') // Gemini painters are the model labels
+    || generatorName.startsWith('ImagineArt ') // ImagineArt painters are the model labels
     || OPENROUTER_IMAGE_MODELS.some(m => m.label === generatorName); // OpenRouter painters are the model labels
 }
