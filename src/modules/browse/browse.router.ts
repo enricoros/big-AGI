@@ -14,6 +14,7 @@ import { documentToMarkdown, replaceNode, toAbsoluteUrl } from './browse.markdow
 // configuration
 const DISABLE_FILE_DOWNLOADS = true;
 const WORKER_TIMEOUT = 20 * 1000; // 20 seconds
+const CONNECT_TIMEOUT = 10 * 1000; // 10 seconds - [Probe, 2026-12-21] the endpoint's WebSocket handshake: one that takes the connection and never answers would otherwise hold the function until the platform ends it
 const NEAR_EMPTY_TEXT_CHARS = 200; // less visible text after navigation: a bot challenge or an unrendered app shell
 const SCREENSHOT_TIMEOUT = 8 * 1000; // 8 seconds - a thumbnail is never worth the full protocol ceiling (WORKER_TIMEOUT + 2s)
 const MAX_REQUESTS_PER_CALL = 4; // the client sends 1
@@ -152,6 +153,7 @@ async function workerPuppeteer(
   try {
     browser = await puppeteer.connect({
       browserWSEndpoint,
+      wsOptions: { handshakeTimeout: CONNECT_TIMEOUT },
       // Add default options for better stability
       // defaultViewport: { width: 1024, height: 768 },
       // acceptInsecureCerts: true,
