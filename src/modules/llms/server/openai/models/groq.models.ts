@@ -3,9 +3,6 @@ import { Release } from '~/common/app.release';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { type KnownLink, type KnownModel, formatPubDate, fromManualMapping, llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../../models.mappings';
-
-// --- Groq Model ID inference (auto-derived from _knownGroqModels) ---
-export type LlmsGroqModelId = typeof _knownGroqModels[number]['idPrefix'];
 import { wireGroqModelsListOutputSchema } from '../wiretypes/groq.wiretypes';
 
 
@@ -43,74 +40,57 @@ import { wireGroqModelsListOutputSchema } from '../wiretypes/groq.wiretypes';
 const DEV_DEBUG_GROQ_MODELS = Release.IsNodeDevBuild; // not in staging to reduce noise
 
 
-/**
- * Groq models.
- * - models list: https://console.groq.com/docs/models
- * - pricing: the per-model card PRICING block, e.g. https://console.groq.com/docs/model/openai/gpt-oss-120b (groq.com/pricing is JS-rendered, no table)
- * - deprecations (shutdown dates + replacements): https://console.groq.com/docs/deprecations
- * - updated: 2026-11-05
- */
+const _PS_GptOss: ModelDescriptionSchema['parameterSpecs'] = [
+  { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // Groq refuses 'none'
+];
+
+
+// --- Groq Model ID inference (auto-derived from _knownGroqModels) ---
+export type LlmsGroqModelId = typeof _knownGroqModels[number]['idPrefix'];
+
 type _GroqModelDef = (KnownModel & { pubDate: string }) | KnownLink;
 
 const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
 
-  // Preview Models
   {
     isPreview: true,
     idPrefix: 'meta-models/muse-spark-open',
     label: 'Muse Spark Open (Preview)',
-    pubDate: '20261015', // upstream Muse Spark Open release (as in metaai.models.ts), not the Groq listing date
+    pubDate: '20261015', // = metaai.models.ts 'muse-spark-open'
     description: 'Meta open-weight MoE (816B total, 42B active). Always reasons, tool use, structured outputs, vision (max 5 images). 131K context, 131K max output. ~350 t/s on Groq. Enterprise-only: pricing on request.',
     contextWindow: 131072,
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }, // per docs/reasoning: always reasons ('none' unsupported), default xhigh
+      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }, // per docs/reasoning: thinks always, xhigh by default
     ],
-    // Limited preview on Groq (contact sales): standard API keys do not list it and 400 'model_terms_required' until the org admin accepts its terms
   },
   {
     isPreview: true,
     idPrefix: 'qwen/qwen3.8-27b',
     label: 'Qwen 3.8 · 27B (Preview)',
-    pubDate: '20260805', // upstream Qwen3.8-27B weights release (HF repo createdAt 2026-08-05), not the Groq listing date (20260817)
+    pubDate: '20260805', // the weights' release on HF
     description: 'Qwen3.8 27B by Alibaba Cloud. Multimodal (vision + text, max 3 images / 20MB), frontier-level agentic coding for its size, thinking/instruct modes, tool use. 131K context, 16K max output. ~450 t/s on Groq.',
     contextWindow: 131072,
     maxCompletionTokens: 16384,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] }, // full ladder per docs/reasoning + live-accepted
+      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] }, // per docs/reasoning, and accepted
     ],
-    chatPrice: { input: 0.80, output: 4.00 }, // no cache: prompt caching is gpt-oss-only, despite the list API advertising an input_cache_read rate here
-    benchmark: { cbaElo: 1436 }, // lmarena: qwen3.8-27b
+    chatPrice: { input: 0.80, output: 4.00 }, // no cache: the list's input_cache_read rate for it does not apply
+    benchmark: { cbaElo: 1436 },
   },
   {
     isPreview: true,
     idPrefix: 'minimaxai/minimax-m2.7',
     label: 'MiniMax M2.7 (Preview)',
-    pubDate: '20260318', // upstream MiniMax M2.7 API launch (as in minimax.models.ts); the HF weights followed on 20260409
+    pubDate: '20260318', // = minimax.models.ts 'MiniMax-M2.7'
     description: 'MiniMax M2.7 MoE (229B total, ~10B active). Interleaved thinking for agentic workflows, tool use, coding. 196K context, 131K max output. ~260 t/s on Groq. Enterprise-only: pricing on request.',
     contextWindow: 196608,
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    benchmark: { cbaElo: 1415 }, // lmarena: minimax-m2.7
-    // Enterprise-only on Groq (contact sales): standard API keys 404 it, so the DEV stale check will flag it
+    benchmark: { cbaElo: 1415 },
   },
-
-  // REMOVED MODELS (no longer returned by API):
-  // - (Jan 21, 2026) qwen-qwq-32b, qwen-2.5-32b, qwen-2.5-coder-32b
-  // - (Jan 21, 2026) deepseek-r1-distill-llama-70b, deepseek-r1-distill-qwen-32b
-  // - (Feb 18, 2026) meta-llama/llama-guard-4-12b (removed from docs; shut down Mar 05 -> gpt-oss-safeguard-20b)
-  // - (Apr 02, 2026) meta-llama/llama-4-maverick-17b-128e-instruct (removed from docs and pricing)
-  // - (Jun 26, 2026) moonshotai/kimi-k2-instruct-0905 + moonshotai/kimi-k2-instruct (both removed from docs AND API)
-  // - (Jul 17, 2026) qwen/qwen3-32b, meta-llama/llama-4-scout-17b-16e-instruct (announced Jun 17, shut down Jul 17 -> gpt-oss-120b / qwen3.6-27b)
-  // - (Aug 16, 2026) llama-3.3-70b-versatile, llama-3.1-8b-instant (announced Jun 17, shut down Aug 16 -> gpt-oss-120b or qwen3.6-27b / gpt-oss-20b);
-  //   free/developer tiers only: docs list both as Enterprise (contact sales), standard keys 404
-  // - (Sep 14, 2026) qwen/qwen3.6-27b (-> qwen3.8-27b)
-  // - (Sep 21, 2026) groq/compound, groq/compound-mini (announced Aug 24, no replacement)
-
-
-  // Production Models - OpenAI GPT-OSS
   {
     idPrefix: 'openai/gpt-oss-120b',
     label: 'GPT OSS 120B',
@@ -119,11 +99,9 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     contextWindow: 131072,
     maxCompletionTokens: 65536,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // Groq rejects 'none' on gpt-oss
-    ],
+    parameterSpecs: _PS_GptOss,
     chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.075 } },
-    benchmark: { cbaElo: 1352 }, // lmarena: gpt-oss-120b
+    benchmark: { cbaElo: 1352 },
   },
   {
     isPreview: true,
@@ -134,9 +112,7 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     contextWindow: 131072,
     maxCompletionTokens: 65536,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // Groq rejects 'none' on gpt-oss
-    ],
+    parameterSpecs: _PS_GptOss,
     chatPrice: { input: 0.075, output: 0.30, cache: { read: 0.0375 } },
   },
   {
@@ -147,14 +123,10 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     contextWindow: 131072,
     maxCompletionTokens: 65536,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // Groq rejects 'none' on gpt-oss
-    ],
+    parameterSpecs: _PS_GptOss,
     chatPrice: { input: 0.075, output: 0.30, cache: { read: 0.0375 } },
-    benchmark: { cbaElo: 1318 }, // lmarena: gpt-oss-20b
+    benchmark: { cbaElo: 1318 },
   },
-
-  // (Feb 18, 2026) allam-2-7b (SDAIA) removed from docs and pricing, still returned by API -> deny list
 
 ]);
 
@@ -165,7 +137,7 @@ const groqDenyList: string[] = [
   'playai-tts',
   'canopylabs/orpheus', // TTS models
   'llama-prompt-guard', // Text classification models
-  'allam-2-7b', // SDAIA model, removed from docs and pricing (Feb 2026), API still returns it
+  'allam-2-7b', // gone from the docs and prices, still listed
 ];
 
 export function groqModelFilter(model: { id: string }): boolean {
@@ -193,13 +165,10 @@ export function groqModelToModelDescription(_model: unknown): ModelDescriptionSc
     hidden: true,
   });
 
-  // pubDate fallback: Groq's 'created' is verified real per-model dates (16/17 unique, 2023-2026 spread),
-  // so derive a day-precision pubDate to drive the "new" badge for models without an editorial pubDate.
-  // An editorial pubDate (from _knownGroqModels) always wins.
+  // Groq's 'created' is a real date per model: the pubDate, for the "new" badge, of a model without one
   if (description.pubDate === undefined && description.created)
     description.pubDate = formatPubDate(description.created);
 
-  // prepend [model.owned_by] to the label
   if (model?.owned_by?.length)
     description.label = `[${model.owned_by}] ${description.label}`;
 
@@ -210,20 +179,18 @@ export function groqValidateModelDefs_DEV(apiModelIds: string[]): void {
   if (DEV_DEBUG_GROQ_MODELS) {
     llmDevCheckModels_DEV('Groq', apiModelIds, _knownGroqModels.map(m => m.idPrefix), {
       checkUnknown: false,
-      ignoreStale: ['minimaxai/minimax-m2.7', 'meta-models/muse-spark-open'], // enterprise-only, never lists for standard keys
+      ignoreStale: ['minimaxai/minimax-m2.7', 'meta-models/muse-spark-open'], // Enterprise only
     });
   }
 }
 
 
 export function groqModelSortFn(a: ModelDescriptionSchema, b: ModelDescriptionSchema): number {
-  // sort hidden at the end
   if (a.hidden && !b.hidden)
     return 1;
   if (!a.hidden && b.hidden)
     return -1;
 
-  // sort as per their order in the known models
   const aIndex = _knownGroqModels.findIndex(base => a.id.startsWith(base.idPrefix));
   const bIndex = _knownGroqModels.findIndex(base => b.id.startsWith(base.idPrefix));
   if (aIndex !== -1 && bIndex !== -1)
