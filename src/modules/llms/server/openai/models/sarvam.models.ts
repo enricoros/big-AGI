@@ -18,15 +18,6 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
  * </upkeep> */
 
 
-// configuration
-// [Sarvam, 2026-11-17] Token Factory: Sarvam's own models and open-weight ones on https://api.sarvam.ai/v2, the base URL
-// (there is no /v2/v1). GET /v2/models is public and describes each model: this parser reads it and curates nothing.
-// The older /v1/models lists ids only (2 models): those rows pass through with the id as the label.
-// Not on the listing: prices (INR, https://docs.sarvam.ai/api/getting-started/pricing) and release dates.
-// Reasoning rules: https://docs.sarvam.ai/api/token-factory/models#reasoning. The listing agrees with them and with the API,
-// except for gemma4: listed as not reasoning, it thinks when sent any effort level - it gets no control here.
-
-
 export function sarvamHeuristic(hostname: string): boolean {
   return hostname.includes('api.sarvam.ai');
 }
@@ -42,10 +33,10 @@ const _wireSarvamModelSchema = z.object({
   supports_image_input: z.boolean().nullish(),
   supports_tools: z.boolean().nullish(),      // supports_video_input and supports_audio_input are listed too, not mapped
   beta: z.boolean().nullish(),
-  access: z.string().nullish(),               // 'standard': any key | 'provisioned': listed for every key, a 400 unless enabled for the organisation
+  access: z.string().nullish(),               // 'standard' | 'provisioned'
   reasoning: z.object({                       // null or absent: the model does not reason
     can_disable: z.boolean().nullish(),       // reasoning_effort 'none' turns thinking off
-    efforts: z.array(z.string()).nullish(),   // the reasoning_effort levels taken; glm5.3 and glm5.3-flash 400 on any other
+    efforts: z.array(z.string()).nullish(),   // the reasoning_effort levels taken; glm5.3 and glm5.3-flash 400 on any other, the rest take any
   }).nullish(),
   default_parameters: z.object({
     temperature: z.number().nullish(),        // not mapped: it is what the API applies when a request names none

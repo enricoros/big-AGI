@@ -52,34 +52,23 @@ export function fireworksAIHeuristic(hostname: string) {
 }
 
 
-// Every model Fireworks curates for serverless today returns a `reasoning_content` sibling field on default settings
-// (re-probed 2026-08-17, one arm each) - hence no non-reasoning shape here. Short budgets hide it: the field only
-// materializes once the trace closes, so a truncated completion leaves the reasoning inline in `content`.
+// Every curated model returns a `reasoning_content` field on default settings: no non-reasoning shape here. A short budget
+// hides it: the field comes once the trace closes, so a truncated completion has the reasoning inline in `content`
 const IF_CHAT_FN_REASON = [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning];
 const IF_CHAT_FN_VISION_REASON = [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning];
 
-// [FireworksAI, 2026-08-17] Ladders re-ablated on this host (the 'openai' dialect passthrough; temperature 0, n=3 per arm,
-// read off reasoning_content length + the prompt-token template fingerprint). Binary shape: 'none' cleanly disables thinking
-// (no reasoning_content, the completion collapses to the bare answer) and every other accepted value is one tier - kimi-k3
-// (+ its Fast router), ember-1, minimax-m3, both Nemotrons, hy4-flash and inkling-2-small.
+// on/off: 'none' turns thinking off (no reasoning_content, the bare answer), and every other accepted level is one tier
 const _PS_Thinking: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'high'] },
 ] as const;
 
-// Editorial curation of the serverless-deployable chat models on the 'fireworks' account.
-// The OpenAI-compat /inference/v1/models endpoint returns NO display name, description, or price, so
-// without this every model falls back to the id-derived label (see _prettyModelId) and an "owned_by kind"
-// description. Labels/descriptions/creators are lifted from Fireworks' control-plane API
-// (GET /v1/accounts/fireworks/models/{id}: displayName, description, huggingFaceUrl); Standard-tier prices
-// from https://docs.fireworks.ai/serverless/pricing (input / cached-input / output per 1M tokens); models the
-// docs table omits are priced off their model page (https://app.fireworks.ai/models/fireworks/{id}).
-// Un-curated / future models still render via _prettyModelId + the fromManualMapping '[?]' fallback.
-// Serverless ids 404 intermittently on cold paths - capacity, not a delisting: re-probe before retiring an id.
+// The serverless chat models of the 'fireworks' account, with the name, description and price the list lacks (see <upkeep>).
+// Uncurated ids render through _prettyModelId and the fromManualMapping '[?]' fallback
 const _fireworksKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/qwen4-max',
     label: 'Qwen4 Max (Vision)',
-    pubDate: '20261116', // = alibaba.models.ts 'qwen4-max' (upstream release; the Fireworks listing is 20261123)
+    pubDate: '20261116', // = alibaba.models.ts 'qwen4-max'
     description: 'Alibaba flagship of the Qwen4 series: a ~2.7T-parameter sparse MoE with image input and controllable thinking, for coding and complex agentic tasks.',
     contextWindow: 262_144, // 256K on Fireworks - Alibaba's own serving is 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
@@ -120,12 +109,12 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     // thinking compulsory ('none' 400s); n=6/arm: low ~0.18K chars, high ~0.25K, medium = xhigh = max = Default ~1.7K
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high'] }],
     benchmark: { cbaElo: 1474 }, // lmarena: glm-5.3-flash
-    chatPrice: { input: 0.15, output: 0.50, cache: { read: 0.03 } }, // joined the docs pricing table by 2026-08-31 (was unpriced at launch)
+    chatPrice: { input: 0.15, output: 0.50, cache: { read: 0.03 } },
   },
   {
     idPrefix: 'accounts/fireworks/models/glm-5p3',
     label: 'GLM 5.3',
-    pubDate: '20260814', // = zai.models.ts 'glm-5.3' (upstream release; the Fireworks listing is 20260828)
+    pubDate: '20260814', // = zai.models.ts 'glm-5.3'
     description: 'Z.ai flagship, post-trained on the GLM-5.2 base for frontier coding, cybersecurity and long-horizon agentic work, with a 1M-token context.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_REASON, // text-only, like Z.ai's own serving
@@ -153,18 +142,18 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }], // same ladder as glm-5p3 ('none' 400s "thinking-only model")
-    chatPrice: { input: 0.70, output: 2.20, cache: { read: 0.13 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+    chatPrice: { input: 0.70, output: 2.20, cache: { read: 0.13 } },
   },
   {
-    // NOTE: listed with supports_image_input=false, yet reads images (live-verified 2026-08-28) - it shares the
-    // qwen3p8-max deployment, so Vision is declared explicitly here. Alibaba's own serving of these weights is text-only.
+    // NOTE: listed with supports_image_input=false, yet reads images (probed) - it shares the qwen3p8-max deployment, so
+    // Vision is declared explicitly here. Alibaba's own serving of these weights is text-only.
     idPrefix: 'accounts/fireworks/models/qwen3p8-2p4t-a95b',
     label: 'Qwen3.8 2.4T-A95B (Vision)',
     pubDate: '20260812',
     description: 'Open-weights release of the Qwen3.8 flagship: 2.4T sparse MoE with ~95B active parameters, built for multi-day coding runs and self-improving research.',
     contextWindow: 262_144, // 256K - the native window; Alibaba's own serving extends it to 1M, Fireworks does not
     interfaces: IF_CHAT_FN_VISION_REASON,
-    // [2026-08-17] unlike Alibaba's own serving, 'none' works (drops the thinking template); low ~0.9K chars, medium ~1.5K, high = xhigh = max = Default ~7K -> Off/Low/High
+    // unlike Alibaba's own serving, 'none' works (drops the thinking template); low ~0.9K chars, medium ~1.5K, high = xhigh = max = Default ~7K -> Off/Low/High
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high'] }],
     chatPrice: { input: 2.00, output: 6.00, cache: { read: 0.25 } },
   },
@@ -183,14 +172,14 @@ const _fireworksKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash-1214',
     label: 'DeepSeek V4.1 Flash 1214 (Vision)',
-    pubDate: '20261214', // upstream release; Fireworks listed it the same day
+    pubDate: '20261214',
     description: 'Post-training update of DeepSeek V4.1 Flash (552B multimodal MoE, 1M-token context): parallel tool calls for faster agentic tasks and stronger computer use.',
     contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON, // image input live-verified 2026-12-15
-    // 2026-12-15, one arm each: 'none' hard-off (0 reasoning tokens), 'high' reasons - family ladder kept
+    interfaces: IF_CHAT_FN_VISION_REASON, // image input probed
+    // one arm each: 'none' hard-off (0 reasoning tokens), 'high' reasons - family ladder kept
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
-    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1214 row
-    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // not on the pricing page yet (2026-12-15): the -1017 card
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, off the latest board; no 1214 row
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // not on the pricing page: the -1017 card
   },
   {
     idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast',
@@ -198,9 +187,9 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     pubDate: '20261214', // = deepseek-v4p1-flash-1214
     description: 'Ultra-fast serving path for DeepSeek V4.1 Flash 1214: same model and quality at 3-6x generation speed, 4x the per-token price.',
     contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON, // image input live-verified 2026-12-15; responses name the base model
+    interfaces: IF_CHAT_FN_VISION_REASON, // image input probed; responses name the base model
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } }, // not on the pricing page yet (2026-12-15): the -1017-ultrafast card
+    chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } }, // not on the pricing page: the -1017-ultrafast card
   },
   {
     idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot',
@@ -210,18 +199,18 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } },
   },
   {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017 (Vision)',
-    pubDate: '20261017', // upstream HF release; Fireworks listed it the same day
+    pubDate: '20261017', // upstream HF release
     description: 'Post-training update of DeepSeek V4.1 Flash (552B multimodal MoE, 1M-token context): stronger reasoning, coding, agentic and visual results with shorter outputs.',
     contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON, // image input (OCR) and tool calls live-verified 2026-10-21
-    // 2026-10-21, n=2/arm: 'none' hard-off (0 reasoning tokens); low/high/max accepted, gaps within noise on its short traces - family ladder kept
+    interfaces: IF_CHAT_FN_VISION_REASON, // image input (OCR) and tool calls probed
+    // n=2/arm: 'none' hard-off (0 reasoning tokens); low/high/max accepted, gaps within noise on its short traces - family ladder kept
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
-    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1017 row
+    benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, off the latest board; no 1017 row
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // same card as deepseek-v4p1-flash
     hidden: true, // superseded by -1214 (same card)
   },
@@ -245,17 +234,17 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } },
     hidden: true, // superseded by -1214-spot
   },
   {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash',
     label: 'DeepSeek V4.1 Flash (Vision)',
-    pubDate: '20260910', // V4.1-Flash GA (upstream release; Fireworks listed it the same day)
+    pubDate: '20260910', // V4.1-Flash GA
     description: 'DeepSeek multimodal MoE (552B, 8B active on input) with native image input and a 1M-token context; ahead of V4 Pro on agentic benchmarks at a fraction of the price.',
     contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON, // image input live-verified 2026-09-12
-    // 2026-09-12, one arm each: 'none' hard-off (0 reasoning tokens); low/high/max accepted - tiers per the native docs, not re-measured here
+    interfaces: IF_CHAT_FN_VISION_REASON, // image input probed
+    // one arm each: 'none' hard-off (0 reasoning tokens); low/high/max accepted - tiers per the native docs, not re-measured here
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } },
     hidden: true, // superseded by -1214 (same card); still served on the 0910 weights (control-plane HF URL unchanged, changelog: "not affected")
@@ -268,7 +257,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } }, // Spot = half of Standard (pricing page, 2026-12-15)
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } },
     hidden: true, // superseded by -1214-spot, like its base id
   },
   {
@@ -284,7 +273,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/kimi-k3p1-pro',
     label: 'Kimi K3.1 Pro (Vision)',
-    pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro' (upstream release; the Fireworks listing is 20261102)
+    pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro'
     description: 'Moonshot AI flagship post-trained from Kimi K3 with large-scale joint RL: 2.8T MoE (104B active) with native image input and a 1M-token context, for coding and agentic work.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
@@ -296,7 +285,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/kimi-k3',
     label: 'Kimi K3 (Vision)',
-    pubDate: '20260716', // = moonshot.models.ts 'kimi-k3' (upstream release; the Fireworks listing was 20260719)
+    pubDate: '20260716', // = moonshot.models.ts 'kimi-k3'
     description: 'Moonshot AI 2.8T-parameter flagship on Kimi Delta Attention, with native visual understanding and a 1M-token context for long-horizon coding and reasoning.',
     contextWindow: 1_048_576, // 1M
     interfaces: IF_CHAT_FN_VISION_REASON,
@@ -315,8 +304,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     chatPrice: { input: 4.50, output: 22.50, cache: { read: 0.45 } },
   },
   {
-    // Image input works as of 2026-08-28 (live-verified), reversing the 2026-08-17 probe where the endpoint answered
-    // "This model does not support image inputs". Same deployment as qwen3p8-2p4t-a95b (same HF repo, price, ladder).
+    // reads images (probed). Same deployment as qwen3p8-2p4t-a95b (same HF repo, price, ladder)
     idPrefix: 'accounts/fireworks/models/qwen3p8-max',
     label: 'Qwen3.8 Max (Vision)',
     pubDate: '20260719',
@@ -352,7 +340,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/minimax-m3',
     label: 'MiniMax M3',
-    pubDate: '20260601', // = minimax.models.ts 'MiniMax-M3' (upstream release, not the Fireworks listing)
+    pubDate: '20260601', // = minimax.models.ts 'MiniMax-M3'
     description: 'MiniMax 428B MoE (23B active) with Sparse Attention for efficient long context, tuned for long-horizon agentic coding and cowork.',
     contextWindow: 512_000, // 500K
     interfaces: IF_CHAT_FN_REASON, // native multimodal upstream, but Fireworks serves it text-only (supports_image_input=false)
@@ -363,7 +351,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/nemotron-3-ultra-nvfp4',
     label: 'NVIDIA Nemotron 3 Ultra NVFP4',
-    pubDate: '20260604', // = nvidianim.models.ts 'nvidia/nemotron-3-ultra-550b-a55b' (NVIDIA HF card: 'Release Date: 06/04/2026 via Hugging Face'; the Computex announce was 06-01, weights and NIM followed on 06-04)
+    pubDate: '20260604', // = nvidianim.models.ts 'nvidia/nemotron-3-ultra-550b-a55b' (NVIDIA HF card: 'Release Date: 06/04/2026 via Hugging Face')
     description: 'NVIDIA frontier-scale hybrid LatentMoE (550B params, 55B active) interleaving Mamba-2 and MoE layers, for multi-step agents and long-context reasoning.',
     contextWindow: 262_144, // 256K
     interfaces: IF_CHAT_FN_REASON,
@@ -373,7 +361,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     hidden: true, // serverless shutdown announced for 2026-11-07 (docs changelog), yet still served and in the pricing table
   },
   {
-    // Nexus Auto (formerly FireRouter, listed kind 'ROUTER'): each user turn goes to the open model predicted to handle it at the
+    // Nexus Auto (listed kind 'ROUTER'): each user turn goes to the open model predicted to handle it at the
     // lowest cost (closed models only with an x-anthropic-api-key / x-openai-api-key header, which we do not send); the response
     // 'model' names the server. Billed at the serving model's rate, hence no chatPrice. No effort spec: 'none' is not honored.
     idPrefix: 'auto',
@@ -384,9 +372,7 @@ const _fireworksKnownModels = llmsDefineManualMappings([
   },
 ]);
 
-const _fireworksDenyListContains: string[] = [
-  // 'kimi-k2p5', // deprecated 2026-06-16 (Fireworks control-plane deprecationDate); still listed serverless but retired, and absent from the pricing table
-];
+const _fireworksDenyListContains: string[] = [];
 
 // Exact ids that /inference/v1/models still returns although serving is gone (generation 404s, absent from the docs pricing table),
 // or that still serve but are not offered (legacy aliases, retired models behind an old router).
@@ -401,9 +387,8 @@ const _fireworksDenyListExact: string[] = [
 ];
 
 
-// Fireworks slugs use 'p' as a decimal point (llama-v3p1 = v3.1, glm-5p2 = 5.2) and the OpenAI-compat API
-// returns no display name, so we synthesize one from the id. Known acronyms/creators are cased explicitly;
-// version/size tokens (v4, 5.2, 120b) are uppercased; everything else is Title-cased.
+// A label from the id: known acronyms and creators cased explicitly, version and size tokens (v4, 5.2, 120b) uppercased,
+// the rest Title-cased
 const _FW_ACRONYMS = new Set(['glm', 'gpt', 'oss', 'ai', 'llm', 'moe', 'vl', 'hf']);
 const _FW_WORDCASE: Record<string, string> = { deepseek: 'DeepSeek', kimi: 'Kimi', qwen: 'Qwen', llama: 'Llama', mixtral: 'Mixtral', mistral: 'Mistral' };
 
@@ -441,9 +426,7 @@ function _prettyModelId(id: string, isVision: boolean): string {
 }
 
 
-// Fallback description for un-curated models. The API has no marketing text, so we keep it clean and
-// generic rather than exposing the raw enum ("fireworks `HF_BASE_MODEL` type."). Curated models in
-// _fireworksKnownModels override this with an editorial description.
+// Description of uncurated models, by kind, rather than the raw enum ("fireworks `HF_BASE_MODEL` type.")
 function _fireworksGenericDescription(kind: string | undefined): string {
   switch (kind) {
     case 'HF_BASE_MODEL': return 'Open-weights model served on Fireworks AI.';
@@ -492,16 +475,10 @@ export function fireworksAIModelsToModelDescriptions(wireModels: unknown): Model
         description,
         contextWindow,
         interfaces,
-        // parameterSpecs: ...
-        // maxCompletionTokens: ...
-        // benchmark: ...
-        // chatPrice,
         hidden: false,
       });
 
-      // pubDate fallback: Fireworks' 'created' is verified real per-model release/index dates (unique,
-      // 2024-2026 spread, not a constant), so derive a day-precision pubDate to drive the "new" badge for
-      // models without an editorial pubDate. An editorial pubDate (from _fireworksKnownModels) always wins.
+      // no curated pubDate: `created`, a real per-model date, at day precision
       if (md.pubDate === undefined && md.created)
         md.pubDate = formatPubDate(md.created);
 

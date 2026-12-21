@@ -25,25 +25,17 @@ export function chutesAIHeuristic(hostname: string) {
 }
 
 
-// [ChutesAI] Models List API schema - as observed at https://llm.chutes.ai/v1/models (2026-04-16)
-// Only `id` is required; all other fields are optional so per-item safeParse tolerates partial payloads.
-// 2026-08-17: every observed field name unchanged, except `premium` which no row carries (possibly non-TEE-only -
-// unverified); two unparsed additions (`chute_id`, `supported_sampling_parameters`).
-// A keyless caller gets only the 14 confidential-compute '-TEE' rows, not the full catalog, so that pass
-// could not check the non-TEE rows. Two of those 14 carry no modality/feature/context_length fields at all
-// (only `max_model_len`) - the reason nothing here may be assumed present.
-// `created` is a per-instance re-stamp, not a release or listing date: two keyless fetches 10 min apart on
-// 2026-08-17 moved it on 12/14 rows (Mistral-Nemo-2407 read 'minutes ago' both times). Same churn class as TogetherAI.
+// Only `id` is required, and an item that fails is skipped alone: some rows carry no modality, feature or context_length
+// field, only max_model_len
 const _wireChutesAIModelItemSchema = z.object({
 
-  id: z.string(), // only strictly required field
+  id: z.string(),
   object: z.string().nullish(),
   created: z.number().nullish(),
   owned_by: z.string().nullish(),
   root: z.string().nullish(),
   parent: z.string().nullish(),
 
-  // ChutesAI specific fields
   max_model_len: z.number().nullish(),   // legacy - prefer context_length
   context_length: z.number().nullish(),  // current field name
   max_output_length: z.number().nullish(),
@@ -51,7 +43,6 @@ const _wireChutesAIModelItemSchema = z.object({
   premium: z.boolean().nullish(),
   confidential_compute: z.boolean().nullish(),
 
-  // modalities and capabilities
   input_modalities: z.array(z.string()).nullish(),   // ['text', 'image', 'video']
   output_modalities: z.array(z.string()).nullish(),  // ['text']
   supported_features: z.array(z.string()).nullish(), // ['json_mode', 'tools', 'structured_outputs', 'reasoning']
@@ -69,40 +60,32 @@ const _wireChutesAIListOutputSchema = z.object({
   data: z.array(z.unknown()),
 });
 
-const _chutesKnownModels = llmsDefineManualMappings([
-  // NOTE: we don't need manual patching as we have enough info for now
-]);
+const _chutesKnownModels = llmsDefineManualMappings([]);
 
-const _chutesDenyListContains: string[] = [
-  // nothing to deny for now
-] as const;
+const _chutesDenyListContains: string[] = [] as const;
 
 
 function _prettyModelId(id: string): string {
-  // example: "chutesai/Llama-4-Scout-17B-16E-Instruct" => "ChutesAI · Llama 4 Scout 17B 16E Instruct"
-  // example: "deepseek-ai/DeepSeek-R1" => "Deepseek AI · DeepSeek R1"
-  // example: "unsloth/Llama-3.2-1B-Instruct" => "Unsloth · Llama 3.2 1B Instruct"
-
+  // 'unsloth/Llama-3.2-1B-Instruct' => 'Unsloth · Llama 3.2 1B Instruct'
   return id
-    .replaceAll(/[_-]/g, ' ') // replace underscores or dashes with spaces
-    .replace('/', ' · ') // turn the first "/" into " · "
+    .replaceAll(/[_-]/g, ' ')
+    .replace('/', ' · ')
     .split(' ')
     .map(piece => {
-      // Handle special cases like version numbers
-      if (piece.match(/^\d+(\.\d+)*$/)) return piece; // keep version numbers as-is
+      if (piece.match(/^\d+(\.\d+)*$/)) return piece;
       if (piece.toLowerCase() === 'ai') return 'AI';
       if (piece.toLowerCase() === 'v1' || piece.toLowerCase() === 'v2' || piece.toLowerCase() === 'v3') return piece.toUpperCase();
       return serverCapitalizeFirstLetter(piece);
     })
     .join(' ')
-    .replace('Deepseek AI · DeepSeek', 'Deepseek AI · ') // special case for Deepseek
+    .replace('Deepseek AI · DeepSeek', 'Deepseek AI · ')
     .trim();
 }
 
 
 export function chutesAIModelsToModelDescriptions(wireModels: unknown): ModelDescriptionSchema[] {
 
-  // tolerant top-level unwrap: accept `{ data: [...] }`, a plain array, or anything at all (fall back to [])
+  // accepts `{ data: [...] }` or a plain array; anything else is an empty list
   let rawItems: unknown[] = [];
   try {
     if (Array.isArray(wireModels)) {
@@ -119,34 +102,29 @@ export function chutesAIModelsToModelDescriptions(wireModels: unknown): ModelDes
   const descriptions: ModelDescriptionSchema[] = [];
 
   for (const rawItem of rawItems) {
-    // per-item safeParse: one bad entry never crashes the rest
     const { data: model, error } = _wireChutesAIModelItemSchema.safeParse(rawItem);
     if (error || !model?.id) {
       if (error) console.warn('[DEV] chutesAI: skipping invalid model entry', z.prettifyError(error));
       continue;
     }
 
-    // deny-list filter
     if (_chutesDenyListContains.some(contains => model.id.includes(contains)))
       continue;
 
-    // skip non-text-output models (image/video generation): they would masquerade as chat here
+    // image and video generators would show as chat
     if (model.output_modalities?.length && !model.output_modalities.includes('text'))
       continue;
 
     try {
-      // label / description
       const label = _prettyModelId(model.id);
       const ownerStr = model.owned_by ? serverCapitalizeFirstLetter(model.owned_by) : '';
       const quantStr = model.quantization ? ` (${model.quantization})` : '';
       const description = `${ownerStr || 'Model'}${quantStr} via ChutesAI.`;
 
-      // context window: prefer explicit `context_length`, legacy `max_model_len`, else null (never a guess)
-      // no '[?]' marker (evaluated 2026-08-14): API-characterized (output_modalities drop above) - see llmsLabelUncurated
+      // API value or null, never a guess; no '[?]' marker: the output_modalities filter proves chat (llmsLabelUncurated)
       const contextWindow = model.context_length || model.max_model_len || null;
       const maxCompletionTokens = model.max_output_length || undefined;
 
-      // interfaces: derive from actual fields rather than assume
       const inputMods = model.input_modalities || [];
       const features = model.supported_features || [];
 
@@ -159,8 +137,8 @@ export function chutesAIModelsToModelDescriptions(wireModels: unknown): ModelDes
         interfaces.push(LLM_IF_OAI_Json);
       if (features.includes('reasoning'))
         interfaces.push(LLM_IF_OAI_Reasoning);
-      // pricing: USD per million tokens (already in the units we want).
-      // Only emit chatPrice when BOTH prompt and completion are finite numbers - do not invent 'free' for unreported values.
+
+      // a price only when both prompt and completion are numbers: an unreported price is not 'free'
       const promptP = model.pricing?.prompt;
       const completionP = model.pricing?.completion;
       const cacheReadP = model.pricing?.input_cache_read;
@@ -193,12 +171,12 @@ export function chutesAIModelsToModelDescriptions(wireModels: unknown): ModelDes
         hidden: false,
       }));
     } catch (err) {
-      // defensive: never let a single model's processing crash the whole list
+      // one model's error never empties the list
       console.warn('[DEV] chutesAI: skipping model due to mapping error', model.id, err);
     }
   }
 
-  // Sort by `created` (a per-instance re-stamp, so this is refresh order, not age), then by id
+  // newest `created` first: refresh order, not age
   return descriptions.sort((a, b) => {
     if (a.created !== b.created)
       return (b.created || 0) - (a.created || 0);

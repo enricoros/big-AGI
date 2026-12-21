@@ -14,16 +14,11 @@ import { openAIAccess } from '../openai.access';
  * </upkeep> */
 
 
-/**
- * LM Studio Native API Path for listing models.
- * Different from the OpenAI-compatible `/v1/models` endpoint.
- */
+// the native list, not the OpenAI-compatible /v1/models
 export const LMSTUDIO_API_PATHS = {
   models: '/api/v1/models',
 } as const;
 
-
-// Wire Types for LM Studio Native API
 
 export namespace LMStudioWire_API_Models_List {
 
@@ -55,8 +50,8 @@ export namespace LMStudioWire_API_Models_List {
     capabilities: z.object({
       vision: z.boolean().optional(),
       trained_for_tool_use: z.boolean().optional(),
-      // [LM Studio, 2026-08-17] reasoning-capable models carry a config here, e.g. { allowed_options: ['on'], default: 'on' };
-      // the option names are runtime-declared, so we only read presence - https://lmstudio.ai/docs/developer/rest/list
+      // reasoning models carry a config, e.g. { allowed_options: ['on'], default: 'on' }; the option names are declared at
+      // runtime, so only its presence is read
       reasoning: z.object({
         allowed_options: z.array(z.string()).nullish(),
         default: z.string().nullish(),
@@ -89,7 +84,6 @@ export function lmStudioModelsToModelDescriptions(wireModels: LMStudioWire_API_M
 
       const label = model.display_name || model.key;
 
-      // build description
       const descs: string[] = [];
       if (model.params_string)
         descs.push(`${model.params_string} parameters`);
@@ -127,13 +121,11 @@ export function lmStudioModelsToModelDescriptions(wireModels: LMStudioWire_API_M
         ...(model.capabilities?.vision ? [LLM_IF_OAI_Vision] : []),
         ...(model.capabilities?.trained_for_tool_use ? [LLM_IF_OAI_Fn] : []),
         ...(model.capabilities?.reasoning ? [LLM_IF_OAI_Reasoning] : []),
-        LLM_IF_HOTFIX_NoWebP, // because they are not supported
+        LLM_IF_HOTFIX_NoWebP, // WebP images are not supported
       ];
 
-      // Best case wins. The model list is persisted and only refreshed on demand, so a transient load config
-      // must never shrink a long-lived record: the user can reload at a larger context at any moment, and we
-      // would keep under-reporting until they hit Models again. (Measured on 0.4.21: the engine pins
-      // context_length to max and ignores -c, so in practice these two coincide anyway.)
+      // the larger of max and loaded context: the list persists until the next refresh, and a model can be reloaded larger at any
+      // time. On 0.4.21 the loaded context_length was always the max, as the engine ignores -c
       const loadedContextLength = model.loaded_instances?.length
         ? model.loaded_instances[0]?.config?.context_length ?? null
         : null;
@@ -141,18 +133,12 @@ export function lmStudioModelsToModelDescriptions(wireModels: LMStudioWire_API_M
 
       return {
         id: modelId,
-        // idVariant
         label,
-        // created
-        // updated
         description,
         contextWindow: effectiveContextWindow,
         interfaces,
-        // parameterSpects
         maxCompletionTokens: effectiveContextWindow ? Math.round(effectiveContextWindow / 2) : undefined,
-        // benchmark
         chatPrice: { input: 'free', output: 'free' },
-        // hidden
       };
     })
     .sort((a, b) => a.label.localeCompare(b.label));

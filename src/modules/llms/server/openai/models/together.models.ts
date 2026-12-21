@@ -13,16 +13,16 @@ import { wireTogetherAIListOutputSchema } from '../wiretypes/togetherai.wiretype
  *            that answer: a 1-token probe wins
  * keys       TOGETHERAI_API_KEY
  * list       GET /v1/models: one array, parsed whole (togetherai.wiretypes.ts). We curate no rows. type 'chat' is listed,
- *            'language' (base models) is not. No modality field, and no serving field: `running` is false on every row.
- *            Prices are taken as $/1M as they are; 0/0 is dedicated-only, not free. `created` is the endpoint's date, 0 on
- *            some new ids: a new id needs its release date in _togetherEditorialPubDates
- * alive      1 token. A retired id stays listed and priced, and 400s 'Unable to access non-serverless model'
- * probe      vision by image size: a vision endpoint's prompt_tokens grow with the pixels; a text-only one 400s, or adds a
- *            flat placeholder cost (gpt-oss +0, Qwen2.5-7B-Turbo +6). Gemma's encoder is flat at ~+256 and sees. Confirm
- *            with a color question, and the family on OpenRouter and Fireworks, which publish modalities.
- *            config.chat_template is no sign: GLM-5.2's takes images, and Together serves it text-only
- * remove     a dead id goes in _togetherAIRetiredIds. Membership rotates both ways: probe them all, whatever their age.
- *            Their pubDate keys stay, as ids come back
+ *            'language' (base models) is not. No modality field, nothing that tells serverless from dedicated. Prices are
+ *            taken as $/1M as they are. `created` is no release date: a new id needs one in _togetherEditorialPubDates
+ * alive      1 token. A retired id stays listed and priced, and 400s 'Unable to access non-serverless model' or 'all
+ *            configured deployments are stopped'
+ * probe      vision at 3 image sizes: a vision endpoint's prompt_tokens grow with the pixels; a text-only one 400s ('is not
+ *            a multimodal model', 'Multimodal processing failed') or adds a flat placeholder cost (gpt-oss +0,
+ *            Qwen2.5-7B-Turbo +6). Gemma's encoder is flat at ~+256 and sees. Confirm with a color question, and the family
+ *            on OpenRouter and Fireworks, which publish modalities. config.chat_template is no sign: GLM-5.2's takes images,
+ *            and Together serves it text-only
+ * remove     a dead id goes in _togetherAIRetiredIds. Membership rotates both ways: probe them all, whatever their age
  * traps      Cloudflare 403s Python's User-Agent (error 1010): send a curl-like one. Qwen3.6-Plus, 3.7-Plus, 3.7-Max and
  *            3.8-Flash are proxied to Alibaba: 403 'third_party_data_sharing_blocked' until the org opts in at
  *            api.together.ai/settings/privacy
@@ -30,19 +30,8 @@ import { wireTogetherAIListOutputSchema } from '../wiretypes/togetherai.wiretype
  * </upkeep> */
 
 
-// Note: 2025-01-28 - we used to have harcoded models here, but now we have a dynamic
-// list from the API, so we don't need to hardcode them here anymore.
-const _knownTogetherAIChatModels = llmsDefineManualMappings([
-  // {
-  //   idPrefix: 'meta-llama/Llama-3.3-70B-Instruct-Turbo',
-  //   label: 'Llama 3.3 70B Instruct Turbo',
-  //   description: 'Llama 3.3 70B Instruct Turbo is an advanced model from Meta with a context length of 131072 tokens, using FP8 quantization.',
-  //   contextWindow: 131072,
-  //   interfaces: [LLM_IF_OAI_Chat],
-  // },
-]);
+const _knownTogetherAIChatModels = llmsDefineManualMappings([]);
 
-// allow list patterns
 const _togetherAllowTypes = [
   'chat',
 ];
@@ -54,22 +43,15 @@ const _togetherAIDenyList: string[] = [
   'together/Tev1-', // single-letter decision classifier, not a chat model
 ];
 
-// Retired from serverless but still priced non-zero, so the 0/0 rule below misses them: chat calls return
-// 400 'Unable to access non-serverless model' (Kimi-K2.6: 'all configured deployments are stopped'). /v1/models
-// has no field for this - only a live probe or the docs serverless table separates the two, hence this exact-id list.
-// Sweep 2026-10-21 (1-token probe, 78 priced chat rows; send a curl-like User-Agent, Cloudflare 403s Python's with
-// error 1010): all 54 entries below dead, 20 alive. The other 4, Qwen3.6-Plus/3.7-Plus/3.7-Max/3.8-Flash, are proxied
-// to Alibaba and 403 'third_party_data_sharing_blocked' until the org opts in at api.together.ai/settings/privacy - kept.
-// Alive but off https://docs.together.ai/docs/serverless-models: DeepSeek-V4-Flash-0731, arize-ai/qwen-2-1.5b-instruct.
-// Membership rotates fast in both directions ('created' gets re-stamped) - probe, never trust this list's age.
-// Accepted cost: a user with a dedicated endpoint for one of these ids no longer sees it.
+// Retired from serverless but still priced, so the 0/0 rule below misses them, and no field of the list tells: exact ids.
+// Accepted: a user with a dedicated endpoint for one of these ids no longer sees it
 const _togetherAIRetiredIds = new Set<string>([
   // zai-org
-  'zai-org/GLM-5.1', // deprecated 2026-07-10 (row now labeled 'GLM 5.1 FP4')
-  'zai-org/GLM-5', // deprecated 2026-06-22
-  'zai-org/GLM-4.7', // deprecated 2026-04-02
-  'zai-org/GLM-4.6', // 400 non-serverless (fine-tuning removal 2026-07-29)
-  'zai-org/GLM-4.5-Air-FP8', // deprecated 2026-04-02
+  'zai-org/GLM-5.1',
+  'zai-org/GLM-5',
+  'zai-org/GLM-4.7',
+  'zai-org/GLM-4.6',
+  'zai-org/GLM-4.5-Air-FP8',
   // Qwen
   'Qwen/QwQ-32B',
   'Qwen/Qwen2-1.5B-Instruct',
@@ -78,7 +60,7 @@ const _togetherAIRetiredIds = new Set<string>([
   'Qwen/Qwen2.5-14B-Instruct',
   'Qwen/Qwen2.5-72B-Instruct',
   'Qwen/Qwen2.5-72B-Instruct-Turbo',
-  'Qwen/Qwen2.5-7B-Instruct-Turbo', // retired between the 2026-08-17 and -27 sweeps
+  'Qwen/Qwen2.5-7B-Instruct-Turbo',
   'Qwen/Qwen2.5-Coder-32B-Instruct',
   'Qwen/Qwen2.5-VL-72B-Instruct',
   'Qwen/Qwen3-Coder-480B-A35B-Instruct-FP8',
@@ -119,65 +101,51 @@ const _togetherAIRetiredIds = new Set<string>([
   'google/gemma-2-27b-it',
   'google/gemma-4-31B-it',
   'moonshotai/Kimi-K2.5-fp4',
-  'moonshotai/Kimi-K2.6', // retired between the 2026-08-17 and -27 sweeps
+  'moonshotai/Kimi-K2.6',
   'moonshotai/Kimi-K2.7-Code',
   'nvidia/Llama-3.1-Nemotron-70B-Instruct-HF',
-  'nvidia/nemotron-3-ultra-550b-a55b', // off serverless 2026-08-28
+  'nvidia/nemotron-3-ultra-550b-a55b',
   'nvidia/NVIDIA-Nemotron-Nano-9B-v2',
   'openai/gpt-oss-20b',
 ]);
 
-// Vision (image input) id patterns - Together publishes no modality field, so these are the explicit
-// '-vision'/'-vl' tags plus families that are natively multimodal across every served variant, each
-// cross-checked against the same model on OpenRouter/Fireworks (which do publish modalities).
-// Under-detect rather than over-detect: a false positive lets the composer attach images that the
-// endpoint then rejects. Matched against the lowercased model id.
-// Sweep 2026-08-17: every serverless model was probed at 3 image sizes. A real vision endpoint scales
-// prompt_tokens with pixel count; a text-only one either 400s ('is not a multimodal model' /
-// 'Multimodal processing failed') or silently drops the part for a flat placeholder cost (gpt-oss +0,
-// Qwen2.5-7B-Turbo +6 at every size) - flat cost is NOT vision. Gemma exception (2026-08-27): its
-// fixed-size encoder is flat at ~+256/image yet passes a color-identification check - a ~256 step IS vision.
+// Vision (image input) by id, on the lowercased id: the explicit '-vision'/'-vl' tags, plus families that read images in
+// every served variant, each probed (see <upkeep>). Under-detect: a false positive lets the composer attach images that the
+// endpoint rejects
 const _togetherVisionMatches: readonly (string | RegExp)[] = [
   'vision', '-vl', 'llava', 'pixtral', // explicitly tagged
   'llama-4', // Llama 4 Scout/Maverick
   'kimi-k2.6', 'kimi-k2.7', 'kimi-k3', // Moonshot: native visual understanding from K2.6 on
   'inkling', // Thinking Machines: text + image + audio
   'glimpse', // Elorian visual reasoning model
-  /\/hy4$/, // Tencent Hy4: scaling (39 -> 1089 prompt tokens) + color check 2026-11-20; Hy4-preview was text-only
+  /\/hy4$/, // Tencent Hy4: scaling (39 -> 1089 prompt tokens) + color check; Hy4-preview is text-only
   'minimax-m3', // MiniMax: M3 only (M2.x accept an image part and drop it)
-  'muse-glimmer', 'muse-spark-open', // Meta Muse open weights: Spark Open scaling (156 -> 1516 prompt tokens) + color check 2026-10-21
+  'muse-glimmer', 'muse-spark-open', // Meta Muse open weights: Spark Open scaling (156 -> 1516 prompt tokens) + color check
   'bonsai-27b', // PrismML Bonsai: low-bit build of the multimodal Qwen3.6-27B
   'molmo', // AI2 vision-language
-  'gemma-4', // verified live, see gemini.models.ts
+  'gemma-4', // probed; see gemini.models.ts
   'gemma-3n', // Gemma 3n E2B/E4B are multimodal
   /gemma-3-(4b|12b|27b)/, // Gemma 3 4B+ are multimodal (1B/270M are text-only)
   /qwen3\.[56]-/, 'qwen3.7-plus', // Qwen 3.5/3.6 (all variants) and 3.7-Plus take image (3.7-Max does not)
   'qwen4-max', // = alibaba.models.ts 'qwen4-max' (image + video); proxied to Alibaba like the Qwen3.x Plus rows, so not probed here
-  'qwen3.8-flash', // scaling (123 -> 843 prompt tokens) + color check 2026-08-31; NOT all of qwen3.8: Together's Qwen3.8-2.4T-A95B is a text-only NVFP4 quant ('is not a multimodal model'), unlike Fireworks' serving of the same weights
+  'qwen3.8-flash', // scaling (123 -> 843 prompt tokens) + color check; NOT all of qwen3.8: Together's Qwen3.8-2.4T-A95B is a text-only NVFP4 quant ('is not a multimodal model'), unlike Fireworks' serving of the same weights
   /glm-\d[\d.]*v\b/, // Z.ai vision line (GLM-4.5V, GLM-5V)
-  'glm-5.3-flash', // multimodal Flash base, scaling+color check 2026-08-27 (the glm-5.3 text flagship rejects images), see zai.models.ts
+  'glm-5.3-flash', // multimodal Flash base, scaling + color check (the glm-5.3 text flagship rejects images), see zai.models.ts
   'deepseek-v4.1-flash', // natively multimodal, incl. -1017; flat +186/image up to 512px, +654 at 1024px, color check passes
   '-omni', // omni-modal (Nemotron 3 Nano Omni)
   '-ocr', // OCR models are image-in by definition
 ];
 
-// TogetherAI 'created' is the endpoint-record date, not the model release date (verified live
-// 2026-07-12: DeepSeek-V4-Pro - released 2026-04-24 - stamped created=today; base 'zai-org/GLM-5'
-// stamped 4 months AFTER its own 'GLM-5-FP4' quant; and 28/269 endpoints report created: 0,
-// including the newest arrivals, e.g. GLM-5.2, Kimi-K2.7-Code). It is therefore NEVER used for
-// pubDate (the "new" badge / 'published' display) - only for list placement.
-//
-// Editorial release dates for Together-hosted third-party models, keyed by Together model id.
-// The ONLY source of pubDate for this vendor (besides the manual mappings above); keep dates
-// consistent with the publisher's own catalog where we have one (e.g. deepseek.models.ts).
-// Keys for currently-retired ids stay - the serverless set rotates back, and a deleted date must be re-researched.
+// Release dates by Together id, the only pubDates of this host: Together's 'created' is the endpoint record's date, re-stamped
+// on redeploys and 0 on some new ids (kb/modules/LLM-editorial-pubdate.md), so it only places a model in the list. A date
+// is the publisher's, as in its own file where we have one. Keys of retired ids stay: a deleted date must be re-researched
 const _togetherEditorialPubDates: Record<string, string> = {
   'openai/gpt-oss-120b': '20250805', // = groq.models.ts / cerebras.models.ts 'gpt-oss-120b'
   'openai/gpt-oss-20b': '20250805',
-  'Qwen/Qwen3.5-9B': '20260302', // HF public 2026-03-02, follow-up to the 20260225 Qwen3.5 open-weights drop (no alibaba.models.ts id)
+  'Qwen/Qwen3.5-9B': '20260302', // HF public date (no alibaba.models.ts id)
   'google/gemma-4-31B-it': '20260402', // = gemini.models.ts 'models/gemma-4-31b-it'
   'Qwen/Qwen3.6-Plus': '20260402', // = alibaba.models.ts 'qwen3.6-plus'
-  'moonshotai/Kimi-K2.6': '20260420', // = moonshot.models.ts 'kimi-k2.6' (fireworksai.models.ts still says 20260417)
+  'moonshotai/Kimi-K2.6': '20260420', // = moonshot.models.ts 'kimi-k2.6'
   'deepseek-ai/DeepSeek-V4-Pro': '20260424', // = deepseek.models.ts 'deepseek-v4-pro' (undated id = the 0424 launch weights)
   'MiniMaxAI/MiniMax-M3': '20260601',
   'Qwen/Qwen3.7-Plus': '20260601', // = alibaba.models.ts 'qwen3.7-plus'
@@ -194,7 +162,7 @@ const _togetherEditorialPubDates: Record<string, string> = {
   'meta-models/Muse-Glimmer-30B': '20260810', // Meta announcement (HF repo 2026-08-09)
   'Qwen/Qwen3.8-2.4T-A95B': '20260812', // = alibaba.models.ts 'qwen3.8-2.4t-a95b'
   'deepseek-ai/DeepSeek-V4-Pro-0813': '20260813', // 0813 GA weights, unlike the undated id above
-  'zai-org/GLM-5.3': '20260814', // = zai.models.ts 'glm-5.3' - pre-announced then delisted by 2026-08-27; relisted and serving as of 2026-08-31
+  'zai-org/GLM-5.3': '20260814', // = zai.models.ts 'glm-5.3'
   'zai-org/GLM-5.3-FP8': '20260814', // dedicated-only quant of the above (0/0-priced, no serverless row)
   'zai-org/GLM-5.3-Flash': '20260825', // = zai.models.ts 'glm-5.3-flash' (HF weights 2026-08-25)
   'Qwen/Qwen3.8-Flash': '20260826', // = alibaba.models.ts 'qwen3.8-flash'
@@ -244,7 +212,7 @@ export function togetherAIModelsToModelDescriptions(wireModels: unknown): ModelD
       if (!_togetherAllowTypes.includes(model.type))
         return false;
 
-      // NOTE: do not filter on `running` - it is false on every row, serverless ones included (2026-10-21).
+      // NOTE: do not filter on `running` - it is false on every row, serverless ones included
 
       // filter-out retired-but-still-priced ids
       if (_togetherAIRetiredIds.has(model.id))
@@ -259,13 +227,11 @@ export function togetherAIModelsToModelDescriptions(wireModels: unknown): ModelD
       // heuristics for names
       const label = model.display_name || model.id.replaceAll('/', ' · ').replaceAll(/[_-]/g, ' ');
       const description = `${model.organization || 'Together AI'} ${model.type} model. ${model.link || ''}`;
-      // no '[?]' marker (evaluated 2026-08-14): API-characterized (`type` filter above) - see llmsLabelUncurated
+      // no '[?]' marker: API-characterized (`type` filter above) - see llmsLabelUncurated
       const contextWindow = model.context_length || null;
-      // pricing: input/output 0/0 means 'not serverless-priced' (dedicated/LoRA-only endpoints,
-      // 98/176 chat models on 2026-10-21), NOT free - Together's actual free tier uses explicit
-      // '-Free' id suffixes (none listed today), which we keep honoring as truly free.
-      // Exception (2026-08-17): Prism-ML/Ternary-Bonsai-27B is 0/0 yet serverless and priced 'Free' on
-      // docs/serverless-models, so it surfaces with no price rather than as free
+      // pricing: input/output 0/0 means not serverless-priced (dedicated or LoRA-only endpoints), NOT free; Together's free
+      // tier has '-Free' id suffixes, which are free. Prism-ML/Ternary-Bonsai-27B is 0/0 yet serverless and 'Free' on
+      // docs/serverless-models: it shows with no price rather than as free
       let chatPrice: ModelDescriptionSchema['chatPrice'] | undefined = undefined;
       if (typeof model.pricing?.input === 'number' && typeof model.pricing?.output === 'number') {
         const { input, output, cached_input } = model.pricing;
@@ -288,9 +254,6 @@ export function togetherAIModelsToModelDescriptions(wireModels: unknown): ModelD
         description,
         contextWindow,
         interfaces,
-        // parameterSpecs: ...
-        // maxCompletionTokens: ...
-        // benchmark: ...
         chatPrice,
         hidden: false,
       });
