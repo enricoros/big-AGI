@@ -46,7 +46,7 @@ sed -n '/<upkeep>/,/<\/upkeep>/p;/<lineup>/,/<\/lineup>/p' <file>
 
 `<lineup>` has one line per role, oldest to newest, across renames. Who succeeds whom is the vendor's own upgrade advice, and the roles are the lines of `llm.price-history.ts` where `../website` exists. Every visible model is on it, and `Gone` names the families that left and who still serves them. Below, what each generation introduced, or what makes it odd. `<upkeep>` is what the next run needs and could not guess, in this layout, with the labels the vendor calls for.
 
-About 40 lines for both, no check dates. A vendor without blocks still has its recipe beside this file (`update-models-<vendor>.md`, `update-models-dynamic.md`) and its file header: write its blocks from those, then delete the recipe in the same commit.
+About 40 lines for both, no check dates. A vendor without blocks gets them on its first run, from its file header and comments. A host that curates no rows has `<upkeep>` only, and a file with nothing that a run could not guess has neither.
 
 ## 1. See what is happening upstream
 
@@ -104,7 +104,7 @@ Grep the id of the model it succeeds, and its family, across `src`, `tools` and 
 
 On local `main`, never pushed, from a worktree when `main` is not checked out. One subject line of at most 72 characters, the headline only: `LLMs: <Vendor>: <what changed>`. The rest is for the report. Per vendor, in this order, each only when there is something for it:
 
-1. **Cleanup**, on a vendor's first run: the new blocks, the deleted recipe, comments and presets. The generated versions stay unchanged, which shows that no model moved.
+1. **Cleanup**, on a vendor's first run: the new blocks, comments and presets, with every row evaluating as before. Comments leave the generated versions unchanged; a preset rolls them, and so does another layout of a literal.
 2. **Models**, with what follows from them.
 3. **Defaults**: what changes a choice users did not make, such as hiding a visible model, showing a hidden one, or moving an Auto pick. Last and alone, so that the owner can drop it, and first in the report.
 
