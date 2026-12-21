@@ -1,3 +1,5 @@
+import { TRPCClientError } from '@trpc/client';
+
 import { BrowsePageTransform, useBrowseStore } from '~/modules/browse/store-module-browsing';
 
 import { apiStreamNode } from '~/common/util/trpc.client';
@@ -6,6 +8,7 @@ import { apiStreamNode } from '~/common/util/trpc.client';
 /**
  * Error handling for browsing:
  * - connection issue: .mutate throws a "Invalid response or stream interrupted" TRPCClientError
+ * - no session: .mutate throws the server's refusal, shown as it is: it says to sign in
  * - router throws: client rethrows TRPCClientError (code 500 if no code is provided) with the message
  * - other errors from parsing (and in the payload we get): we'll throw nicer messages
  */
@@ -43,6 +46,9 @@ export async function callBrowseFetchPageOrThrow(
       }],
     });
   } catch (error: any) {
+    // [Probe, 2026-12-21] the server answered, and asks for a sign-in: not a connectivity issue
+    if (error instanceof TRPCClientError && error.data?.code === 'UNAUTHORIZED')
+      throw new Error(error.message);
     console.warn('[DEV] browse.client: connection error:', error);
     throw new Error('Connectivity Issue.');
   }
