@@ -101,7 +101,13 @@ Grep the id of the model it succeeds, and its family, across `src`, `tools` and 
 
 ## 6. Commit
 
-On local `main`, never pushed, from a worktree when `main` is not checked out. One commit per vendor with what follows from it, one subject line of at most 72 characters, the headline only: `LLMs: <Vendor>: <what changed>`. The rest is for the report. List what exists only on `dev` for after the rebase.
+On local `main`, never pushed, from a worktree when `main` is not checked out. One subject line of at most 72 characters, the headline only: `LLMs: <Vendor>: <what changed>`. The rest is for the report. Per vendor, in this order, each only when there is something for it:
+
+1. **Cleanup**, on a vendor's first run: the new blocks, the deleted recipe, comments and presets. The generated versions stay unchanged, which shows that no model moved.
+2. **Models**, with what follows from them.
+3. **Defaults**: what changes a choice users did not make, such as hiding a visible model, showing a hidden one, or moving an Auto pick. Last and alone, so that the owner can drop it, and first in the report.
+
+List what exists only on `dev` for after the rebase.
 
 ## 7. New capabilities
 
