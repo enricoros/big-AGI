@@ -12,7 +12,7 @@ import { llmsDefineModels, formatPubDate, llmDevCheckModels_DEV } from '../model
 /* <lineup>
  * Top          4 Argon -> 4 Carbon
  * Pro          2.5 Pro -> 3.1 Pro Preview -> 4 Neon
- * Flash        2.5 -> 3 Preview -> 3.5 -> 3.6 -> 3.7 -> 3.8 -> 4 Hydrogen
+ * Flash        2.5 -> 3 Preview -> 3.5 -> 3.6 -> 3.7 -> 3.8 -> 4 Hydrogen -> 4 Helium
  * Flash-Lite   2.5 -> 3.1 -> 3.5
  * Open         Gemma 4 31B, 26B MoE                      free tier only
  * Image        Nano Banana (2.5 Flash Image) -> 2 (3.1 Flash Image) -> 2.1 -> 3
@@ -26,7 +26,8 @@ import { llmsDefineModels, formatPubDate, llmDevCheckModels_DEV } from '../model
  * Gone         1.x, 2.0, LearnLM, Imagen, Veo; Gemma 3, which OpenRouter still serves
  *
  * Gemini 4     one context window for input, thinking and output; implicit caching only
- * 4 Neon, 4 Hydrogen      the only ones with 'xhigh', which spends 2-6x the thinking of 'high'
+ * 4 Neon, 4 Hydrogen, 4 Helium   the only ones with 'xhigh', which spends 2-6x the thinking of 'high'
+ * 4 Helium     the first of Gemini 4 with 'minimal'. Google's name for it has no generation: gemini-helium, our hidden link
  * 3.6 and up   ignore temperature, top_p and top_k, as does 3.5 Flash-Lite, and refuse a conversation that ends with a model turn.
  *              The others honor temperature, 3.5 Flash too where OpenRouter serves it. Google's list: docs/whats-new-gemini-3.6
  * 2.5          thinks by budget, all later ones by level
@@ -41,7 +42,7 @@ import { llmsDefineModels, formatPubDate, llmDevCheckModels_DEV } from '../model
  * keys       GEMINI_API_KEY (paid), GEMINI_API_KEY_FREE: no Carbon, Neon, 3.1 Pro or Nano Banana (429), and 404 on what is closed
  *            to new users
  * list       /v1beta/models?pageSize=1000, else the newest are cut at 50. It has no dates, and 'generateContent' there does not
- *            mean that it answers: the Interactions-only models have it too
+ *            mean that it answers: the Interactions-only models have it too. It has ids that the docs do not: gemini-4-helium
  * alive      1 token; `modelVersion` in the answer names the model a retired id is routed to. Agents and Omni: POST /interactions
  *            without input, 'Missing input' or 'Missing required field' when alive, 404 when shut down. Image models take 1 token too
  *            (no image is made), except Nano Banana 3, which refuses maxOutputTokens
@@ -97,7 +98,7 @@ const filterNotFoundModelNames: GeminiWire_API_Models_List.Model['name'][] = [
 // 2027-01-01: the introductory prices end - set geminiFlashPricing, gemini38FlashTTSPricing, gemini38FlashLiteTTSPricing and
 // geminiRoboticsER2Pricing to the list prices in their comments
 // 2027-01-12: cache writes on every Gemini 4 model bill at 1.25x input - add `cache.write` to the three Gemini 4 consts: Carbon 5.00,
-// Neon 3.75, Hydrogen 1.875. The usage has no count of written tokens yet: without one our costs will be low. A request opts out
+// Neon 3.75, Hydrogen and Helium 1.875. The usage has no count of written tokens yet: without one our costs will be low. A request opts out
 // with `cacheControl: { mode: 'OFF' }`, accepted ahead of the date
 
 const geminiExpFree: ModelDescriptionSchema['chatPrice'] = {
@@ -121,6 +122,7 @@ const gemini4NeonPricing: ModelDescriptionSchema['chatPrice'] = {
   tools: GEM_PRICE_TOOLS,
 };
 
+// Hydrogen and Helium: one rate card
 const gemini4HydrogenPricing: ModelDescriptionSchema['chatPrice'] = {
   input: 1.50,
   output: 7.50,
@@ -362,6 +364,26 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     benchmark: { cbaElo: 1511 },
   },
   {
+    id: 'models/gemini-4-helium', // shown as the versioned id; the docs name only gemini-helium, and both answer as it
+    labelOverride: 'Gemini 4 Helium',
+    pubDate: '20261218',
+    chatPrice: gemini4HydrogenPricing,
+    contextWindow: 1_048_576,
+    interfaces: IF_35,
+    parameterSpecs: _chatParams('minimal', 'low', 'medium', 'high', 'xhigh'),
+    benchmark: { cbaElo: 1495 + 2 }, // no row on the board: above 4 Hydrogen, which it succeeds
+  },
+  {
+    id: 'models/gemini-helium',
+    labelOverride: 'Gemini Helium',
+    pubDate: '20261218',
+    symLink: 'models/gemini-4-helium', // the rest is copied from it
+    chatPrice: gemini4HydrogenPricing,
+    contextWindow: 1_048_576,
+    interfaces: IF_35,
+    parameterSpecs: _chatParams('minimal', 'low', 'medium', 'high', 'xhigh'),
+  },
+  {
     id: 'models/gemini-4-hydrogen',
     labelOverride: 'Gemini 4 Hydrogen',
     pubDate: '20261112',
@@ -576,7 +598,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     hidden: true, // superseded by 3.8 Flash TTS
     id: 'models/gemini-2.5-pro-preview-tts',
     pubDate: '20250520',
-    deprecated: '2026-12-18',
+    deprecated: '2027-01-30',
     chatPrice: gemini25ProPreviewTTSPricing,
     interfaces: IF_TTS,
   },
@@ -719,7 +741,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     id: 'models/gemini-3.1-flash-tts-preview',
     labelOverride: 'Gemini 3.1 Flash TTS Preview',
     pubDate: '20260415',
-    deprecated: '2026-12-18',
+    deprecated: '2027-01-30',
     chatPrice: gemini31FlashTTSPricing,
     interfaces: IF_TTS,
   },
@@ -727,7 +749,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     hidden: true, // superseded by the 3.8 speech models
     id: 'models/gemini-2.5-flash-preview-tts',
     pubDate: '20250520',
-    deprecated: '2026-12-18',
+    deprecated: '2027-01-30',
     chatPrice: gemini25FlashPreviewTTSPricing,
     interfaces: IF_TTS,
   },
@@ -822,6 +844,9 @@ const _sortOderIdPrefix: string[] = [
   // Gemini 4 family above everything (both id dialects)
   'models/gemini-4-carbon',
   'models/gemini-4-argon',
+  'models/gemini-4-neon',
+  'models/gemini-4-helium',
+  'models/gemini-helium',
   'models/gemini-4-',
   'models/gemini-4.',
   'models/gemini-3.8-flash',

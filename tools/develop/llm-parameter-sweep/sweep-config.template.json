@@ -17,7 +17,7 @@
     },
     "gemini": {
       "access": { "dialect": "gemini", "geminiKey": "AIza...", "geminiHost": "", "minSafetyLevel": "HARM_BLOCK_THRESHOLD_UNSPECIFIED" },
-      "modelFilter": ["models/gemini-4", "models/gemini-3", "models/gemini-2", "models/gemma"],
+      "modelFilter": ["models/gemini-helium", "models/gemini-4", "models/gemini-3", "models/gemini-2", "models/gemma"],
       "sweeps": ["temperature", "gemini-thinking-level", "gemini-thinking-budget"],
       "baseModelOverrides": { "maxTokens": 2048 }
     },

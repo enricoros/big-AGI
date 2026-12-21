@@ -155,7 +155,7 @@ const SWEEP_DEFINITIONS = [
   }),
 
 
-  // Gemini 3+: model-specific thinking levels. Gemini 4 Neon and Hydrogen add xhigh.
+  // Gemini 3+: model-specific thinking levels. Gemini 4 Neon, Hydrogen and Helium add xhigh.
   defineSweep({
     name: 'gemini-thinking-level',
     description: 'Gemini thinkingConfig.thinkingLevel values',
