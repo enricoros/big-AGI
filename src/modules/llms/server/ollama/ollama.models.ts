@@ -23,21 +23,8 @@
  * tools      .claude/scripts/parse-ollama-models.js
  * </upkeep> */
 
-/**
- * This is here because the API does not provide a list of available upstream models, and does not provide
- * descriptions for the models.
- * (nor does it reliably provide context window sizes - upstream bug: https://github.com/ollama/ollama/issues/1473)
- *
- * <<<
- Can you modify the following data structure, according to the updated information from the attached
- web page (https://ollama.com/library?sort=newest). Be very thorough, do not skip any lines, both in
- the provided file and in the web page. Add/remove to reflect the order in the web page (newest first),
- update the *pulls*, and preserve the existing *added* field on existing entries, or set it to today's
- date (YYYYMMDD) on brand new entries. Note: the default contextWindow in code is 8192, so we do not redefine that.
- >>>
- */
+
 export const OLLAMA_BASE_MODELS: { [key: string]: { pulls: number, contextWindow?: number, hasTools?: true, hasVision?: true, isEmbeddings?: true, tags?: string[], added?: string } } = {
-  // Sorted by "newest" from https://ollama.com/library?sort=newest
   'inkling-2-small': { pulls: 4000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20261117' },
   'ripple-preview': { pulls: 63000, tags: ['thinking', '65b'], hasTools: true, added: '20261117' },
   'kimi-k3.1-pro': { pulls: 23000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20261105' },
@@ -56,7 +43,7 @@ export const OLLAMA_BASE_MODELS: { [key: string]: { pulls: number, contextWindow
   'nemotron-3.5-super': { pulls: 39000, tags: ['thinking', '120b'], hasVision: true, hasTools: true, added: '20261105' },
   'mimo-v2.6-pro': { pulls: 8000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20261105' },
   'mimo-v2.6-flash': { pulls: 8000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20261105' },
-  'deepseek-v4.1-flash': { pulls: 240000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260912' }, // cloud tags (763B): 'cloud' (GA), '1017-cloud' and '1214-cloud' (checkpoints); local '763b-a16b-1017-mxfp8' and '-1214-mxfp8'
+  'deepseek-v4.1-flash': { pulls: 240000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260912' },
   'qwen3.8-flash-next': { pulls: 261000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260831' },
   'glm-5.3-flash': { pulls: 227000, tags: ['thinking'], hasVision: true, hasTools: true, added: '20260831' },
   'ornith-1.5': { pulls: 489000, tags: ['thinking', '9b', '35b', '122b', '397b'], hasVision: true, hasTools: true, added: '20260824' },
