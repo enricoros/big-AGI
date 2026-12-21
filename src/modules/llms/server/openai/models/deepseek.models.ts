@@ -28,12 +28,13 @@ import { llmsDefineManualMappings, fromManualMapping, llmsLabelUncurated } from 
  * list       /models: the two current undated ids; client_metadata['deepseek-harness'].badge.text carries the flash build
  *            ('1214'). Retired ids answer unlisted
  * builds     swapped in place behind the undated ids, and dated ids 400 ("The supported API model names are ..."): a build is
- *            unpinnable here, so the label carries it. OpenRouter, Alibaba and Modular list dated snapshots
- * alive      system_fingerprint moves with the build and with serving changes: flash 73542ed2c8053d571c85d712aa4ac397, pro
- *            d400d062347a13495558bb956f2a0a0c. Self-report is worthless: pro claims V3, Claude or Qwen
- * probe      live effort enum none|minimal|low|medium|high|xhigh|ultra|max. On Chat Completions thinking and reasoning_effort
- *            are separate top-level fields: an effort nested in thinking is ignored. Thinking 'adaptive', undocumented, acts as
- *            'enabled', and is not exposed
+ *            unpinnable here, so the label carries it. OpenRouter, Alibaba and Modular list dated snapshots. Tells: the MODEL
+ *            VERSION row, the flash badge, and system_fingerprint, which also moves with serving changes: flash
+ *            73542ed2c8053d571c85d712aa4ac397, pro d400d062347a13495558bb956f2a0a0c. Self-report is worthless: pro claims V3,
+ *            Claude or Qwen
+ * probe      live effort enum none|minimal|low|medium|high|xhigh|ultra|max; the docs map minimal to low, medium and xhigh to
+ *            high, ultra to max. On Chat Completions thinking and reasoning_effort are separate top-level fields: an effort nested
+ *            in thinking is ignored. Thinking 'adaptive', undocumented, acts as 'enabled', and is not exposed
  * price      the peak card: peak is 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri except Chinese public holidays, off-peak is half.
  *            Prices have no time dimension, so the upper bound shows, 2x the off-peak cost. Revisit if they gain one
  * followers  Auto picks; copies of these rows in alibaba and together (`// = deepseek.models.ts`); hosts with DeepSeek rows:
@@ -51,72 +52,45 @@ export type LlmsDeepseekModelId = typeof _knownDeepseekChatModels[number]['idPre
 
 const IF_4 = [LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn];
 
-// [DeepSeek] Web tools: deepseek_web_search and deepseek_read_url, deepseek-flash only (a 400 on deepseek-v4-pro) - https://api-docs.deepseek.com/guides/web_tools/
-// - wired on the Messages wire, so the two parameters are listed only when the service speaks it (deepseekModelToModelDescription);
-//   request and stream contract in kb/modules/LLM-deepseek-messages.md
-// - the same wire serves the standard web_search tool to both models (result lists, no citations, no pages): a model
-//   that does not take the web tools lists that one, llmVndAntWebSearch
+// listed only when the service speaks Messages (deepseekModelToModelDescription): DeepSeek's own web tools, and the standard
+// web_search, which that wire serves to both models and which a model without the web tools lists
 const _messagesWireParamIds: ReadonlySet<string> = new Set(['llmVndDeepseekWebSearch', 'llmVndDeepseekReadUrl', 'llmVndAntWebSearch']);
 
-// [DeepSeek] Catalog (2026-12-14) - https://api-docs.deepseek.com/quick_start/pricing/
-// - /models lists two undated ids: 'deepseek-flash' (V4.1 Flash: 552B MoE, 8B active on prefill and 16B on decode, native image
-//   input) and 'deepseek-v4-pro' (V4 Pro: 1.6T/49B, reads no images). Both 1M context, max_tokens [1, 393216].
-// - Checkpoints are swapped IN PLACE behind the undated ids and dated ids 400 ("The supported API model names are ..."), so a
-//   build is unpinnable here; aggregators (OpenRouter, Alibaba, Modular) list dated snapshots. Flash: V4.1 GA 2026-09-10, then
-//   1017, then 1214. Pro: preview 2026-04-24, then 0813. The label carries the current build.
-// - Build tells: the pricing page MODEL VERSION row (authoritative); /models client_metadata['deepseek-harness'].badge.text on
-//   flash ('1214'); system_fingerprint, which also moves on serving changes. Baselines: flash 73542ed2c8053d571c85d712aa4ac397
-//   (2026-12-14), pro d400d062347a13495558bb956f2a0a0c (2026-11-17). Self-report is worthless (pro claims V3, Claude or Qwen).
-// - OpenRouter's deepseek/ ids take pubDate from `created` and efforts from supported_efforts: no lookup into these rows.
-//
-// Pricing: peak is 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri except Chinese public holidays; off-peak is exactly half. chatPrice
-// carries the PEAK card: the pricing schema has no time dimension, so we take the upper bound and never under-show cost
-// (off-peak requests are over-shown 2x). Revisit if the schema gains one.
-//
-// Reasoning (Chat Completions): thinking is on by default; `thinking: { type: 'enabled'|'disabled' }` and `reasoning_effort`
-// are SEPARATE top-level fields (an effort nested in `thinking` is ignored). Live enum none|minimal|low|medium|high|xhigh|ultra|max;
-// the docs map minimal->low, medium/xhigh->high, ultra->max, so we expose 'none' (thinking off) and low/high/max. The
-// undocumented type 'adaptive' behaves as 'enabled' and is not exposed. Forced tool calls 400 while thinking is on: worked
-// around in openai.chatCompletions.ts.
 const _knownDeepseekChatModels = llmsDefineManualMappings([
   {
     idPrefix: 'deepseek-flash',
-    label: 'DeepSeek V4.1 Flash (1214)', // house-added version: the API id is versionless, the pricing page MODEL VERSION row is the tell
-    pubDate: '20261214', // 1214 checkpoint, swapped in place (V4.1 GA was 2026-09-10)
+    label: 'DeepSeek V4.1 Flash (1214)',
+    pubDate: '20261214', // the build's date, not the GA of V4.1
     description: 'Multimodal MoE (552B, 8B active on input) with 1M context and native image input; 1214 checkpoint released by DeepSeek on 2026-12-14, with parallel tool calls for faster agentic tasks and stronger computer use. Ahead of V4 Pro on agentic benchmarks at a fraction of the price. Supports extended thinking modes, JSON output, and function calling.',
-    contextWindow: 1_048_576, // 1M
+    contextWindow: 1_048_576,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
-      { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }, // documented low/high/max, live-ablated 2026-10-21
+      { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
       { paramId: 'llmVndDeepseekWebSearch' },
       { paramId: 'llmVndDeepseekReadUrl' },
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
-    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card; images billed as input tokens by dimensions
+    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // images bill as input tokens, by their dimensions
     benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1214 row
   },
   {
     idPrefix: 'deepseek-v4-pro',
-    label: 'DeepSeek V4 Pro (0813)', // house-added tag: the API id is undated, so this is the only place the build shows
-    // note: keeping the former pubdate even tho DeepSeek has rolled the model
-    // - 0813 GA release, swapped in place behind the same model id
-    // - 0424 preview launch and the time the benchmark scores were assessed
-    pubDate: '20260424',
+    label: 'DeepSeek V4 Pro (0813)',
+    pubDate: '20260424', // the preview's date, kept: the 0813 build replaced it on this id
     description: 'Premium reasoning model with 1M context, released GA by DeepSeek on 2026-08-13 with much stronger agentic and tool-use behavior. Supports extended thinking modes, JSON output, and function calling.',
-    contextWindow: 1_048_576, // 1M
+    contextWindow: 1_048_576,
     interfaces: [...IF_4, LLM_IF_OAI_Reasoning], // IF_4 strips images: pro accepts image parts but silently drops them
     parameterSpecs: [
-      // 'low' skips a hidden preamble that 'high' and 'max' add (257 vs 335 and 348 prompt tokens with one tool, 2026-12-14);
+      // 'low' skips a hidden preamble that 'high' and 'max' add (257 vs 335 and 348 prompt tokens with one tool);
       // flash adds none
       { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
       { paramId: 'llmVndAntWebSearch' }, // the standard web_search: DeepSeek's own web tools are a 400 on this model
     ],
     maxCompletionTokens: 131072, // house cap; live ceiling is 393216 (384K)
-    chatPrice: { input: 1.32, output: 3.96, cache: { read: 0.044 } }, // peak card
-    benchmark: { cbaElo: 1464 }, // lmarena: deepseek-v4-pro-high-20260813 (ranked, 9.5k votes, 2026-12-15)
+    chatPrice: { input: 1.32, output: 3.96, cache: { read: 0.044 } },
+    benchmark: { cbaElo: 1464 }, // lmarena: deepseek-v4-pro-high-20260813
   },
-  // Retired ids, still accepted: all four route to deepseek-flash (V4.1) and bill at its card. Absent from /models, so
-  // these entries are documentation only, and may die without notice.
+  // retired ids: <lineup> Gone
   {
     idPrefix: 'deepseek-v4-flash',
     label: 'DeepSeek V4 Flash (legacy)',
@@ -126,7 +100,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     maxCompletionTokens: 131072,
-    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card
+    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } },
     isLegacy: true,
   },
   {
@@ -138,7 +112,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     maxCompletionTokens: 131072,
-    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card
+    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } },
     isLegacy: true,
   },
   {
@@ -148,7 +122,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     contextWindow: 1_048_576,
     interfaces: [...IF_4, LLM_IF_OAI_Reasoning],
     maxCompletionTokens: 65536,
-    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card
+    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } },
     isLegacy: true,
   },
   {
@@ -158,7 +132,7 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     contextWindow: 1_048_576,
     interfaces: IF_4,
     maxCompletionTokens: 65536,
-    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } }, // peak card
+    chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.006 } },
     isLegacy: true,
   },
 ]);
@@ -186,7 +160,6 @@ export function deepseekModelToModelDescription(deepseekModelId: string, wire: L
 }
 
 export function deepseekModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema) {
-  // sort by the order in the known models list
   const aIndex = _knownDeepseekChatModels.findIndex(m => a.id.startsWith(m.idPrefix));
   const bIndex = _knownDeepseekChatModels.findIndex(m => b.id.startsWith(m.idPrefix));
   if (aIndex !== -1 && bIndex !== -1)
