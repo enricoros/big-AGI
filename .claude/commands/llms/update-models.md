@@ -124,4 +124,4 @@ A day or two after the deploy, look for failed requests on the new ids in PostHo
 
 ## Report
 
-What changed, what was measured and what is only documented, what upstream has that we do not, bugs met on the way, and what is left to the owner.
+What changed, what was measured and what is only documented, what upstream has that we do not, what the vendor's pages get wrong or contradict, bugs met on the way, and what is left to the owner.
