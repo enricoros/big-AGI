@@ -29,7 +29,7 @@ export const LLMS_DEFS_VERSIONS = {
   ollama: '519cde0c3b20',
   openai: '75da90a6bb17',
   openrouter: 'e892b23d6d56',
-  perplexity: '5af5d96e7db2',
+  perplexity: '61ea5f520229',
   sakanaai: '55fadbc61d8d',
   togetherai: '6375298fba2f',
   xai: '99327de446f7',
