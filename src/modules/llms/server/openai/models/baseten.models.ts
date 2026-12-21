@@ -5,6 +5,26 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { wireBasetenListOutputSchema, type WireBasetenModel } from '../wiretypes/baseten.wiretypes';
 
 
+/* <lineup>
+ * DeepSeek     V4 Flash 0731, V4 Pro 0813; V4.1 Flash -> 1017 -> 1214              Fast: V4.1 Flash, V4.1 Flash 1017
+ * Kimi         K3, K3.1 Pro
+ * GLM          5.2, 5.3, 5.3 Flash                                                 Fast: 5.2, 5.3
+ * Nemotron     3 Ultra 550B, 3.5 Super VL 120B
+ * Others       gpt-oss-120b, Muse Spark Open, Reflection Beam 1.0
+ *
+ * GLM 5.2      reads images here (prompt tokens scale with pixels), unlike Together and Fireworks, which serve it text-only
+ * </lineup> */
+
+/* <upkeep>
+ * sources    inference.baseten.co/v1/models. docs.baseten.co/inference/model-apis/reasoning lists effort levels, more and
+ *            fewer than are real: measure each
+ * keys       BASETEN_API_KEY
+ * list       authoritative for names, prices, cache reads, context and output caps, features and modalities, checked against
+ *            live requests. It under-reports reasoning_effort (listed on 1 of 11 models that honored it), and 'created' is
+ *            the catalog date: levels and release dates are in _basetenCurated, and an id missing there gets neither
+ * </upkeep> */
+
+
 // configuration
 // [Baseten, 2026-08-28] Model APIs: a small curated slate on https://inference.baseten.co, served
 // quantized (fp4/fp8) with automatic prefix caching. The /v1/models listing carries display names, per-token

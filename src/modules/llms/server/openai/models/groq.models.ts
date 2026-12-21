@@ -9,6 +9,36 @@ export type LlmsGroqModelId = typeof _knownGroqModels[number]['idPrefix'];
 import { wireGroqModelsListOutputSchema } from '../wiretypes/groq.wiretypes';
 
 
+/* <lineup>
+ * GPT OSS      20B, 120B
+ * Safeguard    Llama Guard 4 -> GPT OSS Safeguard 20B, a safety classifier
+ * Qwen         Qwen 3.6 27B -> Qwen 3.8 27B
+ * Meta         Muse Spark Open
+ * MiniMax      M2.7
+ * Gone         Llama 3.1 8B and 3.3 70B (Enterprise only now), Llama 4 Scout and Maverick, Qwen 3 32B, Qwen 2.5, QwQ,
+ *              DeepSeek R1 distills, Kimi K2, Compound and Compound Mini (no successor); ALLaM 2 7B, still listed and denied
+ *
+ * GPT OSS      the only models with prompt caching
+ * Enterprise   Muse Spark Open and MiniMax M2.7: no price, and not on standard keys
+ * </lineup> */
+
+/* <upkeep>
+ * sources    console.groq.com/docs/*.md, fetched raw, not through web search. models.md lists them; the cards model/<id>.md
+ *            have the price (the PRICING block: input, cached input, output), max output and image limits; deprecations.md
+ *            has the shutdown dates and replacements, and decides removals. reasoning.md: each family's effort values;
+ *            prompt-caching.md: which models cache; vision.md: an image cap that lags the cards. groq.com/pricing renders
+ *            client-side, docs/pricing.md 404s, and the changelog lags launches by months
+ * keys       GROQ_API_KEY
+ * list       /openai/v1/models: context_window and max_completion_tokens, which the rows must match (a mismatch warns), and
+ *            prices, unparsed. A model stays listed, and 'Production' in models.md, until its shutdown date
+ * alive      standard keys do not list the Enterprise-only models: MiniMax M2.7 404s, Muse Spark Open 400s
+ *            'model_terms_required' until an org admin accepts its terms
+ * probe      a card's image cap: confirm it with one image over it
+ * followers  TogetherAI (`// = groq.models.ts`); names (prettyShortChatModelName, gpt-oss); x_groq stats in openai.parser.ts
+ * traps      Cloudflare 403s (error 1010) clients that do not look like a browser, Python's urllib among them: use curl
+ * </upkeep> */
+
+
 // dev options
 const DEV_DEBUG_GROQ_MODELS = Release.IsNodeDevBuild; // not in staging to reduce noise
 

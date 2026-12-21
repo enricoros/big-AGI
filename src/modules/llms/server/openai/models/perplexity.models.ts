@@ -8,6 +8,32 @@ export type LlmsPerplexityModelId = typeof _knownPerplexityChatModels[number]['i
 import { LLM_IF_HOTFIX_NoStream, LLM_IF_OAI_Chat, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 
+/* <lineup>
+ * Search       Sonar, Sonar Pro
+ * Reasoning    Sonar Reasoning Pro
+ * Research     Sonar Deep Research
+ * Gone         Sonar Reasoning and R1 1776, whose successor is Sonar Reasoning Pro; the llama-3.1-sonar-*-128k-online ids
+ *
+ * All four     Sonar Chat Completions support ended on 2026-09-27. Requests to these ids, streaming too, are reformulated as
+ *              Agent API requests ('resp_' ids) and bill by usage.cost, not by the Sonar card in the rows, kept as an estimate
+ * </lineup> */
+
+/* <upkeep>
+ * sources    docs.perplexity.ai, raw with .md appended (the HTML is MDX): docs/agent-api/migrate-from-sonar/overview for the
+ *            Sonar status, where the old model pages and api-reference/sonar-post redirect; docs/resources/changelog;
+ *            llms.txt, the index. No model enum, no context per model and no Sonar card are published anymore, the card
+ *            not even on docs/getting-started/pricing
+ * keys       PERPLEXITY_API_KEY
+ * list       none: these rows are the list
+ * alive      /chat/completions with max_tokens >= 16. A retired id 400s with 'deprecated' or 'Invalid model'; a live one
+ *            answers with a 'resp_' id and a usage.cost off the card
+ * scope      the Agent API (/v1/agent: preset and input in, typed output, resells other vendors) and the Orchestrator API
+ *            (/router/v1, formerly Gateway: open-weight and third-party models) are other products, not wired
+ * followers  the Perplexity block in openai.chatCompletions.ts (effort, search mode, date filter, role hotfixes); usage.cost
+ *            in openai.parser.ts; names (prettyShortChatModelName)
+ * </upkeep> */
+
+
 // configuration
 const PERPLEXITY_ENABLE_VARIANTS = false; // enable variants for Perplexity models
 

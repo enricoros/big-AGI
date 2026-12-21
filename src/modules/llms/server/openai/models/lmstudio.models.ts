@@ -9,6 +9,11 @@ import type { OpenAIAccessSchema } from '../openai.access';
 import { openAIAccess } from '../openai.access';
 
 
+/* <upkeep>
+ * sources    lmstudio.ai/docs/developer/rest/list, the native list
+ * </upkeep> */
+
+
 /**
  * LM Studio Native API Path for listing models.
  * Different from the OpenAI-compatible `/v1/models` endpoint.

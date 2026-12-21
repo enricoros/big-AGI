@@ -2,7 +2,7 @@
 
 Refreshes the curated NVIDIA model table (`_knownNvidiaNIMModels` in
 `src/modules/llms/server/openai/models/nvidianim.models.ts`) by merging four sources into one
-facts table per hosted model. See the `llms:update-models-nvidia` command for the full workflow.
+facts table per hosted model. The workflow is `/llms:update-models nvidia`; the rules of this vendor are in the `<upkeep>` block of that file.
 
 ## Run
 

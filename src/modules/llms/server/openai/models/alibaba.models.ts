@@ -4,6 +4,53 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 
 import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * Max          Qwen Max -> 3.7 Max -> 3.8 Max, 3.8 Max 0902, Qwen4 Max
+ * Plus         Qwen Plus -> 3.5 Plus -> 3.6 Plus -> 3.7 Plus
+ * Flash        Qwen Flash, 3.5 Flash -> 3.6 Flash -> 3.7 Flash, 3.8 Flash
+ * Open         3.5 397B-A17B, 122B-A10B, 35B-A3B, 27B; 3.6 35B-A3B, 27B; 3.8 2.4T-A95B, 27B; Qwen4 35B-A3B
+ * Vision       Qwen3 VL Plus
+ * Coder        Qwen3 Coder Flash -> 3.7 Plus
+ * DeepSeek     V4 Pro -> V4 Pro 0813; V4 Flash 0731 -> V4.1 Flash, V4.1 Flash 1017 -> V4.1 Flash 1214      resold
+ * GLM          5.1 -> 5.2, 5.3, 5.4                                                                        resold
+ * GLM fast     5.2 Fast (preview), 5.3 Prime: the same model, 1.5-2x the output speed, 2x the price        resold
+ * Kimi         K2.7 Code, K3, K3.1 Pro                                                                     resold
+ * Not chat     image, video, Omni, speech, translation, OCR, captions, roleplay, embeddings: alibabaModelFilter
+ * Gone         QwQ
+ *
+ * Qwen4        thinking turns off; 'high' is the default and a tier of its own, below 'max'
+ * Qwen3.8      the first Qwen with an effort ladder, read here as Off / Low / Max. 2.4T-A95B cannot turn thinking off
+ * Qwen3.7      takes reasoning_effort below 'max' and ignores it: thinking on or off only, as the older ones
+ * GLM          5.3 and 5.4 think always; 5.2 has a ladder of its own, Off / Low / Max
+ * Tiers        a tiered price steps input and output up by the request's input tokens
+ * </lineup> */
+
+/* <upkeep>
+ * sources    alibabacloud.com/help/en/model-studio/: models, model-pricing (International = Singapore, USD), context-cache,
+ *            billing-for-model-studio, and a page per model (qwen3-8-max for qwen3.8-max), the only one with the caps and the
+ *            cache-hit price. They lag launches by weeks, and a model page can skip a region that the price table prices.
+ *            curl -L -A "Mozilla/5.0" gets the tables in the HTML. Tiebreaker: openrouter.ai/api/v1/models/qwen/<id>/endpoints:
+ *            its Alibaba endpoint has the International tiers, cache read, caps and modalities, and is often the only price of
+ *            a new model; it may show a promotion, where this file keeps the list price
+ * keys       ALIBABA_API_KEY
+ * list       dashscope-intl.aliyuncs.com/compatible-mode/v1/models: id, created and owned_by only, so every price, cap and
+ *            window here is editorial. It lists ids that 400 'The product is not activated' on our key (ZHIPU/GLM-5.3,
+ *            kimi/kimi-k3, mindlab/macaron-v1.1-venti-pro): left uncurated
+ * alive      a per-model free quota, once spent, masks probes. 403 AllocationQuota.FreeTierOnly: the id answers only on the
+ *            free quota of our key (deepseek-v4-pro)
+ * probe      max_tokens 999999 prints 'Range of max_tokens should be [1, N]', N by enable_thinking; an oversized prompt prints
+ *            'Range of input length'. N is what the API accepts, not the cap: the model page and OpenRouter win when they agree.
+ *            reasoning_effort is validated per model, and accepted is not honored: tell tiers apart by the prompt tokens of
+ *            the hidden preamble, or by reasoning_tokens where it has none (GLM-5.2)
+ * cache      implicit hit 20% of input, explicit write 125% and hit 10% (context-cache), except where the model page or the
+ *            price table says otherwise: DeepSeek, Macaron, Qwen3.8, Qwen4, Kimi K3 and K3.1 Pro
+ * remove     a retired line goes in _ALIBABA_DENY_LIST and is never listed
+ * followers  hosts that cite these rows (`= alibaba.models.ts '<id>'`: Together, Fireworks, Cerebras, Modular); the 'alibaba'
+ *            dialect in openai.chatCompletions.ts; names (openFamilyRegex in dMessageUtils.tsx); tokens.approximate.ts.
+ *            No OpenRouter lookup, no Auto pick
+ * </upkeep> */
+
 // --- Alibaba Model ID inference (auto-derived from _knownAlibabaChatModels) ---
 export type LlmsAlibabaModelId = typeof _knownAlibabaChatModels[number]['idPrefix'];
 

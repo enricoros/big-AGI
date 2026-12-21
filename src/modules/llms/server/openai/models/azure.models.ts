@@ -11,6 +11,20 @@ import { fromManualMapping, llmsDefineManualMappings } from '../../models.mappin
 export type LlmsAzureModelId = typeof _knownAzureChatModels[number]['idPrefix'];
 
 
+/* <upkeep>
+ * sources    learn.microsoft.com/en-us/azure/ai-foundry/openai/concepts/model-retirement-schedule for retirements: the
+ *            capabilities page lags it. Azure's model names: .../foundry-models/concepts/models-sold-directly-by-azure
+ * keys       none: deployments belong to each user's resource, so nothing here can be probed
+ * list       the deployments API (/openai/deployments in openai.access.ts), not /v1/models, which lists every model Azure
+ *            has. A deployment carries the user's name for it (`id`) and the OpenAI model it runs (`model`)
+ * follows    the OpenAI rows: a deployment resolves by its name or its `model` through _knownOpenAIChatModels, else
+ *            llmsFallbackForOpenAIModel. An OpenAI row change reaches every Azure deployment, and llms.defs.manifest.ts rolls
+ *            azure with openai.models.ts. Rows here are only for Azure's own spellings: most GPT ids match OpenAI's, dots
+ *            included, and Azure drops '-latest' from the chat pointers
+ * adapters   the params removed below and the azure profile in openai.responsesCreate.ts must agree
+ * </upkeep> */
+
+
 // configuration
 /**
  * Azure OpenAI does not support the web_search_preview tool as of 2025-11-18 and since 2025-09-12

@@ -5,6 +5,46 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 
 import { llmsDefineManualMappings, fromManualMapping, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * Flash      V4 Flash, V4 Flash Vision Exp -> V4.1 Flash (deepseek-flash), GA 2026-09-10 -> 1017 -> 1214
+ * Pro        V4 Pro (deepseek-v4-pro), preview 2026-04-24 -> 0813
+ * Gone       V4 Flash and V4 Flash Vision Exp (2026-09-10); deepseek-chat and deepseek-reasoner, past their announced 2026-07-24
+ *            retirement: unlisted, all answered by deepseek-flash at its price. Their rows are documentation
+ *
+ * V4.1 Flash 552B MoE, 8B active on prefill and 16B on decode; native image input; DeepSeek's web tools
+ * V4 Pro     1.6T MoE, 49B active; reads no images; DeepSeek's web tools are a 400
+ * Both       1M context; thinking on by default, effort low|high|max, and 'none' turns it off
+ * Chat, Reasoner   deepseek-flash with thinking off and on
+ * </lineup> */
+
+/* <upkeep>
+ * sources    api-docs.deepseek.com/{quick_start/pricing,api/list-models,updates,guides/thinking_mode,guides/web_tools}/, with the
+ *            trailing slash (else a 302). Release notes first: weights change in place, and new versions come with new prices.
+ *            Pricing has context, output and the feature matrix, and its MODEL VERSION row names the build and wins.
+ *            thinking_mode has the effort enum and the requested-to-actual map; web_tools names the models that take them.
+ *            Blocked: a web search for the prices and models, or GitHub
+ * keys       DEEPSEEK_API_KEY
+ * list       /models: the two current undated ids; client_metadata['deepseek-harness'].badge.text carries the flash build
+ *            ('1214'). Retired ids answer unlisted
+ * builds     swapped in place behind the undated ids, and dated ids 400 ("The supported API model names are ..."): a build is
+ *            unpinnable here, so the label carries it. OpenRouter, Alibaba and Modular list dated snapshots
+ * alive      system_fingerprint moves with the build and with serving changes: flash 73542ed2c8053d571c85d712aa4ac397, pro
+ *            d400d062347a13495558bb956f2a0a0c. Self-report is worthless: pro claims V3, Claude or Qwen
+ * probe      live effort enum none|minimal|low|medium|high|xhigh|ultra|max. On Chat Completions thinking and reasoning_effort
+ *            are separate top-level fields: an effort nested in thinking is ignored. Thinking 'adaptive', undocumented, acts as
+ *            'enabled', and is not exposed
+ * price      the peak card: peak is 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri except Chinese public holidays, off-peak is half.
+ *            Prices have no time dimension, so the upper bound shows, 2x the off-peak cost. Revisit if they gain one
+ * followers  Auto picks; copies of these rows in alibaba and together (`// = deepseek.models.ts`); hosts with DeepSeek rows:
+ *            alibaba, fireworksai, together, baseten, modular, mistral, bedrock, ollama. OpenRouter's deepseek/ ids take pubDate
+ *            from `created` and efforts from supported_efforts, no lookup here. The deepseek dialect in openai.chatCompletions.ts
+ *            and deepseek.messageCreate.ts; names (dMessageUtils.tsx)
+ * traps      test vision with a color, not a 200: pro answers about an image it did not see
+ * protocol   kb/modules/LLM-deepseek-messages.md: wire choice, the Messages contract, web tools, errors
+ * </upkeep> */
+
+
 // --- Deepseek Model ID inference (auto-derived from _knownDeepseekChatModels) ---
 export type LlmsDeepseekModelId = typeof _knownDeepseekChatModels[number]['idPrefix'];
 

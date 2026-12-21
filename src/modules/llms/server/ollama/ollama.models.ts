@@ -1,3 +1,28 @@
+/* <upkeep>
+ * what       the API lists no upstream models and describes none, so OLLAMA_BASE_MODELS mirrors the ollama.com library index,
+ *            newest first, without embedding and decision (classifier) models: every index line is a row and every row an
+ *            index line, with no pull threshold and no top-N cut
+ * sources    ollama.com/library?sort=newest, the index, is the authority. If it is blocked: github.com/ollama/ollama, or a
+ *            web search for new models
+ * update     1. curl -s "https://ollama.com/library?sort=newest" -o "$(node -p "require('os').tmpdir()")/ollama-newest.html"
+ *            2. node .claude/scripts/parse-ollama-models.js 2>&1: one name|pulls|capabilities|sizes|cloud line per model
+ *            3. check the parse before editing: 200+ lines, pulls above zero, capabilities present. Zero pulls or no
+ *               capabilities everywhere means the markup changed: fix the parser's regexes, never write a stripped list
+ *            4. rows in page order, pulls as printed. tools: hasTools, vision: hasVision. tags: 'thinking' and 'audio',
+ *               then the size chips in page order. A cloud-only line has no sizes and is carried all the same; the file
+ *               has no cloud marker
+ *            5. added: today (YYYYMMDD) on new rows only, never changed on the others
+ *            6. OLLAMA_PREV_UPDATE takes the old OLLAMA_LAST_UPDATE, then OLLAMA_LAST_UPDATE is today: a row added after
+ *               PREV shows as new
+ * remove     only a name absent from the index. library/<id> answers 200 for delisted models too (glm-5, glm-4.7), so a
+ *            404 test never fires
+ * context    the API does not report it reliably (ollama/ollama#1473): num_ctx from the model's parameters, else
+ *            contextWindow here, else 8192, so it is set only where it differs from 8192
+ * followers  ollama.router.ts (the Pull list and its new badge); listModels.dispatch.ts (the interfaces of an installed
+ *            model from hasTools, hasVision and isEmbeddings, and its contextWindow)
+ * tools      .claude/scripts/parse-ollama-models.js
+ * </upkeep> */
+
 /**
  * This is here because the API does not provide a list of available upstream models, and does not provide
  * descriptions for the models.

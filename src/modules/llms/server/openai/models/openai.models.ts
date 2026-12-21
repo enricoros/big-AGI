@@ -8,6 +8,52 @@ import type { ModelDescriptionSchema, OrtVendorLookupResult } from '../../llm.se
 import { createVariantInjector, ModelVariantMap } from '../../llm.server.variants';
 import { formatPubDate, fromManualMapping, type KnownLink, type KnownModel, llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * Astra        6 Astra -> 6.2 Astra -> 6.3 Astra; 6.1 Astra was pulled before launch
+ * Base, Sol    5, 5.1, 5.2 -> 5.4 -> 5.5 -> 5.6 Sol -> 6 Sol -> 6.1 Sol -> 6.2 Sol
+ * Mini, Terra  5 mini -> 5.4 mini -> 5.6 Terra -> 6.1 Terra
+ * Nano, Luna   5 nano -> 5.4 nano -> 5.6 Luna -> 6 Luna
+ * Pro          o3 Pro, 5 Pro, 5.2 Pro -> 5.4 Pro -> 5.5 Pro; since 5.6 a reasoning mode, pinned in the ::pro variants
+ * Codex        5.1 Codex, Codex Max, Codex Mini, 5.2 Codex -> 5.3 Codex, then the Sol line
+ * Instant      chat-latest, ChatGPT's Instant model, repointed without notice: it replaced the gpt-5.x-chat-latest ids
+ * Audio        GPT Audio, Audio Mini -> Audio 1.5, on Chat Completions
+ * Search       5 Search API, hidden: web search on a regular model does better
+ * Healthcare   configurations of 6.3 Astra, 6.2 Astra and Sol, 6 Astra, 6.1 Sol and Terra, 6 Luna: hidden, eligible customers
+ * Older        4o, 4o mini, 4.1, 4.1 mini, o3: hidden, each description names the replacement
+ * Not chat     Realtime, Live, Transcribe (src/modules/asrx), TTS (src/modules/speex), Image (src/modules/t2i), 5 Image, Sora,
+ *              Embedding, Moderation, Safeguard
+ * Gated        Cyber (Daybreak), Rosalind, Astra Law: 'does not exist or you do not have access' on our key
+ * Gone         3.5 Turbo, 4 Turbo, chatgpt-4o-latest, the 4o Search and Audio previews, o1, o1 Pro, o3 mini, o4 mini,
+ *              Deep Research, codex-mini-latest, 5 Codex, 5.3 Codex Spark, the gpt-5.x-chat-latest ids, computer-use-preview.
+ *              Shut down, rows kept while OpenRouter serves them through Azure: 4 (0613), 4o 2024-05-13, 4.1 nano, the 5.1 Codex
+ *              family, 5.2 Codex. OpenRouter also serves 3.5 Turbo -0613 and -16k (orOldModelIDs)
+ *
+ * Tiers        rank within a generation only: Sol led 5.6 and is the middle of 6. Since 5.6 ids are tier pointers without
+ *              snapshots, and a generation ships tier by tier: _inferOpenAITieredModel covers a listed tier without a row
+ * 5.6          first with tier ids, effort 'max', Pro as `reasoning.mode`, and cache writes billed at 1.25x
+ * 5.4          first to keep the reasoning of earlier turns (`reasoning.context`): 5.3 Codex and older 400 on it
+ * </lineup> */
+
+/* <upkeep>
+ * sources    developers.openai.com/api/docs/{pricing,models,deprecations,changelog}.md and models/<id>.md, raw by curl; index:
+ *            developers.openai.com/llms.txt. Pricing puts ChatGPT, Codex, Cyber and Search under 'Specialized models', audio
+ *            apart. Deprecations: 'Upcoming' ids still answer, 'Past' ones are dead
+ * schema     _upstream/openai.responses.create.spec.md (sync.sh)
+ * keys       OPENAI_API_KEY; OPENROUTER_API_KEY and BEDROCK_BEARER_TOKEN for the hosts. No Azure key
+ * list       ids and real `created` dates. Shut-down ids may stay listed, and GET /v1/models/<id> answers 200 for them.
+ *            'gpt-5.6' answers and is not listed
+ * alive      1 token on /v1/chat/completions: 404 'has been deprecated' is dead; /v1/responses says only 'Model not found'
+ * remove     the deprecations page names the exact id: a bare alias can outlive its snapshot (gpt-4o-search-preview did). Ids go
+ *            on openAIModelsShutdownDenyList (native listings only); kept rows on ignoreStale in openaiValidateModelDefs_DEV
+ * followers  Azure (azure.models.ts); OpenRouter (llmOrtOaiLookup); Bedrock (KNOWN_MANTLE_ONLY: a row per GPT id AWS hosts, in
+ *            this file's order, sizes from the cards at docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html, ids
+ *            from GET bedrock.us-east-1.amazonaws.com/foundation-models); _priceMultiplierFromServiceTier in
+ *            openai.responses.parser.ts, the server side of enumOverlayXPrice; Auto picks; id matches in openai.responsesCreate.ts
+ *            and openai.chatCompletions.ts; names (dMessageUtils.tsx); kb/modules/LLM-openai-responses.md, the measured contract
+ * </upkeep> */
+
+
 // --- OpenAI Model ID inference (auto-derived from _knownOpenAIChatModels) ---
 export type LlmsOpenAIModelId = typeof _knownOpenAIChatModels[number]['idPrefix'];
 

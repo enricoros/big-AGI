@@ -8,6 +8,14 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 
 import { fromManualMapping, llmsDefineManualMappings } from '../../models.mappings';
 
+
+/* <upkeep>
+ * sources    llm.chutes.ai/v1/models
+ * list       without a key, only the confidential-compute '-TEE' rows. 'created' is a per-instance re-stamp, not a date: it
+ *            moved on most rows between two fetches 10 minutes apart
+ * </upkeep> */
+
+
 // --- ChutesAI Model ID inference (auto-derived from _chutesKnownModels) ---
 export type LlmsChutesAIModelId = typeof _chutesKnownModels[number]['idPrefix'];
 

@@ -21,6 +21,37 @@ import { OPENAI_API_PATHS, openAIAccess, type OpenAIAccessSchema, OPENROUTER_API
 import { wireOpenrouterCreditsOutputSchema, wireOpenrouterKeyOutputSchema, wireOpenrouterModelsListOutputSchema } from '../wiretypes/openrouter.wiretypes';
 
 
+/* <upkeep>
+ * sources    GET openrouter.ai/api/v1/models, public and whole, wins. Docs: openrouter.ai/docs/<page>.md, index docs/llms.txt;
+ *            openrouter.ai/models for the pages. The request side: /aix:sync-openrouter-api
+ * schema     ../wiretypes/openrouter.wiretypes.ts declares what we read: compare its fields with the raw list. The wire, as
+ *            measured: kb/modules/LLM-openrouter-responses.md
+ * keys       OPENROUTER_API_KEY, OPENROUTER_LIMITED_KEY. None that cannot pay: the listing checker fakes /v1/key and /v1/credits
+ * list       every creator's models, described by OpenRouter. We curate no rows: this file decides what shows, the order, the
+ *            price shape and which creator row a model inherits from. Each run: new creators into orModelFamilyOrder, prefixes
+ *            that match nothing out of orOldModelIDs. What the list gets wrong is noted where the parser corrects it
+ * lookups    the creator's prefix picks a branch. The id loses that prefix and ':free' ('~' aliases go by alias_target.slug)
+ *            and goes to llmOrt<Vendor>Lookup in the creator's file, which returns pubDate, interfaces and params through that
+ *            file's _ORT_*_ALLOWLIST sets; _mergeLookup adds what is missing. Anthropic matches by sorted tokens, dots as
+ *            dashes, without the date, and '-fast' (a resold priority tier) as its base; Gemini exact, else the first unlinked
+ *            row with that prefix; OpenAI through ortOaiRefMap (a rename, or null, which drops the model), symLink, then the
+ *            tiered-id inference; xAI and Moonshot through a small ref map; Sakana exact, then '.0', then symLink; Meta exact,
+ *            the open weights, then the oldest Standard of a bare line; Z.ai exact. DeepSeek has none, Mistral Large 4 a fixed
+ *            ladder
+ * breaks     a slug spelled unlike the creator's id (fix it in the creator's ref map); a creator row removed (it stays, hidden
+ *            and deny-listed there, while OpenRouter lists the id); a param missing from the creator's allowlist. A miss is
+ *            silent: OpenRouter's own fields, effort ladder and `created` take over. Dev builds log 'unknown <vendor> model'
+ *            for Anthropic, Gemini and OpenAI
+ * alive      1 token. Listed ids can be dead: 'No endpoints found', or the upstream's 404
+ * probe      requests reach the creator through OpenRouter's translation, which relays the creator's 400. Native rows win over
+ *            OpenRouter's reasoning fields wherever they exist
+ * followers  Nous Research (nousresearch.models.ts reuses the mapper and the sort); Auto picks; the openrouter branches of
+ *            openai.chatCompletions.ts (reasoning, cache_control, web tools); Draw (t2i/vendors/openrouter);
+ *            llms.defs.manifest.ts, which rolls OpenRouter with each creator file above
+ * tools      tools/develop/model-fingerprint: which lab made an unnamed model
+ * </upkeep> */
+
+
 // configuration
 const DEV_DEBUG_OPENROUTER_MODELS = (Release.TenantSlug as any) === 'staging' /* ALSO IN STAGING! */ || Release.IsNodeDevBuild;
 const FIXUP_MAX_OUTPUT = true;

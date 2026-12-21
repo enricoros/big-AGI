@@ -14,7 +14,7 @@ How the owner asked for this the first time, in short: sync, prioritize, sync ag
 - **Probe the live API where it is cheap** (`.env.api-keys`): a few cents are fine. Print response shapes, never key values. No agent or long-running endpoints (Deep Research and similar cannot be cancelled).
 - **Scope**: the APIs each `/aix:sync-*` command names. Gemini 2.x-only gaps are out of scope.
 - **Fixes**: the smallest change at the wire site, in the file's existing style; schemas tolerate what vendors add (unknown values degrade, they do not fail the event). Product calls (a new default, a behavior users see) are listed for the owner, not made.
-- **Model definitions are a separate pass** (`/llms:update-models-*`): report catalog gaps, do not fix them here. Comments in model files carry facts that set a field or a dated action, no check dates.
+- **Model definitions are a separate pass** (`/llms:update-models`): report catalog gaps, do not fix them here. Comments in model files carry facts that set a field or a dated action, no check dates.
 - **Fixes fit every line rebased on `main`** (CLAUDE.md, Branches): each lands there with no follow-up commit. Prove it, do not assume it.
 
 ## Sources

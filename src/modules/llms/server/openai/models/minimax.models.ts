@@ -4,6 +4,42 @@ import { Release } from '~/common/app.release';
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * M            M1, M2, M2.1, M2.5, M2.7, M3, M4
+ * Flash        M3.1 Flash                      open weights; the retired id MiniMax-M3.1-Flash-Preview is served as it
+ * Highspeed    M2.1, M2.5, M2.7 Highspeed      twice the price, the same cache read
+ * No row       MiniMax-Text-01 and M2-her answer, unlisted; M2-her takes no functions. MiniMax-01 is dead
+ *
+ * M4           thinks always, by level; unset is 'max'
+ * M3.1 Flash   thinks always: 'none' and thinking 'disabled' 400. By level, unset is 'max'. No service_tier
+ * M3           reasoning_effort is accepted and ignored: 'none' still thinks, a bogus value passes. Only `thinking: {type:
+ *              'disabled'|'adaptive'}` switches it (0 reasoning tokens), and the 'openai' dialect does not send it
+ * M3 and up    images in. M2.x drops an image without an error
+ * M2.5, M2.7   closed to new users, retiring on 2026-11-18: gone from the docs' model enum and price list
+ * M2, M2.1     off the docs, still listed
+ * M1           off the docs' model table and price list, still served, never listed
+ * </lineup> */
+
+/* <upkeep>
+ * sources    platform.minimax.io/docs/, raw .md on every page: release-notes/models.md, pricing/overview.md,
+ *            guides/text-generation.md for context windows, api-reference/text-chat-openai.md for the model enum, the output
+ *            caps of each model, thinking, reasoning_split, service_tier and media parts; llms.txt for the index
+ * keys       MINIMAX_API_KEY
+ * list       /v1/models gives bare {id, created, owned_by} and omits ids that still answer: this table is the catalog, and the
+ *            list only adds arrivals. `created` is often a day after the release notes: pubDate follows the docs. A dev build
+ *            logs unknown and stale ids
+ * alive      1 token on /v1/chat/completions; 400 'unknown model' is dead. Not every id starts with MiniMax- (M2-her)
+ * probe      an over-large max_completion_tokens 400s with the exact ceiling (M3 524288, M2.x and M1 196608). An image_url
+ *            never 400s: compare prompt_tokens with and without the image. Functions: send tool_choice 'required', as an id
+ *            can ignore tools silently (M2-her)
+ * remove     a row stays, hidden, while /v1/models lists its id: without it the id comes back as a '[?]' arrival. An id that
+ *            answers but is never listed goes in _minimaxUnlistedIds
+ * followers  pubDates copied by Fireworks, NVIDIA NIM, Together and Groq; minimaxHeuristic in listModels.dispatch.ts;
+ *            minimax.models.test.ts, on MiniMax-M4
+ * </upkeep> */
+
+
 // --- MiniMax Model ID inference (auto-derived from _knownMiniMaxModels) ---
 export type LlmsMiniMaxModelId = typeof _knownMiniMaxModels[number]['id'];
 

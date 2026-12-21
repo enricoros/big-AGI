@@ -8,6 +8,28 @@ export type LlmsTogetherAIModelId = typeof _knownTogetherAIChatModels[number]['i
 import { wireTogetherAIListOutputSchema } from '../wiretypes/togetherai.wiretypes';
 
 
+/* <upkeep>
+ * sources    docs.together.ai/docs/serverless-models: the ids that serve, and their prices ('Free' included). It misses ids
+ *            that answer: a 1-token probe wins
+ * keys       TOGETHERAI_API_KEY
+ * list       GET /v1/models: one array, parsed whole (togetherai.wiretypes.ts). We curate no rows. type 'chat' is listed,
+ *            'language' (base models) is not. No modality field, and no serving field: `running` is false on every row.
+ *            Prices are taken as $/1M as they are; 0/0 is dedicated-only, not free. `created` is the endpoint's date, 0 on
+ *            some new ids: a new id needs its release date in _togetherEditorialPubDates
+ * alive      1 token. A retired id stays listed and priced, and 400s 'Unable to access non-serverless model'
+ * probe      vision by image size: a vision endpoint's prompt_tokens grow with the pixels; a text-only one 400s, or adds a
+ *            flat placeholder cost (gpt-oss +0, Qwen2.5-7B-Turbo +6). Gemma's encoder is flat at ~+256 and sees. Confirm
+ *            with a color question, and the family on OpenRouter and Fireworks, which publish modalities.
+ *            config.chat_template is no sign: GLM-5.2's takes images, and Together serves it text-only
+ * remove     a dead id goes in _togetherAIRetiredIds. Membership rotates both ways: probe them all, whatever their age.
+ *            Their pubDate keys stay, as ids come back
+ * traps      Cloudflare 403s Python's User-Agent (error 1010): send a curl-like one. Qwen3.6-Plus, 3.7-Plus, 3.7-Max and
+ *            3.8-Flash are proxied to Alibaba: 403 'third_party_data_sharing_blocked' until the org opts in at
+ *            api.together.ai/settings/privacy
+ * followers  pubDates marked `= <file> '<id>'` follow the creator's file; fireworksai.models.ts copies one of ours
+ * </upkeep> */
+
+
 // Note: 2025-01-28 - we used to have harcoded models here, but now we have a dynamic
 // list from the API, so we don't need to hardcode them here anymore.
 const _knownTogetherAIChatModels = llmsDefineManualMappings([

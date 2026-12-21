@@ -7,6 +7,45 @@ import type { DModelParameterId } from '~/common/stores/llms/llms.parameters';
 import type { ModelDescriptionSchema, OrtVendorLookupResult } from '../../llm.server.types';
 import { llmsDefineModels, fromManualMapping, KnownModel, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * Kimi         K2 0711 Preview -> K2 0905 Preview, K2 Thinking, K2.5, K2.6, K3 -> K3.1 Pro
+ * Code         K2.7 Code
+ * Highspeed    K2.7 Code Highspeed, K3.1 Pro Highspeed: twice the price
+ * Kimi Code    K2.7 Code -> K2.8 Preview, in place on kimi-for-coding; K2.7 Coding Highspeed, K3, K3 256K, K3.1 Pro and Highspeed
+ * Gone         K2 and K2.5: their ids 404, and OpenRouter still serves them
+ *
+ * Kimi Code    the catalog of 'sk-kimi-' keys, on api.kimi.com/coding: billed by subscription, no per-token prices
+ * K3, K3.1 Pro on the platform, thinking 'disabled' zeroes the reasoning: keep Off, though the K3.1 docs, the K3 metadata
+ *              (supports_thinking_type 'only') and the K3 OpenAPI schema deny it. Effort low/high/max is honored, unset is 'max'.
+ *              Output defaults to 131K, configurable up to 1M. Cache writes bill at the input rate for the default 5-minute TTL;
+ *              the 1-hour TTL, at 2x input, is never requested
+ * K2.6, K2.7 Code  closed to new accounts on 2026-10-31, retire by the end of 2026-12
+ * K2.7 Code    thinks always, without levels
+ * K2.5 and up  images in, no temperature: K3 and K3.1 Pro reject any value but 1
+ * K2.5, K2.6   thinking on or off
+ * K2           text only: images are stripped
+ * </lineup> */
+
+/* <upkeep>
+ * sources    platform.kimi.ai/docs/ (platform.moonshot.ai redirects): models.md for the list and retirements, pricing/chat.md,
+ *            api/models-overview.md for the parameters of each model, api/chat.md, openapi.json for the request schema of each
+ *            model, llms.txt for the index. Tables render empty in .md: curl -sL the page without .md and read the rows from
+ *            its embedded payload (WebFetch drops them). platform-changelog.md is abandoned. Kimi Code:
+ *            www.kimi.com/code/docs/en/kimi-code/models.html and its What's New page
+ * keys       MOONSHOT_API_KEY; KIMICODE_API_KEY, an 'sk-kimi-' key, which openai.access.ts sends to api.kimi.com/coding
+ * list       each host lists only its own catalog. Diff its flags with the rows: supports_image_in, supports_video_in,
+ *            supports_reasoning, supports_dynamic_tools, supports_thinking_type, think_efforts or reasoning_efforts (with the
+ *            default), context_length
+ * alive      a retired id 404s
+ * probe      validation runs before dispatch: invalid_request_error refuses a parameter, engine_overloaded_error accepts it (K3
+ *            is often at capacity: back off and retry). reasoning_effort is not validated, bogus values pass: compare reasoning
+ *            tokens instead
+ * followers  OpenRouter (llmOrtMoonshotLookup); Auto picks; openai.chatCompletions.ts, which matches 'k3' and 'kimi-k3' for
+ *            forced tools; Bedrock NO_TEMPERATURE_ID_PREFIXES; the pubDates of Fireworks, Alibaba, Together and Baseten
+ * </upkeep> */
+
+
 // --- Moonshot Model ID inference (auto-derived from _knownMoonshotModels) ---
 export type LlmsMoonshotModelId = typeof _knownMoonshotModels[number]['idPrefix'];
 

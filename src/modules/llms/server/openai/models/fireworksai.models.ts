@@ -11,6 +11,42 @@ export type LlmsFireworksAIModelId = typeof _fireworksKnownModels[number]['idPre
 import { wireFireworksAIListOutputSchema } from '../wiretypes/fireworksai.wiretypes';
 
 
+/* <lineup>
+ * DeepSeek     V4.1 Flash -> 1017 -> 1214                    Spot on each, Ultra-fast from 1017
+ * Kimi         K3 (and Fast), K3.1 Pro; Ember-1, Fireworks' own, built on K3
+ * GLM          5.3 (Fast, Spot), 5.3 Flash
+ * Qwen         3.8 Max, 3.8 2.4T-A95B (one deployment), 4 Max
+ * MiniMax      M3, M3.1 Flash
+ * Others       Muse Spark Open, Hy4 Flash, Inkling 2 Small
+ * Router       Nexus Auto ('auto'): per turn, the open model predicted to answer well at the lowest cost
+ * Gone         GLM 5.2, gpt-oss-120b, Inkling (for Muse Spark Open), DeepSeek V4 Flash, Kimi K2.5
+ *
+ * Routers      accounts/fireworks/routers/<id>-fast|-ultrafast|-spot: the same model at a price of its own, Fast 1.5x-2.1x,
+ *              Ultra-fast 4x, Spot half on capacity that can drop to zero. No fixed multiplier: price each one
+ * </lineup> */
+
+/* <upkeep>
+ * sources    docs.fireworks.ai/serverless/pricing for prices, input, cached input and output (fireworks.ai/pricing is
+ *            training only); a model absent there is priced from app.fireworks.ai/models/fireworks/<id>. Shutdowns: the
+ *            docs changelog
+ * keys       FIREWORKSAI_API_KEY
+ * list       GET /inference/v1/models, unpaginated: id, kind, created, context_length and the supports_chat,
+ *            supports_image_input and supports_tools flags; no name, description or price. Names and descriptions:
+ *            GET /v1/accounts/fireworks/models/<id> (control plane, same key: displayName, description, huggingFaceUrl).
+ *            The flags are wrong both ways, noted where the parser and the rows correct them. `created` is a real
+ *            per-model date, the pubDate of uncurated ids
+ * ids        accounts/fireworks/models/<slug>, the routers above, and the bare 'auto' (kind ROUTER, no context length,
+ *            billed at the serving model's rate). 'p' is the decimal point: glm-5p3 = GLM 5.3
+ * alive      1 token. Serverless ids 404 at times on cold paths: capacity, not a delisting. Re-probe before removing
+ * probe      effort ladders at temperature 0, a few runs per level, by reasoning_content length and the prompt-token template
+ *            fingerprint; the rows say which levels collapse
+ * remove     an id that the list still returns after its shutdown goes in _fireworksDenyListExact: the control plane's
+ *            supportsServerless can still say true
+ * followers  no vendor of its own: an OpenAI service on api.fireworks.ai/inference, matched by fireworksAIHeuristic, and
+ *            the _openaiCompat bucket of llms.defs.manifest.ts. Rows marked `= <file> '<id>'` follow the creator's file
+ * </upkeep> */
+
+
 export function fireworksAIHeuristic(hostname: string) {
   return hostname.includes('fireworks.ai/');
 }

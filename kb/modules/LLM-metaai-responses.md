@@ -10,7 +10,7 @@ Vendor `metaai` ("Meta AI"; the product is the Meta Model API at dev.meta.ai) se
 - Wonder (preview): 1,048,576 context, same inputs and request surface as Spark; $4 in / $20 out / $0.20 cached per 1M, Standard only (no Contributor tier on the API). Muse Wonder Full is Muse Code only; `max` effort does not select it.
 - Ember: 1,048,576 context, 524,288 documented output, same request surface, Standard only. 1.1: $0.07 in / $0.35 out / $0.002 cached per 1M at any length. 1.0: $0.10 / $0.50 / $0.004 up to 200K input tokens, $0.30 / $1.50 / $0.012 for the whole request above it.
 - Spark: 1,048,576 context, text/image/video/PDF/audio in (1.3 audio degraded), text out. Standard $1.25 in / $4.25 out / $0.15 cached per 1M. Web search +$2.50 per 1K queries. Muse Image 1 and 2 cost $0.01 per generated image.
-- Release dates are editorial (Spark 1.1 2026-07-09, Muse Image 2026-07-07, 1.2 2026-08-05, 1.3 2026-09-02, Wonder 1.0 2026-10-12, Ember 1.0 2026-11-09, Ember 1.1 2026-12-08); `/llms:update-models-metaai` holds the source list.
+- Release dates are editorial (Spark 1.1 2026-07-09, Muse Image 2026-07-07, 1.2 2026-08-05, 1.3 2026-09-02, Wonder 1.0 2026-10-12, Ember 1.0 2026-11-09, Ember 1.1 2026-12-08); `/llms:update-models metaai` holds the source list.
 - Open weights, not on the API: Muse Spark Open (816B-A42B, 2026-10-15; effort `low|medium|high|xhigh`, default `xhigh`, reasoning always on) and Muse Glimmer (30B dense, 2026-08-10; effort `low|medium|high|xhigh`, default `high`, reasoning always on). OpenRouter's `meta/muse-spark-open` and `meta/muse-glimmer-30b` take pubDate, interfaces and effort from `llmOrtMetaLookup` (`_ortOpenWeightMetaModels`); its unversioned `meta/muse-wonder` and `meta/muse-ember` resolve to the line's oldest curated version, their launch listing.
 
 ## Request contract
@@ -52,4 +52,4 @@ Vendor `metaai` ("Meta AI"; the product is the Meta Model API at dev.meta.ai) se
 - `tool_search` + `namespace` tools, `context_management` / compaction items, `frequency_penalty` / `presence_penalty`, `prompt_cache_retention`, `background`, `POST /v1/responses/input_tokens` (its count includes ~157 injected scaffolding tokens and is not comparable to `usage.input_tokens`).
 - Meta's `input_video`, `input_file` (PDF) and `input_audio` are unwired. The Responses adapter renders a user video URL as text. AIX's `inline_audio` is only enabled on the model side.
 
-Maintenance: `/llms:update-models-metaai` (catalog, prices), `tools/develop/aix-protocol-lab` flavor `metaai-responses` (protocol), `tools/develop/llm-parameter-sweep` dialect `metaai` + `/llms:verify-parameters metaai` (parameter acceptance).
+Maintenance: `/llms:update-models metaai` (catalog, prices), `tools/develop/aix-protocol-lab` flavor `metaai-responses` (protocol), `tools/develop/llm-parameter-sweep` dialect `metaai` + `/llms:verify-parameters metaai` (parameter acceptance).

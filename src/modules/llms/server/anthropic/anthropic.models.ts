@@ -9,6 +9,57 @@ import { createVariantInjector, ModelVariantMap } from '../llm.server.variants';
 import { formatPubDate, llmDevCheckModels_DEV, llmsDefineModels } from '../models.mappings';
 
 
+/* <lineup>
+ * Fable        5 -> 5.1 -> 5.2                   classifiers refuse (stop_reason 'refusal'); 30-day retention required, no ZDR
+ * Mythos       5 -> 5.1 -> 5.2                   Fable's twin, for approved organizations only: 404 elsewhere
+ * Opus         4.1 -> 4.5 -> 4.6 -> 4.7 -> 4.8 -> 5 -> 5.5
+ * Sonnet       4.5 -> 4.6 -> 5 -> 5.5
+ * Haiku        4.5 -> 5.5
+ * Gone         Claude 2, 3, 3.5, 3.7 and 4; Sonnet 4 and 3 Haiku are gone from Bedrock too
+ *
+ * Retired      Sonnet 4.5, which Bedrock and OpenRouter serve, and Opus 4.1, which Bedrock and Vertex AI serve: hidden rows
+ * Fable, Mythos, Opus 5.5   think always: 'disabled' and budget_tokens 400
+ * Opus 5, Sonnet 5.5, Haiku 5.5   think by default: one row with a Thinking switch, off at effort 'high' or below only.
+ *              Sonnet 5.5 turns it off with 'between_tools', as 'disabled' 400s there
+ * Sonnet 5, 4.6 to 4.8   a row without thinking, and an (Adaptive) variant
+ * 4.7 and up   adaptive thinking only; the larger tokenizer (tokens.approximate.ts), Haiku 5.5 counts 1.3-1.6x Haiku 4.5
+ * 4.6 and up   dynamic web tools and the Code Sandbox (ANT_TOOLS_DYNAMIC); ids without a date
+ * 4.5, 4.1     thinking by budget, in a (Thinking) variant; effort on Opus 4.5 only
+ * Effort       the default is 'high' on Fable, Opus 5 and Sonnet 5.5, 'medium' on Opus 5.5 and Haiku 5.5
+ * Fast mode    fast_2x on Fable and Mythos 5.2, Opus 5.5, and Opus 5 by waitlist. Opus 4.7 and 4.8 refuse speed 'fast'; Opus 4.6
+ *              takes it and runs at standard speed and price
+ * Caching      a prompt caches from 512 tokens on Fable, Opus 5 and up, Sonnet 5.5, Haiku 5.5; from 1,024 on Sonnet 5, Opus 4.8
+ * </lineup> */
+
+/* <upkeep>
+ * sources    platform.claude.com/docs/en/<page>.md: release-notes/overview, about-claude/models/overview, about-claude/pricing,
+ *            about-claude/model-deprecations, and the feature pages they link: models/whats-new-*, build-with-claude/{effort,
+ *            thinking,extended-thinking}, thinking-troubleshooting#supported-models (thinking and effort per model),
+ *            agents-and-tools/tool-use/tool-reference. Without .md if it fails; claude.com/pricing. pubDate is the release-note
+ *            heading; the deprecations page confirms it, as an active model retires tentatively at launch + 1 year
+ * schema     github.com/anthropics/anthropic-sdk-typescript, the files named in anthropic.wiretypes.ts
+ * keys       ANTHROPIC_API_KEY, of an account older than 2026-08-31: the replay rules of newer accounts do not show on it.
+ *            OPENROUTER_API_KEY. BEDROCK_BEARER_TOKEN, or BEDROCK_ACCESS_KEY_ID and BEDROCK_SECRET_ACCESS_KEY: 403 on every
+ *            Claude above 4.6
+ * list       GET /v1/models, with x-api-key and anthropic-version: 2023-06-01: limits, effort levels, thinking types and server
+ *            tools per model. Its limits override our rows (llmsAntFuseModelKnowledge); the DEV check
+ *            (llmsAntValidateModelDefs_DEV) prints the ids, limits and levels that differ. created_at can precede the
+ *            announcement by days
+ * alive      1 token. Mythos 404s without access; a Bedrock 403 'not available for this account' means that the model exists
+ * probe      temperature 1 passes from 4.7 up, top_p 0.99 on Haiku 5.5: test sampling with other values. On a new model, probe
+ *            the thinking types and forced tool_choice, as the adapter's id regexes assume them per family. count_tokens
+ *            compares tokenizers
+ * remove     ids that our key does not list stay in ignoreStale (llmsAntValidateModelDefs_DEV): Mythos, and the retired rows
+ * followers  Bedrock (llmBedrockFindAnthropicModel and the lists below); OpenRouter (llmOrtAntLookup_ThinkingVariants, the
+ *            'anthropic/' branch of openrouter.models.ts); Auto picks; the id regexes of anthropic.messageCreate.ts; the
+ *            fast-mode models on `speed` in anthropic.wiretypes.ts; _CLAUDE_NEW_TOKENIZER_RE; _prettyAnthropicModelName; the
+ *            models named on llmVndAntThinkingBudget in llms.parameters.ts
+ * tools      protocol lab on a new model: `chain anthropic-messages reason --model <id> --live`. `search` sends no thinking,
+ *            so no drop_block, and turn 2 400s on Fable 5.2; Fable 5.2 refuses `kitchen-sink` (reasoning_extraction).
+ *            tools/develop/aix-anthropic-eviscerate probes the hosted tools
+ * </upkeep> */
+
+
 // Note: these model definitions are shared across Anthropic API, OpenRouter, and AWS Bedrock.
 // Bedrock may support older/retired models longer than the Anthropic API, so we keep
 // retired models in this file rather than removing them immediately. Removal is manual.

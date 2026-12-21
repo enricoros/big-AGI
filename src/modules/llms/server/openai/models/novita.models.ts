@@ -9,6 +9,13 @@ export type LlmsNovitaModelId = typeof _novitaKnownModels[number]['idPrefix'];
 import { wireNovitaListOutputSchema, WireNovitaModel } from '../wiretypes/novita.wiretypes';
 
 
+/* <upkeep>
+ * sources    api.novita.ai/openai/v1/models describes each model, prices included; novita.ai/pricing lists what is served
+ * remove     a non-chat family or a test row goes on the deny list. A test row is listed with status 1 at zero price, but is
+ *            missing from novita.ai/pricing, and its page novita.ai/models/llm/<slug> is not found
+ * </upkeep> */
+
+
 export function novitaHeuristic(hostname: string) {
   return hostname.includes('novita.ai');
 }

@@ -7,6 +7,41 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { llmDevCheckModels_DEV } from '../../models.mappings';
 
 
+/* <lineup>
+ * Large        Large 3 (2512) -> Large 4 (4-0)
+ * Medium       Medium 3, 3.1, Magistral Medium -> Medium 3.5 (2604) -> Large 4
+ * Small        Magistral Small -> Small 4 (2603)
+ * Ministral    Ministral 3 3B, 8B, 14B (2512)
+ * Code         Codestral 25.08 (2508); Devstral 2 -> Medium 3.5
+ * Voice        Voxtral Small (2507)
+ * Hosted       Z.ai GLM 5.2 -> GLM 5.3, GLM 5.3 Flash; DeepSeek V4.1 Flash (1017), in preview
+ * Gone         Medium 3 and 3.1, Devstral 2, Labs Devstral Small, Leanstral 1.5; Mistral 7B, whose hidden row stays
+ *
+ * Large 4      thinks always, by level, also when no level is sent
+ * Medium 3.5, Small 4   reasoning on or off. Large 3, Ministral 3, Codestral and Voxtral refuse reasoning_effort
+ * GLM 5.3      thinks always, as on Z.ai; GLM 5.2 can turn it off
+ * DeepSeek V4.1 Flash   answers without thinking when no level is sent
+ * Hosted       served unmodified. Scored 2 below the creator's board row, so that the creator's own ranks first
+ * </lineup> */
+
+/* <upkeep>
+ * sources    docs.mistral.ai/models and its deprecated and retired table (dates, replacements); inference/pricing for the rates
+ *            of active models; the cards /models/<slug> for the rest. Slugs are doc names, not API ids, and guessing them 404s:
+ *            curl -sL docs.mistral.ai/models | grep -o 'href="/models/[a-z0-9._-]*'. Also resources/changelogs.
+ *            mistral.ai/pricing renders client-side
+ * keys       MISTRAL_API_KEY
+ * list       /v1/models: aliases, capabilities (reasoning too) and max_context_length, which is the context and wins over the
+ *            cards. `created` is the same for every model. `deprecation` is the retirement date, often null: the docs table
+ *            is the record
+ * alive      1 token. labs-* ids 403 until an org admin enables Labs
+ * probe      an effort level that the model lacks 400s and names the ones it takes (Large 4, GLM 5.3). Caching is opt-in:
+ *            cached_tokens stays 0 without prompt_cache_key (Small 4, 32K prompt), which AIX does not send: cache.read is inert
+ * remove     a retired model leaves the list: its rows go after a failed 1-token call, as no reseller reads them
+ * followers  OpenRouter (Large 4's levels, in openrouter.models.ts); NVIDIA NIM (`// = mistral.models.ts`); names
+ *            (prettyShortChatModelName); the 'mistral' dialect in openai.chatCompletions.ts
+ * </upkeep> */
+
+
 // configuration
 const DEV_DEBUG_MISTRAL_MODELS = Release.IsNodeDevBuild; // not in staging to reduce noise
 

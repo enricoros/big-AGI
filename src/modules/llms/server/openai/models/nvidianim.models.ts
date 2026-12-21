@@ -4,6 +4,52 @@ import { Release } from '~/common/app.release';
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { llmDevCheckModels_DEV, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * Nemotron Ultra    3 Ultra 550B
+ * Nemotron Super    3.5 Super VL 120B                  reads images
+ * Nemotron fast     3.5 Lightning 30B
+ * Nemotron compact  3.5 Bolt E4B                       reads images, which its card denies
+ * Nemotron omni     3 Nano Omni 30B                    image, video and audio in
+ * Hosted            Gemma 4 31B, Muse Glimmer 30B, Mistral Large 4, Step 5 Preview, MiniMax M3.1 Flash; hidden: GLM 5.3 Flash
+ * Hidden            Safety Guard 8B v3, Laguna XS 2.1, Ising Calibration 1.5 31B, Riva Translate 4B v2: niche or not chat
+ * Gone              gpt-oss 20B (EOL 2026-11-18), Gemma 3, Cosmos Reason 2 8B, Nemotron 3.5 Content Safety: still listed, denied
+ *
+ * Switch            thinking on or off by chat_template_kwargs { thinking } (_PS_Thinking): Nemotron, Gemma 4 31B, Laguna.
+ *                   Measured on Nemotron 3 and 3.5; Bolt starts with it off
+ * Always reason     Muse Glimmer, GLM 5.3 Flash, Step 5, Mistral Large 4, MiniMax M3.1 Flash: no switch holds, see each row
+ * Gemma 4 31B       served at 131K: longer input is cut without an error
+ * </lineup> */
+
+/* <upkeep>
+ * sources    the harvest (tools) merges GET /v1/models, the build.nvidia.com cards and NGC, and probes every id. It is the
+ *            ground truth, not a web search. Its harvest-latest.json is committed: the diff of a run is the review, and the
+ *            refreshed file goes in the commit with the table
+ * keys       NVIDIANIM_API_KEY. Free, about 40 requests a minute per account: probe one at a time
+ * list       ids only: `created` is a constant, `owned_by` the id prefix. A stale superset, about half retired
+ * alive      the harvest's probe classes. 410 states the end-of-life date. 404 'Function not found for account' and probe
+ *            errors are per account: before denying, look in PostHog for successful aix_chat_generate_completed on host
+ *            integrate.api.nvidia.com in the last 14 days, and deny only with none. A free-tier timeout is no retirement: hide
+ * context    measured: an oversized prompt's 400 states the limit, and a 200 means silent truncation. The cards are wrong on
+ *            about a quarter of the models, both ways, up to 8x
+ * remove     a row goes when its id is dead on every account, 410s, has no chat route, or its NGC DEPRECATION date is past or
+ *            days away. Retirements come about every 2 weeks, mostly undated; NGC dates move and get withdrawn
+ * deny       regenerated on every run, grouped by class: each listed id that is neither a row nor a live chat model. Rows plus
+ *            denied cover /v1/models, so an id outside both is new and shows at once, labeled '[?]': NVIDIA is often the
+ *            first host of an open model. A dated id carries `// EOL <date>`; an id that leaves /v1/models leaves the list
+ * rows       new: alive chat models; embeddings, rerankers, parsers and guards only hidden. pubDate: the creator's row, with
+ *            `// = <file> '<id>'`, else the catalog createdDate, marked on the row. A borrowed score is the creator's minus 2,
+ *            so that native vendors and paid hosts win the Auto picks. Price: _freePrice. Display order: flagships first,
+ *            hidden last
+ * reasoning  _PS_Thinking only where thinking:false removes reasoning_content and no trace leaks into the content
+ *            ('</think>'). A native reasoning_effort takes llmVndOaiEffort with the probed enum
+ * followers  Auto picks, last in every domain; the 'nvidianim' block in openai.chatCompletions.ts, which sends
+ *            reasoning_effort for openai/gpt-oss ids only; nvidiaNIMHeuristic for custom hosts; llm-listing-checker;
+ *            fireworksai and together copy the Nemotron 3 Ultra pubDate
+ * tools      tools/develop/nvidianim-catalog-sync (README): 30-45 min with probes, --skip-probes without a key
+ * </upkeep> */
+
+
 // --- NVIDIA NIM Model ID inference (auto-derived from _knownNvidiaNIMModels) ---
 export type LlmsNvidiaNIMModelId = typeof _knownNvidiaNIMModels[number]['id'];
 

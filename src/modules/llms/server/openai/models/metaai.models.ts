@@ -10,6 +10,48 @@ import type { ModelDescriptionSchema, OrtVendorLookupResult } from '../../llm.se
 
 import { fromManualMapping, type KnownModel, llmsDefineManualMappings, llmsLabelUncurated } from '../../models.mappings';
 
+
+/* <lineup>
+ * Wonder       1.0                                         preview
+ * Spark        1.1 -> 1.2 -> 1.3
+ * Ember        1.0 -> 1.1
+ * Image        Muse Image 1.0                              over Responses; Muse Image 2 answers on /v1/images only, filtered
+ * Open         Glimmer 30B, Spark Open                     open weights, not on the API: lookup rows for OpenRouter
+ * Not chat     Voice Transcribe, Realtime Voice, Video, SAM: filtered by prefix
+ * Gone         the Contributor tier (Spark 1.3 and 1.2), removed from the API on 2026-12-16
+ *
+ * Wonder, Spark, Ember   one 1M context. Effort 'none' 400s; omitted, it runs at 'max' on Wonder and Ember, 'high' on Spark
+ * 'max'        Wonder, Ember, Spark 1.3; Spark 1.1 and 1.2 400 on it. It does not select Muse Wonder Full, which is Muse Code only
+ * Spark 1.3    audio understanding is degraded: 1.2 is the Spark for audio
+ * Ember        524,288 output, documented. 1.0 bills a request over 200K input at its long-context rates in full; 1.1 is flat
+ * Image 1.0    streams no item events, and takes only the image_generation tool
+ * </lineup> */
+
+/* <upkeep>
+ * sources    dev.meta.ai/docs/<page>.md, raw by curl, index dev.meta.ai/llms.txt: models.md for models, tiers, modalities and
+ *            context; pricing-rate-limits.md for rates, the search surcharge and per-image prices; reasoning.md for the effort
+ *            ladder; the capability pages (tool-calling, search-grounding, structured-output, image-generation, prompt-caching,
+ *            ...) to diff with interfaces and parameters. Where the docs and the wire disagree, the wire wins
+ * dates      none in the API, and no changelog (muse-code/changelog.md is the CLI's): the research.meta.ai/blog index,
+ *            ai.meta.com/blog, Wikipedia's 'Muse Spark' (prose only); llm-stats.com and openrouter.ai/meta are fallbacks for
+ *            dates and scores only. Web search only to find a post
+ * schema     dev.meta.ai/docs/api-reference/responses/schemas.md, 5,300 lines: grep it. Contract: kb/modules/LLM-metaai-responses.md
+ * keys       METAAI_API_KEY
+ * list       /v1/models: id, object, owned_by, and `created` always 0 (no date and no order, whatever models.md says). No type
+ *            or modality: check each id in models.md. A new non-chat family goes in _METAAI_NON_CHAT_PREFIXES, or is curated
+ *            with its output interfaces
+ * alive      POST /v1/responses with max_output_tokens 16 or more; an unknown id is 404 model_not_found
+ * probe      an unknown top-level field 400s 'unknown parameter X', a nested one passes silently. A bad effort 400s with the
+ *            server's enum, one the model lacks with the model's own list. Logprobs are out of reach while it reasons
+ * remove     the oldest curated version of a line answers for OpenRouter's unversioned meta/muse-wonder and meta/muse-ember
+ * followers  OpenRouter (llmOrtMetaLookup); hosts of the open weights: fireworksai, together, groq, baseten, nvidianim, ollama;
+ *            names (dMessageUtils.tsx); the metaai row of _RSP_DIALECT_QUIRKS (openai.responsesCreate.ts) for the dialect
+ * tools      aix-protocol-lab: capture metaai-responses <hello|reason|fc|search|interleave> [--model <id>] [--no-stream];
+ *            llm-parameter-sweep: sweep.sh --dialect metaai --model-filter muse-spark, then /llms:verify-parameters metaai
+ * traps      a '-contributor' id is the same model at lower rates, and Meta trains on its data: hidden, never a pick
+ * </upkeep> */
+
+
 // --- Meta Model ID inference (auto-derived from _knownMetaAIModels) ---
 export type LlmsMetaAIModelId = typeof _knownMetaAIModels[number]['idPrefix'];
 

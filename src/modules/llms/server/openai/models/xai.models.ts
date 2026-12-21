@@ -12,6 +12,41 @@ import { OPENAI_API_PATHS, openAIAccess, OpenAIAccessSchema } from '../openai.ac
 import type { KnownLink, KnownModel } from '../../models.mappings';
 import { fromManualMapping, llmsDefineModels, llmDevCheckModels_DEV } from '../../models.mappings';
 
+
+/* <lineup>
+ * Flagship     4.20, 4.20 Reasoning -> 4.3
+ * Premium      4.5 -> 4.6 -> 4.7                    the tier over 4.3
+ * Multi-agent  4.20 Multi-Agent
+ * Gone         Grok 4.1 Fast, 4 Fast, 4 0709, 3, 3 Mini: their ids answer as 4.3, at its price. Grok 2 Vision; Build 0.1, with
+ *              the Code Fast ids it had absorbed: 'does not exist'
+ *
+ * 4.5 and up   always reason: effort 'none' 400s. 4.6 and 4.7 default to 'high'; 4.7 takes 'minimal' as 'low'
+ * 4.7          a larger base model than 4.6. Grok 4.7 Fast, at 2x the price, is for Cursor and Grok Build only, not on the API
+ * 4.6          4.5 trained further, on the same base; spends 3-20x the reasoning tokens of 4.5 at the same effort
+ * 4.3          effort 'none' turns reasoning off, 'low' is the default
+ * 4.20         no effort control: the id picks reasoning or not
+ * </lineup> */
+
+/* <upkeep>
+ * sources    docs.x.ai/developers/models, and /developers/models/<dotted-id> for every served model: context, price tiers,
+ *            modalities, capabilities. Knowledge cutoffs only in the few guides at /developers/<dashed-id>. The release notes
+ *            lag, /developers/changelog 404s. The listing wins on what is served; efforts by probe, as the docs miss some
+ *            (xhigh on 4.5). The docs say SpaceXAI: the ids and owned_by 'xai' did not change
+ * keys       XAI_API_KEY
+ * list       /v1/language-models, which the app reads, is the only one with modalities and fingerprint; /v1/models is the only
+ *            one with context_length, and adds the imagine models. Both have prices, aliases, long-context tiers, and the
+ *            effort domain where a model takes one, which an uncurated id lists with. Aliases are not shown as models
+ * alive      retired ids keep answering, as grok-4.3 and at its price, so a 1-token call does not show a retirement. An id
+ *            that is gone answers 'does not exist'
+ * probe      4.6 and 4.7 take web and X search, code execution, functions and strict json_schema, 4.7 images too; 4.5 was
+ *            probed for web search and code only
+ * followers  OpenRouter (llmOrtXaiLookup: only the effort travels; ortXaiRefMap for the dated ids that OR collapses); Auto
+ *            picks; the effort notes in xai.responsesCreate.ts, which throws on 'minimal' and 'max'; the 4.6 citation-leak
+ *            filter (xai.transform-citationsLeak.ts); names (prettyShortChatModelName)
+ * traps      curl on docs.x.ai gets 521, and x.ai/news 403s at times: read them with WebFetch or in a browser
+ * </upkeep> */
+
+
 // --- xAI Model ID inference (auto-derived from _knownXAIChatModels) ---
 export type LlmsXAIModelId = typeof _knownXAIChatModels[number]['idPrefix'];
 

@@ -74,4 +74,4 @@ Across turns:
 - JSON schema output: ignored on this wire (`output_config.format`), a 400 on Chat Completions, honored on Responses only.
 - `title`, `safety_check`, the Files API, the raw Search and Fetch APIs (`/v1/tools/search`, `/v1/tools/fetch`).
 
-Maintenance: `/llms:update-models-deepseek` (catalog, prices, which models take the web tools); captures in `tools/data/aix-replay/generations/deepseek`; the request rules as a test in `adapters/deepseek.messageCreate.test.ts`.
+Maintenance: `/llms:update-models deepseek` (catalog, prices, which models take the web tools); captures in `tools/data/aix-replay/generations/deepseek`; the request rules as a test in `adapters/deepseek.messageCreate.test.ts`.

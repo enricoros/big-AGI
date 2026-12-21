@@ -6,6 +6,14 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { fromManualMapping, type ManualMappings } from '../../models.mappings';
 
 
+/* <upkeep>
+ * sources    github.com/mudler/LocalAI gallery/index.yaml. The served id is an entry's overrides.name when set, upper case
+ *            kept, else its lowercase name
+ * remove     derive _hideLocalAIModels from the whole index: it hides no entry tagged chat but the embedding models that the
+ *            gallery tags as chat ('bert-embeddings', 'qwen3-embedding-*')
+ * </upkeep> */
+
+
 // [LocalAI]
 const _knownLocalAIChatModels: ManualMappings = [];
 const _knownLocalAIPrice = { input: 'free', output: 'free' } as const;

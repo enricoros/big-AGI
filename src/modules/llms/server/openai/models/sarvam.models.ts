@@ -6,6 +6,18 @@ import { DModelInterfaceV1, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 
 
+/* <upkeep>
+ * sources    api.sarvam.ai/v2/models, public, describes each model (the base URL ends in /v2: there is no /v2/v1).
+ *            docs.sarvam.ai/api/token-factory/models#reasoning for the effort rules, docs.sarvam.ai/api/getting-started/pricing
+ * keys       SARVAM_API_KEY
+ * list       no prices (INR) and no release dates. The older /v1/models lists ids only, which pass with the id as label.
+ *            The effort rules agree with the listing and the API, except on gemma4: listed as not reasoning, it thinks when
+ *            sent any level, and gets no control
+ * probe      unknown request fields 400
+ * followers  the listing checker's Sarvam row: sarvam-105b takes 'none'
+ * </upkeep> */
+
+
 // configuration
 // [Sarvam, 2026-11-17] Token Factory: Sarvam's own models and open-weight ones on https://api.sarvam.ai/v2, the base URL
 // (there is no /v2/v1). GET /v2/models is public and describes each model: this parser reads it and curates nothing.
