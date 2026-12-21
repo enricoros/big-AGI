@@ -10,7 +10,7 @@ export type LlmsDefsVersions = Readonly<Record<ModelVendorId | '_shared' | '_ope
 export const LLMS_DEFS_VERSIONS = {
   _openaiCompat: '26760da28789',
   _shared: '2ec3d212bb85',
-  alibaba: 'd1b7df5d74f8',
+  alibaba: '65f0ab5f68d1',
   anthropic: 'c63b58026cd1',
   azure: 'ec2955628487',
   bedrock: '6a7ea4d87afd',
