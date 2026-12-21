@@ -30,7 +30,7 @@ import { llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../
  *            list only adds arrivals. `created` is often a day after the release notes: pubDate follows the docs. A dev build
  *            logs unknown and stale ids
  * alive      1 token on /v1/chat/completions; 400 'unknown model' is dead. Not every id starts with MiniMax- (M2-her)
- * probe      an over-large max_completion_tokens 400s with the exact ceiling (M3 524288, M2.x and M1 196608). An image_url
+ * probe      an over-large max_completion_tokens 400s with the exact ceiling (M2.x and M1: 196608). An image_url
  *            never 400s: compare prompt_tokens with and without the image. Functions: send tool_choice 'required', as an id
  *            can ignore tools silently (M2-her)
  * remove     a row stays, hidden, while /v1/models lists its id: without it the id comes back as a '[?]' arrival. An id that
@@ -44,7 +44,7 @@ import { llmDevCheckModels_DEV, llmsDefineModels, llmsLabelUncurated } from '../
 export type LlmsMiniMaxModelId = typeof _knownMiniMaxModels[number]['id'];
 
 
-// [MiniMax] URL/host heuristic for OpenAI-compatible detection: international (minimax.io) and mainland hosts
+// MiniMax behind the 'openai' dialect: the international (minimax.io) and mainland hosts
 export function minimaxHeuristic(urlOrHost: string | undefined): boolean {
   return !!urlOrHost && (urlOrHost.includes('minimax.io') || minimaxIsMainland(urlOrHost));
 }
@@ -55,17 +55,9 @@ export function minimaxIsMainland(urlOrHost: string | undefined): boolean {
 }
 
 
-/**
- * MiniMax curated models - /v1/models returns bare ids (no context/pricing/capabilities) and omits still-served ids, so this
- * table stays the catalog and the live list only adds 0-day arrivals (minimaxModelsToModelDescriptions).
- * - Models: https://platform.minimax.io/docs/release-notes/models.md
- * - Pricing: https://platform.minimax.io/docs/pricing/overview.md
- * - Text generation: https://platform.minimax.io/docs/guides/text-generation.md
- * - OpenAI-compatible reference (model enum, max_completion_tokens caps, thinking/service_tier): https://platform.minimax.io/docs/api-reference/text-chat-openai.md
- * - Updated: 2026-12-04
- */
 type _MiniMaxModelDef = ModelDescriptionSchema & { pubDate: string };
 
+// `benchmark` is LMArena text
 const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
 
   {
@@ -76,13 +68,11 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     contextWindow: 1000000,
     maxCompletionTokens: 262144, // vendor ceiling; recommends 131072
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
-    // Always thinks; omitting reasoning_effort defaults to 'max'.
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'] }],
     chatPrice: { input: 0.80, output: 3.10, cache: { read: 0.05 } },
-    benchmark: { cbaElo: 1458 }, // lmarena: minimax-m4
+    benchmark: { cbaElo: 1458 },
   },
 
-  // M3.1 Flash - efficient open-weight, natively multimodal, 1M context (2026-10-19). The retired 'MiniMax-M3.1-Flash-Preview' name is served as this model
   {
     id: 'MiniMax-M3.1-Flash',
     label: 'MiniMax M3.1 Flash',
@@ -91,12 +81,10 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     contextWindow: 1000000,
     maxCompletionTokens: 131072, // vendor-recommended; live ceiling is 524288 (512K)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
-    // [MiniMax, 2026-10-23] probed: always thinks (reasoning_effort 'none' and thinking.type 'disabled' 400), reasoning_effort allows low..max, vendor default 'max'
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'] }],
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.015 } }, // flat; no service_tier
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.015 } },
   },
 
-  // M3 - flagship, natively multimodal, 1M context (2026-06-01)
   {
     id: 'MiniMax-M3',
     label: 'MiniMax M3',
@@ -105,20 +93,14 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     contextWindow: 1000000,
     maxCompletionTokens: 131072, // vendor-recommended; live ceiling is 524288 (512K)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
-    // [MiniMax, 2026-08-24] no reasoning switch anymore: `reasoning_effort` is accepted-and-ignored (probed: 'none' still
-    // emits a thinking block, an invalid value doesn't 400), so the none|high spec was inert and is gone. The documented
-    // lever is `thinking: {type: 'disabled'|'adaptive'}` (probed, 0 reasoning tokens), which the 'openai' dialect won't send.
-    // tiered PAYG pricing: boundary at 512K input tokens, >512K tier doubles. Priority tier (1.5x) not modeled.
-    chatPrice: {
+    chatPrice: { // the Priority tier (1.5x) is not modeled
       input: [{ upTo: 512000, price: 0.30 }, { upTo: null, price: 0.60 }],
       output: [{ upTo: 512000, price: 1.20 }, { upTo: null, price: 2.40 }],
       cache: { read: [{ upTo: 512000, price: 0.06 }, { upTo: null, price: 0.12 }] },
     },
-    benchmark: { cbaElo: 1432 }, // lmarena: minimax-m3
+    benchmark: { cbaElo: 1432 },
   },
 
-  // M2.7 series - [MiniMax] closed to new users, retires 2026-11-18; gone from the docs model enum and price list. Kept hidden while
-  // /v1/models still lists the M2.x ids: dropping them would resurface each as a '[?]' 0-day arrival.
   {
     id: 'MiniMax-M2.7',
     label: 'MiniMax M2.7',
@@ -128,8 +110,8 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.06 } },
-    benchmark: { cbaElo: 1416 }, // lmarena: minimax-m2.7
-    hidden: true, // retiring
+    benchmark: { cbaElo: 1416 },
+    hidden: true,
   },
   {
     id: 'MiniMax-M2.7-highspeed',
@@ -141,10 +123,9 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.60, output: 2.40, cache: { read: 0.06 } },
     benchmark: { cbaElo: 1416 }, // same weights as minimax-m2.7
-    hidden: true, // retiring
+    hidden: true,
   },
 
-  // M2.5 series - same retirement as M2.7
   {
     id: 'MiniMax-M2.5',
     label: 'MiniMax M2.5',
@@ -154,8 +135,8 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.03 } },
-    benchmark: { cbaElo: 1390 }, // lmarena: minimax-m2.5
-    hidden: true, // retiring
+    benchmark: { cbaElo: 1390 },
+    hidden: true,
   },
   {
     id: 'MiniMax-M2.5-highspeed',
@@ -167,10 +148,9 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.60, output: 2.40, cache: { read: 0.03 } },
     benchmark: { cbaElo: 1390 }, // same weights as minimax-m2.5
-    hidden: true, // retiring
+    hidden: true,
   },
 
-  // M2.1 series - off the docs, still listed, kept hidden (see M2.7)
   {
     id: 'MiniMax-M2.1',
     label: 'MiniMax M2.1',
@@ -180,7 +160,7 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.03 } },
-    hidden: true, // yield to newer
+    hidden: true,
   },
   {
     id: 'MiniMax-M2.1-highspeed',
@@ -191,10 +171,9 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.60, output: 2.40, cache: { read: 0.03 } },
-    hidden: true, // yield to newer
+    hidden: true,
   },
 
-  // M2 - off the docs, still listed, kept hidden (see M2.7)
   {
     id: 'MiniMax-M2',
     label: 'MiniMax M2',
@@ -204,10 +183,9 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     maxCompletionTokens: 128000,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.03 } },
-    hidden: true, // yield to newer
+    hidden: true,
   },
 
-  // M1 - 1M context. [MiniMax, 2026-08-17] dropped from the docs model table and the price list, still served (probed).
   {
     id: 'MiniMax-M1',
     label: 'MiniMax M1',
@@ -217,7 +195,7 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
     maxCompletionTokens: 40000,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     chatPrice: { input: 0.40, output: 2.20 },
-    hidden: true, // yield to newer
+    hidden: true,
   },
 
 ]);
