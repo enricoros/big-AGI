@@ -79,6 +79,7 @@ Put the matrix in the report. A row in our table gets what is honored.
 - A fact goes into a field. A comment stays only if it explains a value, states a rule or dates a future action, where the model, its tier or its generation is the odd one out. No history, no check dates, no restating the row.
 - **One fact, one home.** Before writing a fact down, search for it. It belongs next to the code that uses it, else on the model's row, else in the blocks, else on the KB page the vendor already has. Create no files: a fact without a home goes in the report.
 - Write a fact as wide as it was measured: which models, and whether a control was refused. Where two notes disagree, measure or drop both. When a comment goes, check that what it knew is still somewhere, or say that it is gone; the same for a filter that matches nothing today.
+- Where a model has a pinned id (dated or versioned) and a bare one, the pinned id is the row users see and the one an Auto pick names. The bare id is a hidden `symLink` to it, as the vendor can repoint it. If the vendor documents only the bare id, say so in the report.
 - `pubDate` is the first public availability, for hosts the creator's date (`kb/modules/LLM-editorial-pubdate.md`).
 - Scores: LMArena text, style control on. A new model without a row gets the score of the model it succeeds plus a margin, written as `{ cbaElo: 1488 + 2 }`, so that it ranks above it and reads as a guess. The board refuses scripts: read it in a browser, or leave the scores and say so.
 
