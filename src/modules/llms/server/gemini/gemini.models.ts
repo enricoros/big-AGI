@@ -384,6 +384,7 @@ const _knownGeminiModels = llmsDefineModels<_GeminiModelDef>()([
     parameterSpecs: _chatParams('minimal', 'low', 'medium', 'high', 'xhigh'),
   },
   {
+    hidden: true, // superseded by Helium, at the same price
     id: 'models/gemini-4-hydrogen',
     labelOverride: 'Gemini 4 Hydrogen',
     pubDate: '20261112',
