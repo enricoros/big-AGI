@@ -560,12 +560,13 @@ export function prettyShortChatModelName(model: string | undefined): string {
       .replace(/(\d+)b\b/i, '$1B'); // '120b' -> '120B'
   }
   // [Cohere] Command / Aya / North families - guarded on Cohere-exclusive shapes (command-a/-r, not bare 'command-'
-  // which is a generic word; c4ai/aya/north-mini/tiny-aya are Cohere-only) + the 'cohere/' aggregator form.
-  if (model.startsWith('command-a') || model.startsWith('command-r') || model.startsWith('c4ai-') || model.startsWith('north-mini') || model.startsWith('tiny-aya') || model.startsWith('cohere/') || model.startsWith('cohere-')) {
+  // which is a generic word; c4ai/aya/north-mini/north-small-translate/tiny-aya are Cohere-only) + the 'cohere/' aggregator form.
+  if (model.startsWith('command-a') || model.startsWith('command-r') || model.startsWith('c4ai-') || model.startsWith('north-mini') || model.startsWith('north-small-translate') || model.startsWith('tiny-aya') || model.startsWith('cohere/') || model.startsWith('cohere-')) {
     return model
       .replace(/^cohere[/-]/, '')                // strip aggregator prefix (e.g. openrouter 'cohere/...')
       .replace(/-\d{2}-20\d{2}$/, '')            // strip -MM-YYYY snapshot date (e.g. -05-2026)
       .replace(/north-mini-code-1[.-]0/, 'North Mini Code')
+      .replace(/north-small-translate-1[.-]0/, 'North Small Translate')
       .replace('c4ai-', '')                      // Aya research prefix
       .replace('command-r-plus', 'Command R+')
       .replace('command-r7b', 'Command R7B')
