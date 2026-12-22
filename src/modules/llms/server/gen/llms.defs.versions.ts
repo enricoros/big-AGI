@@ -18,7 +18,7 @@ export const LLMS_DEFS_VERSIONS = {
   cohere: '787517b3391c',
   deepseek: '06a1d4974931',
   googleai: '7a7592b809b1',
-  groq: '377b5ad73d47',
+  groq: '9a45088c004c',
   lmstudio: '09020e9df6ae',
   localai: '155dfaf6718c',
   metaai: '80986a9b77dd',

@@ -13,9 +13,11 @@ import { wireGroqModelsListOutputSchema } from '../wiretypes/groq.wiretypes';
  * Meta         Muse Spark Open
  * MiniMax      M2.7
  * Gone         Llama 3.1 8B and 3.3 70B (Enterprise only now), Llama 4 Scout and Maverick, Qwen 3 32B, Qwen 2.5, QwQ,
- *              DeepSeek R1 distills, Kimi K2, Compound and Compound Mini (no successor); ALLaM 2 7B, still listed and denied
+ *              DeepSeek R1 distills, Kimi K2, Compound and Compound Mini (no successor); ALLaM 2 7B, off the docs, which
+ *              still lists and answers
  *
  * GPT OSS      the only models with prompt caching
+ * Qwen 3.8     thinks only when asked: with no effort, 'none' or 'default' it answers without reasoning
  * Enterprise   Muse Spark Open and MiniMax M2.7: no price, and not on standard keys
  * </lineup> */
 
@@ -24,13 +26,16 @@ import { wireGroqModelsListOutputSchema } from '../wiretypes/groq.wiretypes';
  *            have the price (the PRICING block: input, cached input, output), max output and image limits; deprecations.md
  *            has the shutdown dates and replacements, and decides removals. reasoning.md: each family's effort values;
  *            prompt-caching.md: which models cache; vision.md: an image cap that lags the cards. groq.com/pricing renders
- *            client-side, docs/pricing.md 404s, and the changelog lags launches by months
- * keys       GROQ_API_KEY
+ *            client-side, docs/pricing.md 404s, and the changelog lags launches by months and skips price changes
+ * keys       GROQ_API_KEY, on the free plan: per model 10 requests a minute, 100 a day and 8K tokens a minute, and on
+ *            Qwen 3.8 1K output tokens a minute. Pace the probes, with small prompts and capped output
  * list       /openai/v1/models: context_window and max_completion_tokens, which the rows must match (a mismatch warns), and
- *            prices, unparsed. A model stays listed, and 'Production' in models.md, until its shutdown date
+ *            the cards' prices, unparsed. A model stays listed, and 'Production' in models.md, until its shutdown date
  * alive      standard keys do not list the Enterprise-only models: MiniMax M2.7 404s, Muse Spark Open 400s
  *            'model_terms_required' until an org admin accepts its terms
- * probe      a card's image cap: confirm it with one image over it
+ * probe      unknown fields 400, so acceptance counts. A nonsense reasoning_effort prints the API's enum, a real value
+ *            that the model lacks prints the model's own. A card's image cap: confirm it with one image over it. A cache
+ *            hit shows in about one repeat of four
  * followers  TogetherAI (`// = groq.models.ts`); names (prettyShortChatModelName, gpt-oss); x_groq stats in openai.parser.ts
  * traps      Cloudflare 403s (error 1010) clients that do not look like a browser, Python's urllib among them: use curl
  * </upkeep> */
@@ -70,12 +75,12 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     idPrefix: 'qwen/qwen3.8-27b',
     label: 'Qwen 3.8 · 27B (Preview)',
     pubDate: '20260805', // the weights' release on HF
-    description: 'Qwen3.8 27B by Alibaba Cloud. Multimodal (vision + text, max 3 images / 20MB), frontier-level agentic coding for its size, thinking/instruct modes, tool use. 131K context, 16K max output. ~450 t/s on Groq.',
+    description: 'Qwen3.8 27B by Alibaba Cloud. Multimodal (vision + text, max 3 images / 20MB), frontier-level agentic coding for its size, thinking/instruct modes, tool use, structured outputs. 131K context, 16K max output. ~450 t/s on Groq.',
     contextWindow: 131072,
     maxCompletionTokens: 16384,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] }, // per docs/reasoning, and accepted
+      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] }, // per docs/reasoning. 'low' thinks less than 'medium'; 'high' untested past 950 tokens, the free key's cap
     ],
     chatPrice: { input: 0.80, output: 4.00 }, // no cache: the list's input_cache_read rate for it does not apply
     benchmark: { cbaElo: 1436 },
@@ -100,7 +105,7 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     maxCompletionTokens: 65536,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     parameterSpecs: _PS_GptOss,
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.075 } },
+    chatPrice: { input: 0.33, output: 0.71, cache: { read: 0.17 } },
     benchmark: { cbaElo: 1352 },
   },
   {
@@ -113,7 +118,7 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     maxCompletionTokens: 65536,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     parameterSpecs: _PS_GptOss,
-    chatPrice: { input: 0.075, output: 0.30, cache: { read: 0.0375 } },
+    chatPrice: { input: 0.17, output: 0.36, cache: { read: 0.09 } },
   },
   {
     idPrefix: 'openai/gpt-oss-20b',
@@ -124,7 +129,7 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     maxCompletionTokens: 65536,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
     parameterSpecs: _PS_GptOss,
-    chatPrice: { input: 0.075, output: 0.30, cache: { read: 0.0375 } },
+    chatPrice: { input: 0.17, output: 0.36, cache: { read: 0.09 } },
     benchmark: { cbaElo: 1318 },
   },
 
