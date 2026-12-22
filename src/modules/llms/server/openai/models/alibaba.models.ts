@@ -17,7 +17,7 @@ import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from 
  * GLM fast     5.2 Fast (preview), 5.3 Prime: the same model, 1.5-2x the output speed, 2x the price        resold
  * Kimi         K2.7 Code, K3, K3.1 Pro                                                                     resold
  * Kimi fast    K3.1 Pro Prime: the same model, 2-3x the output speed, 2x the price                         resold
- * Not chat     image, video, Omni, speech, translation, OCR, captions, roleplay, embeddings, decisions: alibabaModelFilter
+ * Not chat     image, video, Omni, speech, translation, OCR, captions, roleplay, embeddings, decisions: _alibabaModelFilter
  * Going        2027-01-19: 3.5 Plus, 3.5 397B-A17B. 2027-03-01: Qwen Max, Plus and Flash, the rest of 3.5, Qwen3 VL Plus and
  *              Coder Flash
  * Gone         QwQ
@@ -41,8 +41,8 @@ import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from 
  * keys       ALIBABA_API_KEY
  * list       dashscope-intl.aliyuncs.com/compatible-mode/v1/models: id, created and owned_by only, so every price, cap and
  *            window here is editorial. It lists ids that 400 'The product is not activated' on our key (ZHIPU/GLM-5.3,
- *            kimi/kimi-k3, mindlab/macaron-v1.1-venti-pro): left uncurated. It lacks ids that answer, which never show
- *            (kimi-k3.1-pro, kimi-k3.1-pro-prime): probe each id of the price table that it lacks
+ *            kimi/kimi-k3, mindlab/macaron-v1.1-venti-pro): left uncurated. It lacks ids that answer (_ALIBABA_UNLISTED_IDS):
+ *            probe each id of the price table that it lacks
  * alive      a per-model free quota, once spent, masks probes. 403 AllocationQuota.FreeTierOnly: the id answers only on the
  *            free quota of our key (deepseek-v4-pro). 403 'Access denied': the id exists and is closed to our key
  *            (qwen3.8-max-prime, qwen4-max-prime, retired previews)
@@ -603,7 +603,26 @@ const _ALIBABA_DENY_LIST = [
   'qwq-plus',                       // QwQ reasoning-era line (qwq-plus-2025-03-05 still listed)
 ];
 
-export function alibabaModelFilter(modelId: string): boolean {
+// served and on the price table, yet absent from the list (GET /models/<id> 404s too): added to every listing. Both are on
+// the default host (Singapore); Prime is not priced in the Global regions
+const _ALIBABA_UNLISTED_IDS: LlmsAlibabaModelId[] = [
+  'kimi-k3.1-pro',
+  'kimi-k3.1-pro-prime',
+];
+
+
+/** The listing of a key: the chat models of its list, plus the ids that the list omits */
+export function alibabaModelsToModelDescriptions(wireModels: { id: string, created?: number }[]): ModelDescriptionSchema[] {
+  const unlisted = _ALIBABA_UNLISTED_IDS
+    .filter(id => !wireModels.some(m => m.id === id))
+    .map((id): { id: string, created?: number } => ({ id }));
+  return [...wireModels, ...unlisted]
+    .filter(({ id }) => _alibabaModelFilter(id))
+    .map(({ id, created }) => _alibabaModelToModelDescription(id, created))
+    .sort(_alibabaModelSort);
+}
+
+function _alibabaModelFilter(modelId: string): boolean {
   if (_ALIBABA_DENY_LIST.some(deny => modelId === deny || modelId.startsWith(deny + '-')))
     return false;
   // Keep only chat/text-generation models; exclude image/audio/video/translation/embedding/agent services.
@@ -637,7 +656,7 @@ export function alibabaModelFilter(modelId: string): boolean {
   return !excludePatterns.some(pattern => modelId.includes(pattern));
 }
 
-export function alibabaModelToModelDescription(alibabaModelId: string, created?: number): ModelDescriptionSchema {
+function _alibabaModelToModelDescription(alibabaModelId: string, created?: number): ModelDescriptionSchema {
   const md = fromManualMapping(_knownAlibabaChatModels, alibabaModelId, created, undefined, {
     idPrefix: alibabaModelId,
     label: llmsLabelUncurated(_alibabaFormatNewLabel(alibabaModelId)),
@@ -661,7 +680,7 @@ function _alibabaFormatNewLabel(modelId: string): string {
   return modelId.replaceAll(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
-export function alibabaModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema): number {
+function _alibabaModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema): number {
   // brings variants of the base model with it (startsWith)
   const aIndex = _knownAlibabaChatModels.findIndex(m => a.id.startsWith(m.idPrefix));
   const bIndex = _knownAlibabaChatModels.findIndex(m => b.id.startsWith(m.idPrefix));

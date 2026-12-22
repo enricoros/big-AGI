@@ -32,7 +32,7 @@ import { wireOllamaListModelsSchema, wireOllamaModelInfoSchema } from './ollama/
 // protocol: OpenAI-compatible
 import type { OpenAIWire_API_Models_List } from '~/modules/aix/server/dispatch/wiretypes/openai.wiretypes';
 import { OPENAI_API_PATHS, openAIAccess } from './openai/openai.access';
-import { alibabaModelFilter, alibabaModelSort, alibabaModelToModelDescription } from './openai/models/alibaba.models';
+import { alibabaModelsToModelDescriptions } from './openai/models/alibaba.models';
 import { arceeAIHeuristic, arceeAIModelsToModelDescriptions } from './openai/models/arceeai.models';
 import { azureDeploymentFilter, azureDeploymentToModelDescription, azureParseFromDeploymentsAPI } from './openai/models/azure.models';
 import { basetenHeuristic, basetenModelsToModelDescriptions } from './openai/models/baseten.models';
@@ -474,10 +474,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
           // every dialect has a different way to enumerate models - we execute the mapping on the server side
           switch (dialect) {
             case 'alibaba':
-              return maybeModels
-                .filter(({ id }) => alibabaModelFilter(id))
-                .map(({ id, created }) => alibabaModelToModelDescription(id, created))
-                .sort(alibabaModelSort);
+              return alibabaModelsToModelDescriptions(maybeModels);
 
             case 'azure':
               const azureOpenAIDeployments = azureParseFromDeploymentsAPI(maybeModels);
