@@ -6,7 +6,9 @@ import { createDocument } from '@mixmark-io/domino';
 
 import { createTRPCRouter, publicProcedure } from '~/server/trpc/trpc.server';
 import { env } from '~/server/env.server';
+import { outboundIsPublicOnly, outboundRefusal } from '~/server/outbound';
 
+import { dialCallerEndpoint } from './browse.endpoint';
 import { workerPuppeteerDownloadFileOrThrow } from './browse.files';
 import { documentToMarkdown, replaceNode, toAbsoluteUrl } from './browse.markdown';
 
@@ -85,11 +87,16 @@ export const browseRouter = createTRPCRouter({
         throw new TRPCError({ code: 'PRECONDITION_FAILED', message: 'Invalid WSS browser endpoint' });
       const workerHost = new URL(endpoint).host;
 
+      // this server dials the endpoint itself: one named by the caller has to be public, the deployment's own can be anywhere
+      const endpointRefusal = access.wssEndpoint ? outboundRefusal(endpoint) : null;
+      if (endpointRefusal)
+        throw new TRPCError({ code: 'PRECONDITION_FAILED', message: `Browser endpoint refused: ${endpointRefusal}` });
+
       yield { type: 'ack-start' as const };
 
       // start all requests in parallel, intercepting errors too
       const results = await Promise.allSettled(requests.map(request =>
-        workerPuppeteer(endpoint, request.url, request.transforms, request.allowFileDownloads || false, request.screenshot),
+        workerPuppeteer(endpoint, !!access.wssEndpoint, request.url, request.transforms, request.allowFileDownloads || false, request.screenshot),
       ));
 
       // return all pages trapping errors
@@ -128,6 +135,7 @@ export const browseRouter = createTRPCRouter({
 
 async function workerPuppeteer(
   browserWSEndpoint: string,
+  isCallerEndpoint: boolean,
   targetUrl: string,
   transforms: PageTransformSchema[],
   allowFileDownloads: boolean,
@@ -152,8 +160,8 @@ async function workerPuppeteer(
   let browser: Browser;
   try {
     browser = await puppeteer.connect({
-      browserWSEndpoint,
-      wsOptions: { handshakeTimeout: CONNECT_TIMEOUT },
+      ...(isCallerEndpoint && outboundIsPublicOnly() ? { transport: await dialCallerEndpoint(browserWSEndpoint, CONNECT_TIMEOUT) }
+        : { browserWSEndpoint, wsOptions: { handshakeTimeout: CONNECT_TIMEOUT } }),
       // Add default options for better stability
       // defaultViewport: { width: 1024, height: 768 },
       // acceptInsecureCerts: true,
