@@ -10,22 +10,23 @@ import { wireTogetherAIListOutputSchema } from '../wiretypes/togetherai.wiretype
 
 /* <upkeep>
  * sources    docs.together.ai/docs/serverless-models: the ids that serve, and their prices ('Free' included). It misses ids
- *            that answer: a 1-token probe wins
+ *            that answer: a 1-token probe wins. docs/changelog and docs/deprecations date arrivals and removals. All
+ *            three also answer as .md
  * keys       TOGETHERAI_API_KEY
  * list       GET /v1/models: one array, parsed whole (togetherai.wiretypes.ts). We curate no rows. type 'chat' is listed,
  *            'language' (base models) is not. No modality field, nothing that tells serverless from dedicated. Prices are
  *            taken as $/1M as they are. `created` is no release date: a new id needs one in _togetherEditorialPubDates
- * alive      1 token. A retired id stays listed and priced, and 400s 'Unable to access non-serverless model' or 'all
- *            configured deployments are stopped'
+ * alive      1 token. A retired id can stay listed and priced, and 404s 'Model not found', as an unknown id does, or 400s
+ *            'all configured deployments are stopped' or 'no deployments configured for routing'
  * probe      vision at 3 image sizes: a vision endpoint's prompt_tokens grow with the pixels; a text-only one 400s ('is not
  *            a multimodal model', 'Multimodal processing failed') or adds a flat placeholder cost (gpt-oss +0,
  *            Qwen2.5-7B-Turbo +6). Gemma's encoder is flat at ~+256 and sees. Confirm with a color question, and the family
  *            on OpenRouter and Fireworks, which publish modalities. config.chat_template is no sign: GLM-5.2's takes images,
  *            and Together serves it text-only
  * remove     a dead id goes in _togetherAIRetiredIds. Membership rotates both ways: probe them all, whatever their age
- * traps      Cloudflare 403s Python's User-Agent (error 1010): send a curl-like one. Qwen3.6-Plus, 3.7-Plus, 3.7-Max and
- *            3.8-Flash are proxied to Alibaba: 403 'third_party_data_sharing_blocked' until the org opts in at
- *            api.together.ai/settings/privacy
+ * traps      Cloudflare 403s Python's User-Agent (error 1010): send a curl-like one. Qwen3.6-Plus, 3.7-Plus, 3.7-Max,
+ *            3.8-Flash and Qwen4-Max are proxied to Alibaba: 403 until the org opts in at api.together.ai/settings/privacy,
+ *            and off the listing our key gets. docs/deprecations removes them on 2027-01-04
  * followers  pubDates marked `= <file> '<id>'` follow the creator's file; fireworksai.models.ts copies one of ours
  * </upkeep> */
 
@@ -119,7 +120,7 @@ const _togetherVisionMatches: readonly (string | RegExp)[] = [
   'inkling', // Thinking Machines: text + image + audio
   'glimpse', // Elorian visual reasoning model
   /\/hy4$/, // Tencent Hy4: scaling (39 -> 1089 prompt tokens) + color check; Hy4-preview is text-only
-  'minimax-m3', // MiniMax: M3 only (M2.x accept an image part and drop it)
+  'minimax-m3', // MiniMax: M3 and M3.1 Flash (M2.x accept an image part and drop it)
   'muse-glimmer', 'muse-spark-open', // Meta Muse open weights: Spark Open scaling (156 -> 1516 prompt tokens) + color check
   'bonsai-27b', // PrismML Bonsai: low-bit build of the multimodal Qwen3.6-27B
   'molmo', // AI2 vision-language
@@ -130,8 +131,9 @@ const _togetherVisionMatches: readonly (string | RegExp)[] = [
   'qwen4-max', // = alibaba.models.ts 'qwen4-max' (image + video); proxied to Alibaba like the Qwen3.x Plus rows, so not probed here
   'qwen3.8-flash', // scaling (123 -> 843 prompt tokens) + color check; NOT all of qwen3.8: Together's Qwen3.8-2.4T-A95B is a text-only NVFP4 quant ('is not a multimodal model'), unlike Fireworks' serving of the same weights
   /glm-\d[\d.]*v\b/, // Z.ai vision line (GLM-4.5V, GLM-5V)
+  /\/step-5$/, // StepFun Step 5: scaling (191 -> 524 prompt tokens) + color check
   'glm-5.3-flash', // multimodal Flash base, scaling + color check (the glm-5.3 text flagship rejects images), see zai.models.ts
-  'deepseek-v4.1-flash', // natively multimodal, incl. -1017; flat +186/image up to 512px, +654 at 1024px, color check passes
+  'deepseek-v4.1-flash', // natively multimodal, in every build (1017, 1214) and tier (-fast, -spot); flat +186/image up to 512px, +654 at 1024px, color check passes
   '-omni', // omni-modal (Nemotron 3 Nano Omni)
   '-ocr', // OCR models are image-in by definition
 ];
@@ -166,11 +168,13 @@ const _togetherEditorialPubDates: Record<string, string> = {
   'zai-org/GLM-5.3-FP8': '20260814', // dedicated-only quant of the above (0/0-priced, no serverless row)
   'zai-org/GLM-5.3-Flash': '20260825', // = zai.models.ts 'glm-5.3-flash' (HF weights 2026-08-25)
   'Qwen/Qwen3.8-Flash': '20260826', // = alibaba.models.ts 'qwen3.8-flash'
-  'deepseek-ai/DeepSeek-V4.1-Flash': '20260910', // = deepseek.models.ts 'deepseek-flash'
+  'deepseek-ai/DeepSeek-V4.1-Flash': '20260910', // V4.1 GA, the first build
   'meta-models/Muse-Spark-Open-816B-A42B': '20261015', // = metaai.models.ts 'muse-spark-open'
   'nvidia/NVIDIA-Nemotron-3.5-Super-VL': '20261015', // NVIDIA launch + OpenRouter slug (HF repos pre-staged 10-12)
   'reflection/Beam-1.0-501B-A23B': '20261016', // weights public + OpenRouter slug (announced 10-05, signup-only early access)
   'deepseek-ai/DeepSeek-V4.1-Flash-1017': '20261017', // HF weights + OpenRouter slug; post-training update of V4.1-Flash
+  'deepseek-ai/DeepSeek-V4.1-Flash-1017-fast': '20261017', // tiers of the above, at other prices
+  'deepseek-ai/DeepSeek-V4.1-Flash-1017-spot': '20261017',
   'MiniMaxAI/MiniMax-M3.1-Flash': '20261019', // = minimax.models.ts 'MiniMax-M3.1-Flash'
   'moonshotai/Kimi-K3.1-Pro': '20261023', // = moonshot.models.ts 'kimi-k3.1-pro'
   'elorian-labs/glimpse-1.0': '20261017', // no publisher catalog: OpenRouter listing date
@@ -178,6 +182,10 @@ const _togetherEditorialPubDates: Record<string, string> = {
   'thinkingmachines/Inkling-2-Small': '20261109', // no publisher catalog: OpenRouter listing date (HF repo 2026-11-04)
   'tencent/Hy4': '20261104', // no publisher catalog: OpenRouter listing date (HF repo 2026-10-29)
   'Qwen/Qwen4-Max': '20261116', // = alibaba.models.ts 'qwen4-max'
+  'stepfun-ai/Step-5': '20261130', // no publisher catalog: OpenRouter listing date (no public HF repo)
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214': '20261214', // = deepseek.models.ts 'deepseek-flash', whose build this is
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214-fast': '20261214', // tiers of the above, at other prices
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214-spot': '20261214',
 };
 
 /** 'YYYYMMDD' -> Unix epoch seconds (UTC midnight), 0 when absent - for list placement only */

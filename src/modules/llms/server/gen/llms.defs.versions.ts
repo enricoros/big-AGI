@@ -31,7 +31,7 @@ export const LLMS_DEFS_VERSIONS = {
   openrouter: 'e81ebec2d074',
   perplexity: 'f019b5a0b010',
   sakanaai: 'd4ff5a24de74',
-  togetherai: 'aabde49cdb04',
+  togetherai: '11f4d57958c9',
   xai: 'd3b803e798c6',
   zai: '8381ab70539c',
 } as const satisfies LlmsDefsVersions;
