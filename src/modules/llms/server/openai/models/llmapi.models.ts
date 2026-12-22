@@ -5,16 +5,24 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 
 import { fromManualMapping, llmsDefineManualMappings } from '../../models.mappings';
 
-// --- LLMAPI Model ID inference (auto-derived from _llmapiKnownModels) ---
-export type LlmsLlmApiModelId = typeof _llmapiKnownModels[number]['idPrefix'];
 import { wireLlmApiListOutputSchema, type WireLlmApiModel } from '../wiretypes/llmapi.wiretypes';
 
 
-// configuration
-// [LLMAPI, 2026-08-17] NOTE: all the following mappings are based on today's https://api.llmapi.ai/v1/models.
-// 389 listed -> 354 live (deny + deprecated/deactivated) -> 142 chat (text output, chat-ish family); of those,
-// 142 carry a context window, 141 a released_at pubDate, and 46 a reasoning_levels effort ladder.
-// no '[?]' marker: the modality + family filter below characterizes the model type - see llmsLabelUncurated.
+/* <upkeep>
+ * sources    api.llmapi.ai/v1/models describes each model, prices included. docs.llmapi.ai/llms.txt indexes the docs; add .md
+ *            to a page for its text. No OpenAPI file, no changelog
+ * keys       none on file, so nothing about the requests is measured. The listing is public
+ * list       the whole catalog, every kind. ?include_deactivated=true adds what was retired, and when
+ * dates      released_at can be a placeholder, or the date of an earlier model of the family
+ * price      `pricing` is the first provider's, before its discount, and routing can pick another. On grok-4.7 it is the
+ *            long-context rate, and price_summary agrees with the tiers. price_summary is
+ *            the cheapest provider's, after its discount
+ * effort     reasoning_levels is the gateway's, and its providers can list others
+ * </upkeep> */
+
+
+// --- LLMAPI Model ID inference (auto-derived from _llmapiKnownModels) ---
+export type LlmsLlmApiModelId = typeof _llmapiKnownModels[number]['idPrefix'];
 
 
 export function llmapiHeuristic(hostname: string): boolean {
@@ -94,10 +102,7 @@ export function llmapiModelsToModelDescriptions(wireModels: unknown): ModelDescr
       if (model.architecture.output_modalities.includes('audio'))
         interfaces.push(LLM_IF_Outputs_Audio);
 
-      // effort parameter: 'reasoning_levels' is the vendor's own per-model ladder and supersedes the coarse
-      // supported_parameters 'effort' flag (6 models, every one of which also carries a ladder). All-or-nothing:
-      // an unrecognized level means we do not know the ladder, so publish no spec rather than a truncated one.
-      // Wire-wise these collapse to `reasoning_effort` on the openai dialect, same as the old llmVndAntEffort.
+      // effort: all or nothing, as a ladder with a level we do not know is not published in part
       const parameterSpecs: ModelDescriptionSchema['parameterSpecs'] = [];
       const effortLevels = model.reasoning_levels?.filter(_llmapiIsEffortLevel) ?? [];
       if (effortLevels.length && effortLevels.length === model.reasoning_levels?.length)
@@ -114,15 +119,12 @@ export function llmapiModelsToModelDescriptions(wireModels: unknown): ModelDescr
       const inputPriceM = promptPerToken * 1_000_000;
       const outputPriceM = completionPerToken * 1_000_000;
       const isFreePriced = inputPriceM === 0 && outputPriceM === 0 && perImage === 0 && perRequest === 0;
-      // if (model.free !== isFreePriced)
-      //   console.warn(`Model ${model.id} has inconsistent free flag vs pricing`, model);
       const isFree = model.free || isFreePriced;
       const chatPrice = isFree
         ? { input: 'free' as const, output: 'free' as const }
         : Number.isFinite(inputPriceM) && Number.isFinite(outputPriceM) ? { input: inputPriceM, output: outputPriceM } : undefined;
 
-      // pubDate: 'released_at' is the upstream model release date, not the gateway listing date ('created'),
-      // so it is a real "new model" signal.
+      // 'created' is the same date, and 0 without one
       const releasedAt = model.released_at;
       const pubDate = releasedAt && /^\d{4}-\d{2}-\d{2}$/.test(releasedAt) ? releasedAt.replaceAll('-', '') : undefined;
 

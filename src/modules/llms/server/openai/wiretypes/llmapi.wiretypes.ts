@@ -1,11 +1,8 @@
 import * as z from 'zod/v4';
 
 
-// [LLMAPI, 2026-08-17] NOTE: all the following mappings are based on today's https://api.llmapi.ai/v1/models (389 entries).
-// The catalog drifts fast and a single required-but-missing field fails the whole list, which zeroes the vendor: the
-// 2026-02-25 shape parsed 0 of 389 today, because 'json_output'/'structured_outputs' moved down into providers[] and
-// 'pricing.image'/'pricing.request' became rare (7 and 2 of 389). So: only the fields the mapper structurally needs
-// are required - everything read opportunistically is nullish.
+// The catalog drifts, and one required field that goes missing fails the whole list: only the fields the mapper cannot
+// do without are required, everything else is nullish.
 const _wireLlmApiModelSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -13,8 +10,7 @@ const _wireLlmApiModelSchema = z.object({
   created: z.number(),
   description: z.string(),
   family: z.string().nullish(),       // vendor/modality bucket ('openai', 'anthropic', 'video', 'stt', ...) - drives the non-chat filter
-  released_at: z.string().nullish(),  // upstream release date 'YYYY-MM-DD' (386 of 389) - our pubDate source
-  // kind: z.string().nullish(),      // 'chat'|'video'|'image'|'embedding' on 166 of 389 - adds nothing over the modality+family filter
+  released_at: z.string().nullish(),  // upstream release date 'YYYY-MM-DD' - our pubDate source
   // default_reasoning_level: z.string().nullish(),
 
   architecture: z.object({
@@ -43,8 +39,8 @@ const _wireLlmApiModelSchema = z.object({
   pricing: z.object({
     prompt: z.string(),
     completion: z.string(),
-    image: z.string().nullish(),    // rare: 7 of 389
-    request: z.string().nullish(),  // rare: 2 of 389
+    image: z.string().nullish(),
+    request: z.string().nullish(),
     // input_cache_read: z.string(),
     // input_cache_write: z.string(),
     // web_search: z.string(),

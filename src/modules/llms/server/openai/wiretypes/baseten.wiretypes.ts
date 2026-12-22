@@ -3,7 +3,7 @@ import * as z from 'zod/v4';
 
 // [Baseten, 2026-08-28] Shape of https://inference.baseten.co/v1/models (Model APIs, 15 entries).
 // Only `id` is structurally required - everything else is read opportunistically, so a field the
-// catalog drops later can never zero the whole service (see llmapi.wiretypes.ts for the history).
+// catalog drops later can never zero the whole service.
 const _wireBasetenModelSchema = z.object({
   id: z.string(),                             // 'zai-org/GLM-5.3-Flash' - creator/model, passed verbatim as the request `model`
   created: z.number().nullish(),              // catalog listing date, not the model release (pubDate is curated instead)
