@@ -26,6 +26,8 @@ export const ASRxVendorOpenAI: IASRxVendor<'openai'> = {
     return !!setup?.oaiKey && llmsIsNativeOpenAIHost(setup.oaiHost?.trim());
   },
 
+  // TODO: gpt-4o-transcribe-diarize and whisper-1 shut down on 2027-02-26, and OpenAI names no other model for speaker labels
+  //       or word timestamps: move both to their successor, or turn them off here, before that date
   capabilities: {
     diarization: true,        // via the gpt-4o-transcribe-diarize model (profile.diarize)
     languageDetection: true,  // gpt-transcribe reports detected ISO codes (languages[]); whisper-1 via verbose_json; gpt-4o-transcribe doesn't report it

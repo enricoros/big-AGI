@@ -120,7 +120,7 @@ export type GeminiImageBackground = 'transparent' | 'opaque'; // an image engine
 
 // GPT Image family - DALL·E 2/3 left the OpenAI API on 2026-05-12 (Azure and OpenRouter too)
 
-// Shutdowns: gpt-image-1.5, gpt-image-1-mini and chatgpt-image-latest 2026-12-01 on OpenAI; on Azure gpt-image-1.5 2026-12-16, gpt-image-1-mini 2027-04-07
+// Shutdowns: gpt-image-2 on OpenAI 2027-02-10; on Azure gpt-image-2, gpt-image-1.5 and gpt-image-1-mini 2027-03-01 (its retirement schedule)
 export type GPTImageModelId = 'gpt-image-2.6-flare' | 'gpt-image-2.6-sunburst' | 'gpt-image-2.5-flare' | 'gpt-image-2.5-sunburst' | 'gpt-image-2' | 'gpt-image-1.5' | 'gpt-image-1-mini';
 
 export type GPTImageQuality = 'max' | 'xhigh' | 'high' | 'medium' | 'low'; // 'xhigh' and 'max' are gpt-image-2.5 and 2.6 only

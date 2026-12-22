@@ -44,7 +44,10 @@ export const ASRX_DEFAULTS = {
 export const ASRX_MODELS = {
   deepgram: ['nova-3', 'nova-2'],
   gemini: ['gemini-3.5-transcribe'],
-  openai: ['gpt-transcribe', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'],
+  // all but gpt-transcribe shut down on 2027-02-26
+  openai: Date.now() < Date.parse('2027-02-26')
+    ? ['gpt-transcribe', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'] as const
+    : ['gpt-transcribe'] as const,
 } as const;
 
 

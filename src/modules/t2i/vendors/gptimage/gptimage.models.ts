@@ -7,7 +7,7 @@ import type { DT2IProfileGPTImage, DT2IVendorType, GPTImageModelId, GPTImageQual
 
 /** The GPT Image models each vendor serves, most capable first; a pick its vendor no longer lists resolves as Auto. */
 export const GPT_IMAGE_MODELS: Readonly<Record<GPTImageVendorType, readonly GPTImageModelId[]>> = {
-  't2i-openai': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2'], // gpt-image-1.5 and gpt-image-1-mini left OpenAI on 2026-12-01
+  't2i-openai': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', ...(Date.now() < Date.parse('2027-02-10') ? ['gpt-image-2'] as const : [])], // gpt-image-2 leaves OpenAI on 2027-02-10
   't2i-azure': ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2', 'gpt-image-1.5', 'gpt-image-1-mini'],
 };
 
@@ -58,9 +58,9 @@ export const GPT_IMAGE_MODEL_LABELS: FormChipModelLabels<GPTImageModelId> = {
   'gpt-image-2.6-sunburst': { label: 'GPT Image 2.6 Sunburst', description: 'Detailed work, slower' },
   'gpt-image-2.5-flare': { label: 'GPT Image 2.5 Flare' },
   'gpt-image-2.5-sunburst': { label: 'GPT Image 2.5 Sunburst', description: 'Edit precision, slower' },
-  'gpt-image-2': { label: 'GPT Image 2' },
-  'gpt-image-1.5': { label: 'GPT Image 1.5', description: 'Leaves Azure on Dec 16, 2026' },
-  'gpt-image-1-mini': { label: 'GPT Image Mini', description: 'Leaves Azure on Apr 7, 2027' },
+  'gpt-image-2': { label: 'GPT Image 2', description: 'Leaves OpenAI on Feb 10, Azure on Mar 1' },
+  'gpt-image-1.5': { label: 'GPT Image 1.5', description: 'Leaves Azure on Mar 1, 2027' },
+  'gpt-image-1-mini': { label: 'GPT Image Mini', description: 'Leaves Azure on Mar 1, 2027' },
 };
 
 /** Painter name of a GPT Image engine: the label of the model it runs. */

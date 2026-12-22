@@ -56,7 +56,7 @@ export function t2iImageGenerateRequests(
 
       // [special] Profile pic generation mode: force a cheap model, square, low resolution, low quality
       if (agiProfilePic) {
-        const onOpenAI = engine.vendorType === 't2i-openai'; // gpt-image-1-mini leaves OpenAI on 2026-12-01; Azure keeps it into 2027
+        const onOpenAI = engine.vendorType === 't2i-openai'; // gpt-image-1-mini left OpenAI; Azure keeps it until 2027-03-01
         model = onOpenAI ? 'gpt-image-2.5-flare' : 'gpt-image-1-mini';
         size = '1024x1024'; // square
         quality = onOpenAI ? 'low' : 'medium'; // we're rescaling to 256x256 anyway - 2.5-flare low is $0.006, 1-mini medium is $0.011

@@ -624,9 +624,9 @@ function GeminiParameters({ engine, onUpdate, isMobile }: {
 // (the diarize model, swapped in by Label Speakers, matches gpt-4o-transcribe at $0.36/h)
 const _OPENAI_MODEL_LABELS: FormChipModelLabels<typeof ASRX_MODELS.openai[number]> = {
   'gpt-transcribe': { label: 'GPT Transcribe', description: 'Latest', tooltip: '$0.27 per hour' },
-  'gpt-4o-transcribe': { label: 'GPT-4o', description: 'Proven', tooltip: '$0.36 per hour' },
-  'gpt-4o-mini-transcribe': { label: 'GPT-4o mini', description: 'Cheap', tooltip: '$0.18 per hour' },
-  'whisper-1': { label: 'Whisper', description: 'Legacy', tooltip: '$0.36 per hour' },
+  'gpt-4o-transcribe': { label: 'GPT-4o', description: 'Until Feb 26', tooltip: '$0.36 per hour' },
+  'gpt-4o-mini-transcribe': { label: 'GPT-4o mini', description: 'Until Feb 26', tooltip: '$0.18 per hour' },
+  'whisper-1': { label: 'Whisper', description: 'Until Feb 26', tooltip: '$0.36 per hour' },
 };
 
 function OpenAIParameters({ engine, onUpdate, isMobile }: {
