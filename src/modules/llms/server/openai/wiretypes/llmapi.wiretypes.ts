@@ -1,6 +1,14 @@
 import * as z from 'zod/v4';
 
 
+// The provider's price of one unit, in dollars per 1K tokens, while the model's own `pricing` is per token
+const _wireProviderRatesSchema = z.object({
+  prompt: z.string().nullish(),
+  completion: z.string().nullish(),
+  input_cache_read: z.string().nullish(),
+  input_cache_write: z.string().nullish(),
+});
+
 // The catalog drifts, and one required field that goes missing fails the whole list: only the fields the mapper cannot
 // do without are required, everything else is nullish.
 const _wireLlmApiModelSchema = z.object({
@@ -9,8 +17,9 @@ const _wireLlmApiModelSchema = z.object({
   // aliases: z.array(z.string()).optional(),
   created: z.number(),
   description: z.string(),
-  family: z.string().nullish(),       // vendor/modality bucket ('openai', 'anthropic', 'video', 'stt', ...) - drives the non-chat filter
-  released_at: z.string().nullish(),  // upstream release date 'YYYY-MM-DD' - our pubDate source
+  // family: z.string().nullish(),    // maker or line ('openai', 'gpt-sol', 'qwen', ...), modality for the rest
+  released_at: z.string().nullish(),  // 'YYYY-MM-DD', our pubDate source
+  kind: z.string().nullish(),         // 'chat', else what the model is for: 'image', 'video', 'tts', 'stt', 'live', 'embedding', 'rerank', 'decision', 'ocr', ...
   // default_reasoning_level: z.string().nullish(),
 
   architecture: z.object({
@@ -23,7 +32,16 @@ const _wireLlmApiModelSchema = z.object({
   providers: z.array(z.object({
     providerId: z.string(),
     // modelName: z.string(),
-    // pricing: z.object({ prompt: z.string(), completion: z.string() }).nullish(),
+    pricing: _wireProviderRatesSchema.extend({
+      // long-context rates, on the request's input; not always in ascending order
+      tiers: z.array(_wireProviderRatesSchema.extend({ up_to_tokens: z.number().nullish() })).nullish(),
+      // time-of-day rates: `base` outside the windows
+      schedule: z.object({
+        base: _wireProviderRatesSchema.nullish(),
+        windows: z.array(z.object({ pricing: _wireProviderRatesSchema.nullish() })).nullish(),
+      }).nullish(),
+    }).nullish(),
+    // discount: z.string().nullish(), // '0.3' = 30% off this provider's rates; the prices here are before it, price_summary is after it
     streaming: z.boolean(),
     vision: z.boolean(),
     // cancellation: z.boolean(),
@@ -35,19 +53,13 @@ const _wireLlmApiModelSchema = z.object({
     structured_outputs: z.boolean(),
   })),
 
-  // Aggregate pricing (dollar-per-token as strings, e.g. "0.000003", "3e-7", "0")
-  pricing: z.object({
-    prompt: z.string(),
-    completion: z.string(),
-    image: z.string().nullish(),
-    request: z.string().nullish(),
-    // input_cache_read: z.string(),
-    // input_cache_write: z.string(),
-    // web_search: z.string(),
-    // internal_reasoning: z.string(),
+  // The first provider's rates, in dollars per token ("0.000003", "3e-7", "0"), at the current hour when they vary by hour
+  pricing: _wireProviderRatesSchema.extend({
+    // web_search: z.string().nullish(), // per search
   }),
 
-  context_length: z.number().nullish(), // absent on meta-models ('custom', 'auto') and on most non-chat models
+  context_length: z.number().nullish(), // absent on most non-chat models
+  max_output_tokens: z.number().nullish(), // 4096 is a placeholder, see the mapper
 
   supported_parameters: z.array(z.enum([
     'effort',
@@ -77,9 +89,9 @@ const _wireLlmApiModelSchema = z.object({
 
   free: z.boolean(),
 
-  // Deprecation lifecycle
-  deprecated_at: z.string().nullish(),
-  deactivated_at: z.string().nullish(),
+  // Lifecycle: announced dates, so either can be in the future
+  deprecated_at: z.string().nullish(),  // discouraged, still served
+  deactivated_at: z.string().nullish(), // not served from then on
 });
 
 
