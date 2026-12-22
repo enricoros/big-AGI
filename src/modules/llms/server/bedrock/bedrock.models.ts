@@ -1,37 +1,27 @@
 /**
- * Bedrock model definitions and ID mapping.
+ * Bedrock model definitions: the three listings of a region, fused into one.
  *
- * Bedrock model IDs differ from Anthropic direct API IDs:
- *   - Anthropic direct: 'claude-opus-4-6'
- *   - Bedrock foundation: 'anthropic.claude-opus-4-6-v1'
- *   - Bedrock inference profile: 'us.anthropic.claude-opus-4-6-v1' / 'global.anthropic.claude-opus-4-6-v1'
- *
- * For non-Anthropic models (via Converse API), models are identified by their
- * Bedrock model IDs directly.
+ * Ids: 'anthropic.claude-opus-4-6-v1' is a foundation model, 'us.' and 'global.' before it make an inference profile of it.
+ * APIs: Anthropic goes through Invoke, profiles and foundation models through Converse, what Mantle lists through its OpenAI routes.
  */
 
-// [Bedrock, 2026-08-17] Live-verified in us-east-1 with a long-term Bearer key (all three listings 200):
-// 65 on-demand foundation models, 69 SYSTEM_DEFINED inference profiles, 55 Mantle ids.
-// - Anthropic coverage is complete: every served 'anthropic.*' id resolves through llmBedrockFindAnthropicModel
-//   (fable-5-2/5-1/5, opus-5-6/5-5/5/4-8/4-7/4-6/4-5, sonnet-5-6/5-5/5/4-6/4-5, haiku-5-5/4-5, opus-4-1; opus-4-5, sonnet-4-5 and opus-4-1 LEGACY).
-//   The us. profiles of claude-3-haiku and claude-3-sonnet are still listed ACTIVE but invoke 404s 'end of its life' (0-day path, hidden).
-//   Mythos 5/5.1/5.2 are not listed. Invoke 403s 'not available for this account' on every id newer than opus-4-6 / sonnet-4-6.
-// - Mantle also lists 7 undated 'anthropic.*' aliases, but they answer NEITHER OpenAI route ("does not support
-//   the '/v1/chat/completions' API", same for '/v1/responses') - Anthropic on Bedrock is invoke-only.
-// - Mantle accepts OpenAI tools on every id probed except writer.palmyra-vision-7b (see SKIP_MANTLE_TOOLS_IDS):
-//   zai.glm-4.7, openai.gpt-oss-120b, qwen.qwen3-coder-next and mistral.mistral-large-3-675b-instruct all
-//   returned finish_reason 'tool_calls'.
-// - Listed but not callable: google.gemma-4-{31b,26b-a4b,e2b} and xai.grok-4.3 400 on both Mantle routes
-//   ("isn't supported on this route"). Every GPT-5.4+ id (dated ids and profiles too) is account-gated: Mantle 401
-//   access_denied, Converse 403, "contact AWS Sales" (re-checked 2026-11-19, with an API key and with IAM keys) - curated
-//   anyway via #1167 (author live-verified on an access-enabled account): the error is self-explanatory for
-//   accounts without the enablement.
-// - Docs-only findings awaiting a live re-check (no AWS creds here): AWS documents an Anthropic-native 'Messages' API on
-//   bedrock-mantle for the Claude 5 / Opus 4.7-4.8 / Haiku 4.5 family (not wired here); qwen.qwen3-235b-a22b-2507 now has a
-//   bedrock-runtime '-v1:0' id, so it (and maybe other KNOWN_MANTLE_ONLY qwen3/deepseek/kimi ids) may be FM-promoted like
-//   qwen3-coder-next was; the gpt-oss cards say 16K max output vs the live-probed out:128000 kept below; GLM 4.6 is off
-//   the Z.AI model-cards page (Legacy vs removed unclear).
-// - Model list: https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html (models-supported.html is now a stub)
+/* <upkeep>
+ * sources    docs.aws.amazon.com/bedrock/latest/userguide/: model-cards.html, one card per model with sizes, routes, ids and prices;
+ *            doc-history.html; model-lifecycle-legacy.html for the ends of life
+ * prices     pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<offer>/current/<region>/index.json, public: AmazonBedrock, and
+ *            AmazonBedrockFoundationModels for Claude and GPT. 'global_standard' is the rate of global. profiles, 'standard' of the
+ *            rest. Kimi K3.1 and GLM 5.3 and 5.4 are missing there: aws.amazon.com/bedrock/pricing or their cards
+ * keys       BEDROCK_BEARER_TOKEN, or BEDROCK_ACCESS_KEY_ID and BEDROCK_SECRET_ACCESS_KEY. Not enabled: every Claude above 4.6,
+ *            GPT-5.4 and up, Grok and GLM 5.3 and 5.4 profiles
+ * list       GET bedrock.<region>.amazonaws.com/foundation-models and /inference-profiles, bedrock-mantle.<region>.api.aws/v1/models.
+ *            They differ by region: us-west-2 has more. Listed is not callable, and inferenceAPIsSupported claims Converse for
+ *            models that refuse it. converse.additionalRequestFieldsSchema has the effort levels, not always the ones of the card
+ * alive      1 token. 403 'not available for this account' means that the model exists; 404 'marked by provider as Legacy' that
+ *            only accounts which used it in the last 30 days can call it
+ * probe      Mantle has two Responses paths: '/openai/v1/responses' answers where '/v1/responses' refuses or hangs. It ignores
+ *            unknown fields, and echoes effort levels that the model does not honor
+ * followers  Auto picks; Claude rows come from anthropic.models.ts (llmBedrockFindAnthropicModel), GPT ones follow openai.models.ts
+ * </upkeep> */
 
 import * as z from 'zod/v4';
 
@@ -46,27 +36,21 @@ import { DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 
 const SKIP_FM_ID_CONTAINS = ['rerank'];
 const SKIP_IP_ID_STARTSWITH = ['stability.'];
-const SKIP_MANTLE_TOOLS_IDS = ['writer.palmyra-vision-7b']; // 400s: '"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set' (probed 2026-08-17)
-const SYS0_TO_USR0_IDS = ['writer.palmyra-vision-7b']; // 400s on a system message and on two user messages in a row; the adapter merges the moved system text into the first user message (probed 2026-11-19)
+const SKIP_MANTLE_TOOLS_IDS = ['writer.palmyra-vision-7b']; // 400s: '"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set'
+const SYS0_TO_USR0_IDS = ['writer.palmyra-vision-7b']; // 400s on a system message and on two user messages in a row; the adapter merges the moved system text into the first user message
 const NO_TEMPERATURE_ID_PREFIXES = [ // Converse 400s: "This model doesn't support the temperature field"
   'moonshotai.kimi-k3', // K3, K3.1 - same as on the Moonshot vendor
-  'amazon.ergo', // Ergo 1.0, also 400s on topP (probed 2026-12-01)
+  'amazon.ergo', // Ergo 1.0, also 400s on topP
 ];
 
-// Known Mantle models (no matching foundation model, or one with wrong metadata) - override heuristics with accurate metadata.
-// All 11 answered /v1/chat/completions on 2026-08-17; 'qwen.qwen3-coder-next' dropped - AWS promoted it to a
-// foundation model, so it is now described from FM metadata. Corrected sizes are the creators' published specs,
-// except the gpt-oss output cap, which is Bedrock's own (converse.maxTokensMaximum on openai.gpt-oss-*-1:0).
-// `api: 'responses'`: model only implements the OpenAI Responses API (on the '/openai/v1/responses' path) and rejects
-// Chat Completions with a 400 - see https://docs.aws.amazon.com/bedrock/latest/userguide/models-api-compatibility.html
-// GPT-5.x ctx is 1M per the AWS model cards (272K is only the short/long pricing-tier boundary); out stays 128000 (cards say
-// "N/A"); GPT-6 1,050,000 / 128,000 per the Astra card; GPT-6.1 Sol 1M per its card (out: card 131,072, OpenAI 128,000); GPT-6.1 Terra and GPT-6.2 Astra/Sol 1,050,000 / 128,000 per their cards; GPT-6.3 Astra 1,050,000 per its card (out: card 130,000, OpenAI 128,000). deepseek.v3.1 out 8192 and kimi-k2-thinking out 16384 per their cards' "Max output tokens".
-// Entries with `api: 'responses'` win over the foundation-model listing: AWS also lists GPT-5.4 and later as foundation models
-// (2026-09), which described them as 131K Chat Completions models without reasoning. Their us./global. profiles go through
-// Converse: Mantle serves no geo/global ids ("The model 'us.openai.gpt-6-sol' does not exist" on both Mantle routes).
-// Those profiles take label and sizes from this table too: on these ids converse.maxTokensMaximum is the output cap (128000), not the context.
-// A dated id ('openai.gpt-5.4-2026-03-05') takes its alias's entry, labeled with its date and hidden: the alias carries the profiles.
-// Table order is the display order within a provider (OpenAI: as on the OpenAI vendor).
+// Models that the listings miss or describe wrong, with the sizes of their AWS card, else of their creator.
+// - `api: 'responses'`: Mantle serves it on '/openai/v1/responses' only, Chat Completions 400s. Such an entry wins over the
+//   foundation-model listing, which has GPT-5.4 and up as 131K Chat Completions models without reasoning
+// - The us./global. profiles of an id take label, sizes and capabilities from here too. They go through Converse, as Mantle serves
+//   no geo or global ids
+// - A dated id ('openai.gpt-5.4-2026-03-05') takes its alias's entry, labeled with its date and hidden: the alias carries the profiles
+// - GPT output is 128000, OpenAI's own limit, where cards say "N/A", 130,000 or 131,072. gpt-oss takes 128000 here, although its cards say 16K
+// - Table order is the display order within a provider (OpenAI: as on the OpenAI vendor)
 const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out: number; vision?: true; reasoning?: true; api?: 'responses' }> = {
   'deepseek.v3.1': { label: 'DeepSeek V3.1', ctx: 131072, out: 8192 },
   'moonshotai.kimi-k2-thinking': { label: 'Kimi K2 Thinking', ctx: 262144, out: 16384, reasoning: true },
@@ -98,35 +82,13 @@ const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out: numbe
 // --- Bedrock API Wire Types ---
 
 /**
- * pubDate reliability on Bedrock (empirically verified 2026-07-04, us-east-1, live API pull).
- *
- * AWS exposes several date fields across the three listing APIs, but NONE is a trustworthy `pubDate`
- * (= earliest public availability of the model by any channel) for third-party models. They all track
- * when AWS ONBOARDED the model to Bedrock - the host-add date - which for hosted models is systematically
- * later than the creator's real release, exactly the case pubDate resolution rule #5 says not to use.
- * Concretely, from a live pull:
- *
- *   - ListFoundationModels -> modelLifecycle.startOfLifeTime (populated on all FMs; captured below only to list a provider's
- *       models newest-on-Bedrock first, where the host-add order is exactly what is wanted):
- *       bulk-clustered onboarding timestamps. 18 unrelated models shared 2025-12-02T00:00:00Z (a re:Invent
- *       drop): Gemma 3 (real release Mar 2025), Kimi-K2-Thinking (Nov 2025), Qwen3-VL, gpt-oss-safeguard...
- *       6 more shared 2026-02-06T18:00:00Z (DeepSeek V3.2, GLM-4.7, Kimi-K2.5...); Mixtral-8x7B -> 2024-03-01
- *       (real Dec 2023). ACCURATE ONLY for AWS-first-party (amazon.nova* -> 2024-12-03, amazon.titan*) and
- *       day-1 co-launch partners (openai.gpt-oss -> 2025-08-06), where onboarding == release because AWS is
- *       the launch channel. (Sibling fields publicExtendedAccessTime/legacyTime/endOfLifeTime are lifecycle
- *       exit markers, not release dates.)
- *   - ListInferenceProfiles -> createdAt/updatedAt (NOT captured below): profile-provisioning date,
- *       region-dependent for the SAME model (claude-sonnet-4 us=2025-05-20 vs global=2025-08-25); updatedAt
- *       is recent housekeeping. Moot for Anthropic anyway - those inherit pubDate from our editorial table.
- *   - Mantle /v1/models -> created (parsed below, intentionally NOT consumed): worst of the three. ~22 models
- *       clustered at 2025-11-30; contradicts the model's own id suffix (openai.gpt-5.4-2026-03-05 -> created
- *       2026-04-30) and disagrees with startOfLifeTime for the same model (zai.glm-5: 2026-03-18 vs 2026-02-22).
- *   - description.releaseDate exists but only on 2/66 models (nova-pro, cohere-embed-v4) - too sparse to use.
- *
- * DECISION: do not fabricate pubDate from any AWS date for non-Anthropic models (would mislabel old models as
- * "new"); Anthropic-on-Bedrock keeps its editorial pubDate (see llmBedrockFindAnthropicModel). The one safe
- * source, if a "new" badge for AWS-first-party models is ever wanted, is startOfLifeTime gated to
- * providerName === 'Amazon' - accurate there because AWS is the model's creator and launch channel.
+ * No `pubDate` from AWS: every date it lists is when the model came to Bedrock, later than the creator's release.
+ * - ListFoundationModels modelLifecycle.startOfLifeTime: clustered by onboarding batch (18 unrelated models share 2025-12-02). Right
+ *   only for Amazon's own models and day-1 launch partners. Read below for the sort, which wants the host's order
+ * - ListInferenceProfiles createdAt: when the profile was provisioned, by region. updatedAt: housekeeping
+ * - Mantle `created`: clustered too, and contradicts the date in the model's own id
+ * - description.releaseDate: set on a couple of models
+ * Anthropic rows inherit theirs from llmBedrockFindAnthropicModel. A "new" badge on Amazon models could use startOfLifeTime.
  */
 export namespace BedrockWire_API_Models_List {
 
@@ -147,7 +109,7 @@ export namespace BedrockWire_API_Models_List {
     }).optional(),
     // Converse API metadata (present on newer models, null on legacy)
     converse: z.object({
-      // two meanings, one field - the serving stack decides which (probed 2026-08-17, us-east-1):
+      // two meanings, one field - the serving stack decides which:
       //  - Amazon first-party: ceiling of the `maxTokens` inference param, i.e. max OUTPUT tokens. nova-pro
       //    reports 10000; maxTokens=10001 is rejected ("exceeds the model limit of 10000") while a 62,223-token
       //    prompt is accepted (context is 300K).
@@ -320,7 +282,7 @@ export function bedrockModelsToDescriptions(
       id: ip.inferenceProfileId,
       label: ip.inferenceProfileName + (foundationMeta || _seemsAnthropicBedrockModel(baseId) ? '' : ' [?]'), // Anthropic: labeled from our table, or marked by the 0-day path
       provider: foundationMeta?.provider ?? _extractProvider(ip.inferenceProfileId), // AWS's spelling ('Moonshot AI', 'Z.AI'), as on the base
-      hasMantle: false, // (was: hadMantle,) 2026-11-05: Mantle serves no geo/global ids (404 "does not exist"): profiles go through Converse, even when the base id is on Mantle
+      hasMantle: false, // Mantle serves no geo/global ids (404 "does not exist"): profiles go through Converse, even when the base id is on Mantle
       isLegacy: ip.status === 'LEGACY',
       isProfile: true,
       metadataOnly: false,
@@ -397,7 +359,7 @@ export function bedrockModelsToDescriptions(
       const interfaces = [LLM_IF_OAI_Chat];
       if (modelMeta.reasoning || knownBase?.reasoning) interfaces.push(LLM_IF_OAI_Reasoning);
       if (modelMeta.inputImage || knownBase?.vision) interfaces.push(LLM_IF_OAI_Vision);
-      if (isMantle ? !SKIP_MANTLE_TOOLS_IDS.includes(_stripRegionPrefix(modelId)) : isConverseCapable) interfaces.push(LLM_IF_OAI_Fn); // Converse: toolConfig; Mantle: OpenAI tools (both live-probed 2026-08-17)
+      if (isMantle ? !SKIP_MANTLE_TOOLS_IDS.includes(_stripRegionPrefix(modelId)) : isConverseCapable) interfaces.push(LLM_IF_OAI_Fn); // Converse: toolConfig; Mantle: OpenAI tools
       if (modelMeta.outputAudio) interfaces.push(LLM_IF_Outputs_Audio);
       if (modelMeta.outputImage) interfaces.push(LLM_IF_Outputs_Image);
       if (NO_TEMPERATURE_ID_PREFIXES.some(p => _stripRegionPrefix(modelId).startsWith(p))) interfaces.push(LLM_IF_NoTemperature);
@@ -405,16 +367,12 @@ export function bedrockModelsToDescriptions(
       const label = modelMeta.isProfile ? _labelFromProfile(knownBase?.label ?? modelMeta.label, modelId) : modelMeta.label; // a curated profile reads as its base: 'GPT-5.4 · Global'
       const labelRepeatsProvider = [modelMeta.provider, _extractProvider(modelId)].some(p => label.toLowerCase().startsWith(p.toLowerCase())); // AWS's spelling or the id's: 'Moonshot AI Kimi K3', 'Mistral Large 3'
       const apiLabel = isMantle ? 'OpenAI-Compatible' : isConverseCapable ? 'Converse' : 'Unsupported';
-      // no `pubDate`: AWS only offers host-onboarding dates for these third-party models (see pubDate note atop the wire types)
+      // no `pubDate`: AWS only offers host-onboarding dates for these third-party models (see the pubDate note)
       descriptions.push({
         id: modelId,
         label: `${isMantle || isConverseCapable ? symbolMantle : '🚧 '}${labelRepeatsProvider || knownBase ? '' : (modelMeta.provider + ' ')}${label}`,
         description: `${modelMeta.provider} model via ${apiLabel} API${modelMeta.isProfile ? ' (Bedrock Inference Profile)' : ' (Bedrock Foundation Model)'}`,
-        // [2026-08-17 probes] converse.maxTokensMaximum means different things per serving stack: on the
-        // vLLM-served third-party fleet the backend calls it "this model's maximum context length" and counts
-        // input+output against it (voxtral-mini 32768, gemma-3 131072, glm-4.7 202752, palmyra-vision 4096 all
-        // 400 when maxTokens == that value); on Amazon first-party it IS the output cap (nova-pro reports 10000
-        // yet accepts a 62,223-token prompt; AWS docs: 300K context / 10K max output).
+        // converse.maxTokensMaximum is the output cap on Amazon's own models, the context elsewhere: see the wire type
         ...(knownBase ? { contextWindow: knownBase.ctx, maxCompletionTokens: knownBase.out }
           : modelMeta.provider === 'Amazon'
             ? { contextWindow: null, ...(modelMeta.converseMaxTokens ? { maxCompletionTokens: modelMeta.converseMaxTokens } : {}) }
@@ -437,7 +395,7 @@ export function bedrockModelsToDescriptions(
     const isResponsesOnly = known?.api === 'responses';
     const provider = _extractMantleProvider(mantleId);
     const interfaces = [LLM_IF_OAI_Chat];
-    if (!SKIP_MANTLE_TOOLS_IDS.includes(_stripRegionPrefix(mantleId))) interfaces.push(LLM_IF_OAI_Fn); // same no-tools rule as the fused loop above (probed 2026-08-17)
+    if (!SKIP_MANTLE_TOOLS_IDS.includes(_stripRegionPrefix(mantleId))) interfaces.push(LLM_IF_OAI_Fn); // same no-tools rule as the fused loop above
     if (known?.vision) interfaces.push(LLM_IF_OAI_Vision);
     if (known?.reasoning) interfaces.push(LLM_IF_OAI_Reasoning);
     if (SYS0_TO_USR0_IDS.includes(mantleId)) interfaces.push(LLM_IF_HOTFIX_Sys0ToUsr0);
