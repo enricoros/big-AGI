@@ -72,12 +72,12 @@ export const EditorialDefaults = {
 
   // flagship quality
   primaryChat: [
-    { vendor: 'anthropic',  modelId: 'claude-opus-5-5' }, // 1509, $4/$20, 1M ctx - above Fable 5.1 (1504) at 40% of its price
-    { vendor: 'bedrock',    modelId: 'us.anthropic.claude-opus-5-5' },
-    { vendor: 'bedrock',    modelId: 'global.anthropic.claude-opus-5-5' },
+    { vendor: 'anthropic',  modelId: 'claude-opus-5-6' }, // $4/$20, 1M ctx - succeeds Opus 5.5 at its price, no arena row of its own yet; 400s a key under zero data retention
+    { vendor: 'bedrock',    modelId: 'us.anthropic.claude-opus-5-6' },
+    { vendor: 'bedrock',    modelId: 'global.anthropic.claude-opus-5-6' },
     { vendor: 'bedrock',    modelId: 'us.anthropic.claude-opus-4-6' },
     { vendor: 'bedrock',    modelId: 'global.anthropic.claude-opus-4-6' },
-    { vendor: 'openrouter', modelId: 'anthropic/claude-opus-5-5' },
+    { vendor: 'openrouter', modelId: 'anthropic/claude-opus-5-6' },
     { vendor: 'googleai',   modelId: 'models/gemini-4-helium' }, // $1.50/$7.50, available on free and paid keys; high thinking by default
     { vendor: 'openai',     modelId: 'gpt-6.1-sol' }, // 1481, $2/$10 - level with 5.6 Sol (1485) and above Astra (1476, $10/$50)
     { vendor: 'moonshot',   modelId: 'kimi-k3.1-pro' }, // 1484, $2/$10 - succeeds K3 (1488, $3/$15)
@@ -93,9 +93,9 @@ export const EditorialDefaults = {
     { vendor: 'googleai',   modelId: 'models/gemini-4-helium' }, // everyday coding and agentic execution; five thinking levels
     { vendor: 'openrouter', modelId: 'google/gemini-helium' },
     { vendor: 'openai',     modelId: 'gpt-6.1-sol' }, // 1481, $2/$10 - "exceptionally strong on agentic coding"
-    { vendor: 'anthropic',  modelId: 'claude-sonnet-5-5' }, // 1477, $2/$10 - cheaper than Sonnet 4.6 ($3/$15), which it succeeds; thinks by default
-    { vendor: 'bedrock',    modelId: 'us.anthropic.claude-sonnet-5-5' },
-    { vendor: 'bedrock',    modelId: 'global.anthropic.claude-sonnet-5-5' },
+    { vendor: 'anthropic',  modelId: 'claude-sonnet-5-6' }, // $2/$10 - succeeds Sonnet 5.5 at its price, no arena row of its own yet; thinks always
+    { vendor: 'bedrock',    modelId: 'us.anthropic.claude-sonnet-5-6' },
+    { vendor: 'bedrock',    modelId: 'global.anthropic.claude-sonnet-5-6' },
     { vendor: 'bedrock',    modelId: 'us.anthropic.claude-sonnet-4-6' },
     { vendor: 'bedrock',    modelId: 'global.anthropic.claude-sonnet-4-6' },
     { vendor: 'zai',        modelId: 'glm-5.3' }, // 1481
@@ -128,7 +128,7 @@ export const EditorialDefaults = {
   imageCaption: [
     { vendor: 'googleai',   modelId: 'models/gemini-3.8-flash' }, // text, image, video, audio and PDF in
     { vendor: 'openrouter', modelId: 'google/gemini-3.8-flash' },
-    { vendor: 'anthropic',  modelId: 'claude-sonnet-5-5' },
+    { vendor: 'anthropic',  modelId: 'claude-sonnet-5-6' },
     { vendor: 'openai',     modelId: 'gpt-6-luna' },
     { vendor: 'nvidianim',  modelId: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning' }, // image, video and audio in
     { vendor: 'openrouter', modelId: 'openrouter/free' },
