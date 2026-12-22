@@ -136,6 +136,7 @@ const _knownMiniMaxModels = llmsDefineModels<_MiniMaxModelDef>()([
       cache: { read: [{ upTo: 512000, price: 0.06 }, { upTo: null, price: 0.12 }] },
     },
     benchmark: { cbaElo: 1432 },
+    hidden: true,
   },
 
   {
