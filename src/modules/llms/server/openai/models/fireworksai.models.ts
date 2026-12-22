@@ -4,10 +4,11 @@ import { serverCapitalizeFirstLetter } from '~/server/wire';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 
-import { formatPubDate, fromManualMapping, llmsDefineManualMappings } from '../../models.mappings';
+import type { KnownModel, ManualMappings } from '../../models.mappings';
+import { formatPubDate, fromManualMapping, llmsDefineManualMappings, llmsDefineModels } from '../../models.mappings';
 
-// --- FireworksAI Model ID inference (auto-derived from _fireworksKnownModels) ---
-export type LlmsFireworksAIModelId = typeof _fireworksKnownModels[number]['idPrefix'];
+// --- FireworksAI Model ID inference (auto-derived from _fireworksModels and _fireworksRouters) ---
+export type LlmsFireworksAIModelId = typeof _fireworksModels[number]['idPrefix'] | typeof _fireworksRouters[number]['idPrefix'];
 import { wireFireworksAIListOutputSchema } from '../wiretypes/fireworksai.wiretypes';
 
 
@@ -64,7 +65,7 @@ const _PS_Thinking: ModelDescriptionSchema['parameterSpecs'] = [
 
 // The serverless chat models of the 'fireworks' account, with the name, description and price the list lacks (see <upkeep>).
 // Uncurated ids render through _prettyModelId and the fromManualMapping '[?]' fallback
-const _fireworksKnownModels = llmsDefineManualMappings([
+const _fireworksModels = llmsDefineManualMappings([
   {
     idPrefix: 'accounts/fireworks/models/qwen4-max',
     label: 'Qwen4 Max (Vision)',
@@ -124,27 +125,6 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.26 } },
   },
   {
-    idPrefix: 'accounts/fireworks/routers/glm-5p3-fast',
-    label: 'GLM 5.3 Fast',
-    pubDate: '20260814', // = glm-5p3
-    description: 'Fast serving path for GLM 5.3: same model and quality, lower latency, higher per-token price.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_REASON,
-    // same ladder as glm-5p3 (the router echoes it): 'none' 400s "thinking-only model", medium = high, xhigh = max = default
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }],
-    chatPrice: { input: 2.10, output: 6.60, cache: { read: 0.39 } },
-  },
-  {
-    idPrefix: 'accounts/fireworks/routers/glm-5p3-spot',
-    label: 'GLM 5.3 Spot',
-    pubDate: '20260814', // = glm-5p3
-    description: 'Spot serving path for GLM 5.3: same model at half the price, on best-effort capacity that can drop to zero.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_REASON,
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }], // same ladder as glm-5p3 ('none' 400s "thinking-only model")
-    chatPrice: { input: 0.70, output: 2.20, cache: { read: 0.13 } },
-  },
-  {
     // NOTE: listed with supports_image_input=false, yet reads images (probed) - it shares the qwen3p8-max deployment, so
     // Vision is declared explicitly here. Alibaba's own serving of these weights is text-only.
     idPrefix: 'accounts/fireworks/models/qwen3p8-2p4t-a95b',
@@ -182,26 +162,6 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } }, // not on the pricing page: the -1017 card
   },
   {
-    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast',
-    label: 'DeepSeek V4.1 Flash 1214 Ultra-fast (Vision)',
-    pubDate: '20261214', // = deepseek-v4p1-flash-1214
-    description: 'Ultra-fast serving path for DeepSeek V4.1 Flash 1214: same model and quality at 3-6x generation speed, 4x the per-token price.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON, // image input probed; responses name the base model
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } }, // not on the pricing page: the -1017-ultrafast card
-  },
-  {
-    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot',
-    label: 'DeepSeek V4.1 Flash 1214 Spot (Vision)',
-    pubDate: '20261214', // = deepseek-v4p1-flash-1214
-    description: 'Spot serving path for DeepSeek V4.1 Flash 1214: same model at half the price, on best-effort capacity that can drop to zero.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON,
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } },
-  },
-  {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017 (Vision)',
     pubDate: '20261017', // upstream HF release
@@ -215,29 +175,6 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     hidden: true, // superseded by -1214 (same card)
   },
   {
-    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast',
-    label: 'DeepSeek V4.1 Flash 1017 Ultra-fast (Vision)',
-    pubDate: '20261017', // = deepseek-v4p1-flash-1017
-    description: 'Ultra-fast serving path for DeepSeek V4.1 Flash 1017: same model and quality at 3-6x generation speed, 4x the per-token price.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON,
-    // 'none' hard-off (0 reasoning tokens); low < medium = xhigh = high < max, Default between high and max
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
-    chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } },
-    hidden: true, // superseded by -1214-ultrafast
-  },
-  {
-    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot',
-    label: 'DeepSeek V4.1 Flash 1017 Spot (Vision)',
-    pubDate: '20261017', // = deepseek-v4p1-flash-1017
-    description: 'Spot serving path for DeepSeek V4.1 Flash 1017: same model at half the price, on best-effort capacity that can drop to zero.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON,
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } },
-    hidden: true, // superseded by -1214-spot
-  },
-  {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash',
     label: 'DeepSeek V4.1 Flash (Vision)',
     pubDate: '20260910', // V4.1-Flash GA
@@ -248,17 +185,6 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } },
     hidden: true, // superseded by -1214 (same card); still served on the 0910 weights (control-plane HF URL unchanged, changelog: "not affected")
-  },
-  {
-    idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-spot',
-    label: 'DeepSeek V4.1 Flash Spot (Vision)',
-    pubDate: '20260910', // = deepseek-v4p1-flash
-    description: 'Spot serving path for DeepSeek V4.1 Flash: same model at half the price, on best-effort capacity that can drop to zero.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON,
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // same ladder as the base id ('none' hard-off)
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } },
-    hidden: true, // superseded by -1214-spot, like its base id
   },
   {
     idPrefix: 'accounts/fireworks/models/ember-1',
@@ -292,16 +218,6 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     parameterSpecs: _PS_Thinking,
     benchmark: { cbaElo: 1488 }, // lmarena: kimi-k3-max
     chatPrice: { input: 3.00, output: 15.00, cache: { read: 0.30 } },
-  },
-  {
-    idPrefix: 'accounts/fireworks/routers/kimi-k3-fast',
-    label: 'Kimi K3 Fast (Vision)',
-    pubDate: '20260716', // = moonshot.models.ts 'kimi-k3'
-    description: 'Fast serving path for Kimi K3: same model and quality, lower latency, higher per-token price.',
-    contextWindow: 1_048_576, // 1M
-    interfaces: IF_CHAT_FN_VISION_REASON,
-    parameterSpecs: _PS_Thinking, // parity with the base id confirmed (same ladder fingerprint)
-    chatPrice: { input: 4.50, output: 22.50, cache: { read: 0.45 } },
   },
   {
     // reads images (probed). Same deployment as qwen3p8-2p4t-a95b (same HF repo, price, ladder)
@@ -371,6 +287,45 @@ const _fireworksKnownModels = llmsDefineManualMappings([
     interfaces: IF_CHAT_FN_VISION_REASON,
   },
 ]);
+
+// What each serving mode is, next to its model: the label suffix and the description
+const _routerModes = {
+  Fast: 'same model and quality, lower latency, higher per-token price.',
+  'Ultra-fast': 'same model and quality at 3-6x generation speed, 4x the per-token price.',
+  Spot: 'same model at half the price, on best-effort capacity that can drop to zero.',
+} as const;
+
+type _RouterDef = { idPrefix: string, model: typeof _fireworksModels[number]['idPrefix'], mode: keyof typeof _routerModes, chatPrice: NonNullable<ModelDescriptionSchema['chatPrice']> };
+
+// Serving modes with an id and a price of their own. The rest is the model's, `hidden` included; the effort ladder was equal wherever probed
+const _fireworksRouters = llmsDefineModels<_RouterDef>()([
+  { idPrefix: 'accounts/fireworks/routers/glm-5p3-fast', model: 'accounts/fireworks/models/glm-5p3', mode: 'Fast', chatPrice: { input: 2.10, output: 6.60, cache: { read: 0.39 } } },
+  { idPrefix: 'accounts/fireworks/routers/glm-5p3-spot', model: 'accounts/fireworks/models/glm-5p3', mode: 'Spot', chatPrice: { input: 0.70, output: 2.20, cache: { read: 0.13 } } },
+  { idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-ultrafast', model: 'accounts/fireworks/models/deepseek-v4p1-flash-1214', mode: 'Ultra-fast', chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } } },
+  { idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1214-spot', model: 'accounts/fireworks/models/deepseek-v4p1-flash-1214', mode: 'Spot', chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } } },
+  { idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-ultrafast', model: 'accounts/fireworks/models/deepseek-v4p1-flash-1017', mode: 'Ultra-fast', chatPrice: { input: 1.20, output: 4.80, cache: { read: 0.024 } } },
+  { idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-1017-spot', model: 'accounts/fireworks/models/deepseek-v4p1-flash-1017', mode: 'Spot', chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } } },
+  { idPrefix: 'accounts/fireworks/routers/deepseek-v4p1-flash-spot', model: 'accounts/fireworks/models/deepseek-v4p1-flash', mode: 'Spot', chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.003 } } },
+  { idPrefix: 'accounts/fireworks/routers/kimi-k3-fast', model: 'accounts/fireworks/models/kimi-k3', mode: 'Fast', chatPrice: { input: 4.50, output: 22.50, cache: { read: 0.45 } } },
+]);
+
+function _routerToKnownModel({ idPrefix, model, mode, chatPrice }: _RouterDef): KnownModel {
+  const base = _fireworksModels.find((m): m is typeof m & KnownModel => m.idPrefix === model && !('symLink' in m))!;
+  const [name, vision] = base.label.split(' (Vision)');
+  return {
+    idPrefix,
+    label: `${name} ${mode}${vision === undefined ? '' : ' (Vision)'}`,
+    pubDate: base.pubDate,
+    description: `${mode} serving path for ${name}: ${_routerModes[mode]}`,
+    contextWindow: base.contextWindow,
+    interfaces: base.interfaces,
+    parameterSpecs: base.parameterSpecs,
+    chatPrice,
+    hidden: base.hidden,
+  };
+}
+
+const _fireworksKnownModels: ManualMappings = [..._fireworksModels, ..._fireworksRouters.map(_routerToKnownModel)];
 
 const _fireworksDenyListContains: string[] = [];
 
