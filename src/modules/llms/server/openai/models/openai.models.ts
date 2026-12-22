@@ -14,20 +14,20 @@ import { formatPubDate, fromManualMapping, type KnownLink, type KnownModel, llmD
  * Base, Sol    5, 5.1, 5.2 -> 5.4 -> 5.5 -> 5.6 Sol -> 6 Sol -> 6.1 Sol -> 6.2 Sol
  * Mini, Terra  5 mini -> 5.4 mini -> 5.6 Terra -> 6.1 Terra
  * Nano, Luna   5 nano -> 5.4 nano -> 5.6 Luna -> 6 Luna
- * Pro          o3 Pro, 5 Pro, 5.2 Pro -> 5.4 Pro -> 5.5 Pro; since 5.6 a reasoning mode (no gpt-5.6-pro), pinned in ::pro variants
+ * Pro          5 Pro, 5.2 Pro -> 5.4 Pro -> 5.5 Pro; since 5.6 a reasoning mode (no gpt-5.6-pro), pinned in ::pro variants
  * Codex        5.1 Codex, Codex Max, Codex Mini, 5.2 Codex -> 5.3 Codex, then the Sol line
  * Instant      chat-latest, ChatGPT's Instant model, repointed without notice: it replaced the gpt-5.x-chat-latest ids
  * Audio        GPT Audio, Audio Mini -> Audio 1.5, on Chat Completions
  * Search       5 Search API, hidden: web search on a regular model does better
  * Healthcare   configurations of 6.3 Astra, 6.2 Astra and Sol, 6 Astra, 6.1 Sol and Terra, 6 Luna: hidden, eligible customers
- * Older        4o, 4o mini, 4.1, 4.1 mini, o3: hidden, each description names the replacement
+ * Older        4o, 4o mini, 4.1, 4.1 mini: hidden, each description names the replacement
  * Not chat     Realtime, Live, Transcribe (src/modules/asrx), TTS (src/modules/speex), Image (src/modules/t2i), 5 Image, Sora,
  *              Embedding, Moderation, Safeguard
  * Gated        Cyber (Daybreak), Rosalind, Astra Law: 'does not exist or you do not have access' on our key
- * Gone         3.5 Turbo, 4 0314, 4 Turbo and its previews, chatgpt-4o-latest, the 4o Search and Audio previews, o1, o1 Pro,
- *              o3 mini, o4 mini, Deep Research, codex-mini-latest, 5 Codex, 5.3 Codex Spark, the gpt-5.x-chat-latest ids,
- *              computer-use-preview. Shut down, rows kept while OpenRouter serves them through Azure: 4 (0613), 4o 2024-05-13,
- *              4.1 nano, the 5.1 Codex family, 5.2 Codex. OpenRouter also serves 3.5 Turbo -0613 and -16k (orOldModelIDs)
+ * Gone         3.5 Turbo, 4, 4 Turbo and its previews, chatgpt-4o-latest, the 4o Search and Audio previews, o1, o1 Pro, o3,
+ *              o3 Pro, o3 mini, o4 mini, Deep Research, codex-mini-latest, 5 Codex, 5.3 Codex Spark, the gpt-5.x-chat-latest
+ *              ids, computer-use-preview. Shut down, rows kept while OpenRouter serves them through Azure: 4o 2024-05-13,
+ *              4.1 nano, 5, 5 mini, 5 nano, the 5.1 Codex family, 5.2 Codex; and 5 Pro, which only Azure still serves
  *
  * Tiers        rank within a generation only: Sol led 5.6 and is the middle of 6. Since 5.6 ids are tier pointers without
  *              snapshots, and a generation ships tier by tier: _inferOpenAITieredModel covers a listed tier without a row
@@ -41,11 +41,14 @@ import { formatPubDate, fromManualMapping, type KnownLink, type KnownModel, llmD
  *            apart. Deprecations: 'Upcoming' ids still answer, 'Past' ones are dead
  * schema     _upstream/openai.responses.create.spec.md (sync.sh)
  * keys       OPENAI_API_KEY; OPENROUTER_API_KEY and BEDROCK_BEARER_TOKEN for the hosts. No Azure key
- * list       ids and real `created` dates. Shut-down ids may stay listed, and GET /v1/models/<id> answers 200 for them.
- *            'gpt-5.6' answers and is not listed
- * alive      1 token on /v1/chat/completions: 404 'has been deprecated' is dead; /v1/responses says only 'Model not found'
- * remove     the deprecations page names the exact id: a bare alias can outlive its snapshot (gpt-4o-search-preview did). Ids go
- *            on openAIModelsShutdownDenyList (native listings only); kept rows on ignoreStale in openaiValidateModelDefs_DEV
+ * list       ids, real `created` dates and `shutdown_date`, null until announced: the listing checker reports a row whose
+ *            description lacks the date. A shut-down id leaves the list, while GET /v1/models/<id> still answers 200 with
+ *            its past date. 'gpt-5.6' answers and is not listed
+ * alive      1 token on /v1/chat/completions: 404 'has been deprecated' is dead. /v1/responses can answer 'does not exist or
+ *            you do not have access' instead (o3), the text of a gated or unknown id
+ * remove     the deprecations page names the exact id: a bare alias can outlive its snapshot (gpt-4o-search-preview did). Azure
+ *            has no key: its retirement schedule (azure.models.ts) says what it still serves. Kept rows go on ignoreStale in
+ *            openaiValidateModelDefs_DEV
  * followers  Azure (azure.models.ts); OpenRouter (llmOrtOaiLookup); Bedrock (KNOWN_MANTLE_ONLY: a row per GPT id AWS hosts, in
  *            this file's order, sizes from the cards at docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html, ids
  *            from GET bedrock.us-east-1.amazonaws.com/foundation-models); _priceMultiplierFromServiceTier in
@@ -62,7 +65,6 @@ export type LlmsOpenAIModelId = typeof _knownOpenAIChatModels[number]['idPrefix'
 const IFS_GPT_AUDIO: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_Outputs_Audio];
 const IFS_CHAT_MIN: DModelInterfaceV1[] = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn];
 const IFS_CHAT_CACHE: DModelInterfaceV1[] = [...IFS_CHAT_MIN, LLM_IF_OAI_PromptCaching];
-const IFS_CHAT_CACHE_REASON: DModelInterfaceV1[] = [...IFS_CHAT_CACHE, LLM_IF_OAI_Reasoning];
 // Responses API: reasoning models take a temperature only at effort 'none', where the client lifts LLM_IF_NoTemperature
 const IFS_RESP_CACHE: DModelInterfaceV1[] = [LLM_IF_OAI_Responses, ...IFS_CHAT_CACHE];
 const IFS_RESP_CACHE_REASON: DModelInterfaceV1[] = [...IFS_RESP_CACHE, LLM_IF_OAI_Reasoning, LLM_IF_NoTemperature];
@@ -100,8 +102,8 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
   },
 
   // Pro variants, on the flagships of 6.2, 6 and 5.6: Pro reasoning mode pinned. The answer arrives whole, and each request adds
-  // input tokens of scaffold (~1.6K on 6.2 Astra, ~1.5K on 6 Astra, ~1.7K on 5.6 Sol), at standard rates. Lower tiers reach Pro
-  // mode through llmVndOaiReasoningMode.
+  // input tokens of scaffold at standard rates (sizes in kb/modules/LLM-openai-responses.md). Lower tiers reach Pro mode through
+  // llmVndOaiReasoningMode.
   'gpt-6.2-astra': {
     idVariant: '::pro',
     label: 'GPT-6.2 Astra Pro',
@@ -130,7 +132,7 @@ export const hardcodedOpenAIVariants: ModelVariantMap = {
     {
       idVariant: '::pro',
       label: 'GPT-5.6 Sol Pro',
-      description: 'GPT-5.6 Sol with Pro reasoning mode: performs additional model work for the hardest problems. Answers arrive whole (no incremental streaming) and requests carry a ~1.7K input token overhead, billed at standard GPT-5.6 Sol rates.',
+      description: 'GPT-5.6 Sol with Pro reasoning mode: performs additional model work for the hardest problems. Answers arrive whole (no incremental streaming) and requests carry a ~1.5K input token overhead, billed at standard GPT-5.6 Sol rates.',
       parameterSpecs: [
         { paramId: 'llmVndOaiReasoningMode', initialValue: 'pro', hidden: true }, // factory 'pro', not changeable
         { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
@@ -235,7 +237,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     idPrefix: 'gpt-6.2-astra',
     label: 'GPT-6.2 Astra',
     pubDate: '20261117',
-    description: 'Most capable OpenAI model, for the hardest projects from start to finish: building and revising software, computer use, and document work. Reasoning always on. 1M token context.',
+    description: 'Previous Astra flagship, the last with Pro reasoning mode and Ultrafast: building and revising software, computer use, and document work. Reasoning always on. 1M token context.',
     contextWindow: 1050000,
     maxCompletionTokens: 128000,
     interfaces: IFS_RESP_CACHE_REASON,
@@ -394,9 +396,8 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
 
   // Healthcare configurations: the base model with a harness for clinical questions, and web search over an index of medical
   // sources. The base's contract and sizes (no model pages), at the base's rates, promotional through at least 2026-12-31: check
-  // them in January. Tiers: Standard and Fast only, Flex and Ultrafast 400. 6.3 Astra, 6.1 Terra and 6 Luna Healthcare accept
-  // Fast and serve 'default', although the pricing page lists Fast rates: no tier offered. 6 Astra and 6.1 Sol Healthcare list
-  // no cache-write rate although the API reports cache_write_tokens: write omitted, so it bills as input.
+  // them in January. Tiers: Standard and Fast only, Flex and Ultrafast 400. 6 Astra and 6.1 Sol Healthcare list no cache-write
+  // rate although the API reports cache_write_tokens: write omitted, so it bills as input.
   {
     hidden: true, // specialized configuration
     idPrefix: 'gpt-6.3-astra-healthcare',
@@ -409,6 +410,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
       { paramId: 'llmVndOaiPersistent' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
       ...PS_RESPONSES,
     ],
     chatPrice: {
@@ -517,6 +519,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
       { paramId: 'llmVndOaiReasoningMode' },
       ...PS_RESPONSES,
     ],
@@ -538,6 +541,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh', 'max'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] },
       { paramId: 'llmVndOaiReasoningMode' },
       ...PS_RESPONSES,
     ],
@@ -632,7 +636,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     idPrefix: 'chat-latest',
     label: 'ChatGPT Instant',
     pubDate: '20260505',
-    description: 'Points to the Instant model currently used in ChatGPT. Updated in place without notice - OpenAI recommends GPT-6.2 Astra for production.',
+    description: 'Points to the Instant model currently used in ChatGPT. Updated in place without notice - OpenAI recommends GPT-6.3 Astra for production.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
     interfaces: [...IFS_RESP_CACHE, LLM_IF_NoTemperature],
@@ -762,6 +766,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
       ...PS_RESPONSES,
     ],
     chatPrice: { input: 0.75, cache: { read: 0.075 }, output: 4.5, tools: OAI_PRICE_TOOLS },
@@ -785,6 +790,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['flex'] }, // Fast is accepted and served as 'default'
       ...PS_RESPONSES,
     ],
     chatPrice: { input: 0.2, cache: { read: 0.02 }, output: 1.25, tools: OAI_PRICE_TOOLS },
@@ -805,12 +811,13 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'GPT-5.3 Codex [Deprecated]',
     pubDate: '20260205',
     isLegacy: true,
-    description: '[Use: GPT-6 Sol - Shut down: 2027-04-01] Most capable agentic coding model. Combines frontier coding performance of GPT-5.2-Codex with reasoning and professional knowledge of GPT-5.2. ~25% faster.',
+    description: '[Use: GPT-6.2 Sol - Shut down: 2027-04-01] Most capable agentic coding model. Combines frontier coding performance of GPT-5.2-Codex with reasoning and professional knowledge of GPT-5.2. ~25% faster.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'] },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['fast'] }, // Flex 400s
       { paramId: 'llmVndOaiWebSearchContext' },
       { paramId: 'llmVndOaiVerbosity' },
       { paramId: 'llmVndOaiImageGeneration' },
@@ -833,6 +840,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high', 'xhigh'], initialValue: 'medium' }, // our choice, for thinking: 'none' gives a temperature
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
       ...PS_RESPONSES,
     ],
     chatPrice: { input: 1.75, cache: { read: 0.175 }, output: 14, tools: OAI_PRICE_TOOLS },
@@ -898,12 +906,13 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     label: 'GPT-5.1 [Deprecated]',
     pubDate: '20251113',
     isLegacy: true,
-    description: '[Use: GPT-6 Sol - Shut down: 2027-04-01] The best model for coding and agentic tasks with configurable reasoning effort.',
+    description: '[Use: GPT-6.2 Sol - Shut down: 2027-04-01] The best model for coding and agentic tasks with configurable reasoning effort.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
     interfaces: IFS_RESP_CACHE_REASON,
     parameterSpecs: [
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] },
+      { paramId: 'llmVndOaiServiceTier', enumValues: ['flex', 'fast'] },
       ...PS_RESPONSES,
     ],
     chatPrice: { input: 1.25, cache: { read: 0.125 }, output: 10, tools: OAI_PRICE_TOOLS },
@@ -972,15 +981,16 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   },
 
 
-  /// GPT-5
+  /// GPT-5 - all but the Search API shut down at OpenAI on 2026-12-11. OpenRouter serves 5, 5 mini and 5 nano through Azure, which
+  /// retires 5 and 5 nano on 2027-02-09, 5 Pro on 2027-04-07 and 5 mini on 2027-07-13
 
   {
-    hidden: true, // deprecated
+    hidden: true, // shut down at OpenAI, served by OpenRouter
     idPrefix: 'gpt-5-2025-08-07',
     label: 'GPT-5 [Deprecated]',
     pubDate: '20250807',
     isLegacy: true,
-    description: '[Use: GPT-6.1 Sol - Shut down: 2026-12-11] The best model for coding and agentic tasks across domains.',
+    description: '[Use: GPT-6.2 Sol - Shut down: 2026-12-11] The best model for coding and agentic tasks across domains.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
     interfaces: IFS_RESP_CACHE_REASON,
@@ -992,19 +1002,18 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     benchmark: { cbaElo: 1434 }, // gpt-5-high
   },
   {
-    hidden: true, // superseded
     idPrefix: 'gpt-5',
     label: 'GPT-5',
     symLink: 'gpt-5-2025-08-07',
   },
 
   {
-    hidden: true, // deprecated
+    hidden: true, // shut down at OpenAI, served by Azure only
     idPrefix: 'gpt-5-pro-2025-10-06',
     label: 'GPT-5 Pro [Deprecated]',
     pubDate: '20251006',
     isLegacy: true,
-    description: '[Use: GPT-6.1 Sol with Pro reasoning - Shut down: 2026-12-11] Version of GPT-5 that uses more compute to produce smarter and more precise responses. Designed for tough problems.',
+    description: '[Use: GPT-6.2 Sol with Pro reasoning - Shut down: 2026-12-11] Version of GPT-5 that uses more compute to produce smarter and more precise responses. Designed for tough problems.',
     contextWindow: 400000,
     maxCompletionTokens: 128000,
     interfaces: IFS_RESP_REASON,
@@ -1012,7 +1021,6 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     chatPrice: { input: 15, output: 120, tools: OAI_PRICE_TOOLS },
   },
   {
-    hidden: true, // superseded
     idPrefix: 'gpt-5-pro',
     label: 'GPT-5 Pro',
     symLink: 'gpt-5-pro-2025-10-06',
@@ -1038,7 +1046,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   },
 
   {
-    hidden: true, // deprecated
+    hidden: true, // shut down at OpenAI, served by OpenRouter
     idPrefix: 'gpt-5-mini-2025-08-07',
     label: 'GPT-5 Mini [Deprecated]',
     pubDate: '20250807',
@@ -1052,14 +1060,13 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     benchmark: { cbaElo: 1390 }, // gpt-5-mini-high
   },
   {
-    hidden: true, // superseded
     idPrefix: 'gpt-5-mini',
     label: 'GPT-5 Mini',
     symLink: 'gpt-5-mini-2025-08-07',
   },
 
   {
-    hidden: true, // deprecated
+    hidden: true, // shut down at OpenAI, served by OpenRouter
     idPrefix: 'gpt-5-nano-2025-08-07',
     label: 'GPT-5 Nano [Deprecated]',
     pubDate: '20250807',
@@ -1073,52 +1080,9 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     benchmark: { cbaElo: 1337 }, // gpt-5-nano-high
   },
   {
-    hidden: true, // superseded
     idPrefix: 'gpt-5-nano',
     label: 'GPT-5 Nano',
     symLink: 'gpt-5-nano-2025-08-07',
-  },
-
-
-  /// o-series
-
-  {
-    hidden: true, // deprecated
-    idPrefix: 'o3-pro-2025-06-10',
-    label: 'o3 Pro [Deprecated]',
-    pubDate: '20250610',
-    isLegacy: true,
-    description: '[Use: GPT-6.1 Sol with Pro reasoning - Shut down: 2026-12-11] Version of o3 with more compute for better responses. Provides consistently better answers for complex tasks.',
-    contextWindow: 200000,
-    maxCompletionTokens: 100000,
-    interfaces: IFS_RESP_REASON,
-    parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, { paramId: 'llmVndOaiWebSearchContext' }, { paramId: 'llmVndOaiImageGeneration' }, { paramId: 'llmForceNoStream' }],
-    chatPrice: { input: 20, output: 80, tools: OAI_PRICE_TOOLS },
-  },
-  {
-    idPrefix: 'o3-pro',
-    label: 'o3 Pro',
-    symLink: 'o3-pro-2025-06-10',
-  },
-
-  {
-    hidden: true, // deprecated
-    idPrefix: 'o3-2025-04-16',
-    label: 'o3 [Deprecated]',
-    pubDate: '20250416',
-    isLegacy: true,
-    description: '[Use: GPT-6.1 Sol - Shut down: 2026-12-11] A well-rounded and powerful model across domains. Sets a new standard for math, science, coding, and visual reasoning tasks.',
-    contextWindow: 200000,
-    maxCompletionTokens: 100000,
-    interfaces: IFS_CHAT_CACHE_REASON,
-    parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }, { paramId: 'llmForceNoStream' }],
-    chatPrice: { input: 2, cache: { read: 0.5 }, output: 8 },
-    benchmark: { cbaElo: 1432 }, // o3-2025-04-16
-  },
-  {
-    idPrefix: 'o3',
-    label: 'o3',
-    symLink: 'o3-2025-04-16',
   },
 
 
@@ -1232,7 +1196,7 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
   },
 
 
-  /// GPT-4o, GPT-4
+  /// GPT-4o
 
   {
     hidden: true, // deprecated
@@ -1296,25 +1260,6 @@ export const _knownOpenAIChatModels = llmsDefineModels<_OpenAIModelDef>()([
     idPrefix: 'gpt-4o-mini',
     label: 'GPT-4o mini',
     symLink: 'gpt-4o-mini-2024-07-18',
-  },
-
-  {
-    idPrefix: 'gpt-4-0613',
-    label: 'GPT-4 [Deprecated]',
-    pubDate: '20230613',
-    hidden: true, // shut down at OpenAI, served by OpenRouter as 'gpt-4'
-    description: '[Use: GPT-5.6 Sol - Shut down: 2026-10-23] Snapshot of gpt-4 from June 13th 2023 with improved function calling support. Data up to Sep 2021.',
-    contextWindow: 8192,
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn],
-    chatPrice: { input: 30, output: 60 },
-    benchmark: { cbaElo: 1276 }, // gpt-4-0613
-    isLegacy: true,
-  },
-  {
-    idPrefix: 'gpt-4',
-    label: 'GPT-4',
-    symLink: 'gpt-4-0613',
-    isLegacy: true,
   },
 
 ]);
@@ -1457,7 +1402,7 @@ const openAIModelsDenyList: string[] = [
   // STT models: /v1/audio/transcriptions, in src/modules/asrx
   'whisper-1', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'gpt-4o-transcribe-diarize', 'gpt-transcribe',
   'gpt-live-transcribe', // realtime transcription sessions only, no batch endpoint: not supported
-  'gpt-live-1', // full-duplex voice on /v1/live/sessions only (chat 404, responses 500); also gpt-live-1.1
+  'gpt-live-1', // full-duplex voice on /v1/live/sessions only (chat 404, responses 500); also gpt-live-1.1 and 1.2
 
   // Image-focused chat models (non-standard image output pricing)
   'gpt-5-image', 'gpt-5-image-mini',
@@ -1470,10 +1415,10 @@ const openAIModelsDenyList: string[] = [
 
   // Gated programs, 'does not exist or you do not have access': Daybreak (cybersecurity), GPT-Rosalind (life sciences), and the
   // legal configurations of Astra
-  'gpt-5.4-cyber', 'gpt-5.5-cyber', 'gpt-5.6-cyber', 'gpt-6-cyber',
+  'gpt-5.4-cyber', 'gpt-5.5-cyber', 'gpt-5.6-cyber', 'gpt-6-cyber', 'gpt-6.2-cyber',
   'daybreak-blue-latest', 'daybreak-red-latest', // deprecated program aliases of gpt-5.6-sol and gpt-5.6-cyber
   'gpt-rosalind-research', 'gpt-rosalind-discovery', 'gpt-6-rosalind',
-  'gpt-6-astra-law', 'gpt-6.2-astra-law',
+  'gpt-6-astra-law', 'gpt-6.2-astra-law', 'gpt-6.3-astra-law',
 
   // Safety and moderation models
   'gpt-oss-safeguard',
@@ -1481,13 +1426,14 @@ const openAIModelsDenyList: string[] = [
 ];
 
 // Shut down at OpenAI, filtered on native api.openai.com listings only: Azure, gateways and proxies can keep serving these ids.
-// Substrings: an entry also catches its dated snapshots. Before adding one: <upkeep>, alive and remove
+// Substrings: an entry also catches its dated snapshots. A guard from when dead ids stayed listed: it matches nothing today, as
+// OpenAI now drops an id from the list at its shutdown, and it has no entries for the ids shut down on 2026-12-11
 const openAIModelsShutdownDenyList: string[] = [
   // rows removed, unless noted
   'codex-mini-latest',
   'chatgpt-4o-latest',
   'gpt-5-chat-latest',
-  'gpt-5-codex', // on OpenRouter only as an unusable :batch
+  'gpt-5-codex', // no row, though Azure serves it until 2027-03-17
   'gpt-5.1-chat-latest',
   'gpt-5.1-codex', // also -max and -mini: rows kept, OpenRouter serves all three through Azure
   'gpt-5.2-codex', // row kept, OpenRouter serves it through Azure
@@ -1503,11 +1449,11 @@ const openAIModelsShutdownDenyList: string[] = [
   'o3-mini',
   'o4-mini',
   'gpt-4-turbo',
-  'gpt-3.5-turbo', // OpenRouter still serves the -0613 and -16k snapshots through Azure
+  'gpt-3.5-turbo',
+  'gpt-4-0613',
   // rows kept, OpenRouter serves them through Azure
   'gpt-4.1-nano',
   'gpt-4o-2024-05-13',
-  'gpt-4-0613', // as 'gpt-4'
 ];
 
 export function openAIModelFilter(model: OpenAIWire_API_Models_List.Model, isNativeOpenAI: boolean) {
@@ -1726,9 +1672,10 @@ export function openaiValidateModelDefs_DEV(apiModels: unknown, parsedModels: ob
       apiFilter: id => openAIModelFilter({ id } as any, isNativeOpenAI),
       ignoreStale: [
         'gpt-5.6', // docs-official alias: generates but never lists (see the symlink def)
-        // shut down and delisted on OpenAI, defs kept for OpenRouter (served via Azure)
+        // shut down and delisted on OpenAI, defs kept for OpenRouter (served via Azure) and Azure
         'gpt-5.2-codex', 'gpt-5.1-codex-max', 'gpt-5.1-codex-mini', 'gpt-5.1-codex',
-        'gpt-4.1-nano-2025-04-14', 'gpt-4.1-nano', 'gpt-4o-2024-05-13', 'gpt-4-0613', 'gpt-4',
+        'gpt-5-2025-08-07', 'gpt-5', 'gpt-5-pro-2025-10-06', 'gpt-5-pro', 'gpt-5-mini-2025-08-07', 'gpt-5-mini', 'gpt-5-nano-2025-08-07', 'gpt-5-nano',
+        'gpt-4.1-nano-2025-04-14', 'gpt-4.1-nano', 'gpt-4o-2024-05-13',
       ],
     });
 
@@ -1763,7 +1710,7 @@ const _ORT_OAI_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
 
 /**
  * Lookup for OpenRouter: match an OR OpenAI model ID to a known hardcoded model
- * @param orModelName - The model name after stripping 'openai/' prefix (e.g. 'gpt-5.2', 'o3')
+ * @param orModelName - The model name after stripping 'openai/' prefix (e.g. 'gpt-5.2', 'gpt-6-luna-pro')
  */
 export function llmOrtOaiLookup(orModelName: string): OrtVendorLookupResult | undefined | null {
 
@@ -1785,19 +1732,7 @@ export function llmOrtOaiLookup(orModelName: string): OrtVendorLookupResult | un
     'gpt-5.6-terra-pro': 'gpt-5.6-terra',
     'gpt-5.6-luna-pro': 'gpt-5.6-luna',
     'gpt-chat-latest': 'chat-latest', // OR slug for the version-less ChatGPT Instant pointer
-    'gpt-5.5-chat': 'gpt-5.5-2026-04-23', // gpt-5.5-chat-latest not yet in API, map to snapshot
-    'gpt-5.4-chat': 'gpt-5.4-2026-03-05', // no chat-latest yet, map to snapshot
-    // 'gpt-5.3-chat' / 'gpt-5.1-chat' / 'gpt-5-chat': no longer OR slugs at all
-    // remove openai variants
-    'o4-mini-high': null,
-    'o3-mini-high': null,
-    'gpt-5.4-image-2': null,
-    'gpt-5-image-mini': null,
-    'gpt-5-image': null,
-    'gpt-4o:extended': null,
-    // dead ids OR still lists (probed 2026-08-17): no endpoints, or the upstream 404s
-    'gpt-5.2-chat': null,
-    'gpt-4-turbo-preview': null,
+    'gpt-5.4-image-2': null, // image output, at its own rates
   } as const;
   if (orModelName in ortOaiRefMap) {
     if (ortOaiRefMap[orModelName] === null) return null;

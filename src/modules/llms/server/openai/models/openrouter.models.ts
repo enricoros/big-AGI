@@ -86,14 +86,7 @@ const _GEM_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 
 // hidden by prefix
 const orOldModelIDs = [
-  'openai/gpt-3.5-turbo',
   'meta-llama/llama-3-', // Llama 3.0: matches nothing now and stays, as Meta rotates its listing; the dash keeps 3.1+ out
-] as const;
-
-// exact ids, not prefixes: 'openai/gpt-4' is the 2023 8K model still listed at $30/$60, but as a prefix it
-// would also hide gpt-4o / gpt-4.1 / gpt-4-turbo
-const orOldExactModelIDs = [
-  'openai/gpt-4',
 ] as const;
 
 
@@ -367,7 +360,7 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
       if (oaiLookup === null) return null; // denied in the OpenAI ref map
       _mergeLookup(oaiLookup);
 
-      if (DEV_DEBUG_OPENROUTER_MODELS && !oaiLookup && ['openai/gpt-oss', 'openai/gpt-3.5'].every(silence => !model.id.startsWith(silence)))
+      if (DEV_DEBUG_OPENROUTER_MODELS && !oaiLookup && !model.id.startsWith('openai/gpt-oss'))
         console.log('[DEV] openRouterModelToModelDescription: unknown OpenAI model:', model.id);
 
       // 0-day, unknown models only: OR's `supported_efforts` ladder, as in the generic branch. Mandatory ids 400 on 'none'
@@ -489,7 +482,6 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
   // hidden: hide by default older models, models not in known families, and routers (unknown model, price and
   // capabilities until routed); match with startsWith for both orOldModelIDs and orModelFamilyOrder
   const hidden = orOldModelIDs.some(prefix => modelIdUnaliased.startsWith(prefix))
-    || orOldExactModelIDs.some(oldId => modelIdUnaliased === oldId)
     || !orModelFamilyOrder.some(prefix => modelIdUnaliased.startsWith(prefix))
     || isPostRoutingPrice
     || !!model.expiration_date; // deprecated upstream, with a removal date

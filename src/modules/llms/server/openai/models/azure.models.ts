@@ -11,8 +11,9 @@ export type LlmsAzureModelId = typeof _knownAzureChatModels[number]['idPrefix'];
 
 
 /* <upkeep>
- * sources    learn.microsoft.com/en-us/azure/ai-foundry/openai/concepts/model-retirement-schedule for retirements: the
- *            capabilities page lags it. Azure's model names: .../foundry-models/concepts/models-sold-directly-by-azure
+ * sources    learn.microsoft.com/en-us/azure/foundry/openai/concepts/model-retirement-schedule for retirements, markdown with
+ *            `Accept: text/markdown`: the capabilities page lags it. Azure's model names:
+ *            .../azure/foundry/foundry-models/concepts/models-sold-directly-by-azure
  * keys       none: deployments belong to each user's resource, so nothing here can be probed
  * list       the deployments API (/openai/deployments in openai.access.ts), not /v1/models, which lists every model Azure
  *            has. A deployment carries the user's name for it (`id`) and the OpenAI model it runs (`model`)
