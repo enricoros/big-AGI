@@ -14,7 +14,7 @@ import { wireBasetenListOutputSchema, type WireBasetenModel } from '../wiretypes
  *
  * GLM 5.2      reads images here (prompt tokens scale with pixels), unlike Together and Fireworks, which serve it text-only
  * Beam 1.0     every earlier assistant message must carry its reasoning_content: missing or '' is a 400, unless
- *              chat_template_kwargs.allow_missing_thinking is true
+ *              chat_template_kwargs.allow_missing_thinking is true: openai.chatCompletions.ts sends both
  * </lineup> */
 
 /* <upkeep>

@@ -61,7 +61,7 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
     throw new Error('This service does not support function calls');
 
   // Convert the chat messages to the OpenAI 4-Messages format
-  let chatMessages = _toOpenAIMessages(openAIDialect, chatGenerate.systemMessage, chatGenerate.chatSequence, hotFixOpenAIOFamily);
+  let chatMessages = _toOpenAIMessages(openAIDialect, model.id, chatGenerate.systemMessage, chatGenerate.chatSequence, hotFixOpenAIOFamily);
 
   // Pair every interior tool call with a tool message, or the request is rejected wholesale
   _fixPairInteriorToolCalls(chatMessages);
@@ -223,6 +223,10 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
   // [Z.ai] keep the reasoning_content sent back: without clear_thinking false, earlier turns' reasoning is dropped unread when no thinking block is sent (GLM-5.1, 5.3, 5.3-Flash)
   if (openAIDialect === 'zai' && payload.thinking?.type !== 'disabled' && payload.messages.some(m => m.role === 'assistant' && m.reasoning_content))
     payload.thinking = { ...payload.thinking, clear_thinking: false };
+
+  // [Baseten] an assistant message without reasoning (another model's, or one the user wrote) is a 400 on Beam unless this says so
+  if (_isBasetenBeam(openAIDialect, model.id))
+    payload.chat_template_kwargs = { ...payload.chat_template_kwargs, allow_missing_thinking: true };
 
   // [Alibaba, 2026-06-26] Qwen thinking control via 'enable_thinking' (binary). Verified on compatible-mode for qwen3.x + DashScope-hosted DeepSeek-V4/GLM-5.2.
   // Models exposing this use a `llmVndMiscEffort` spec with enumValues ['none','high'] -> Off/On (unset = Default = vendor default, usually on).
@@ -681,15 +685,22 @@ function _fixVndOaiRestoreMarkdown_Inline(payload: TRequest) {
 }*/
 
 
-function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMessages_SystemMessage | null, chatSequence: AixMessages_ChatMessage[], hotFixOpenAIo1Family: boolean): TRequestMessages {
+function _isBasetenBeam(openAIDialect: OpenAIDialects, modelId: string): boolean {
+  return openAIDialect === 'openai' && modelId === 'reflection/Beam-1.0';
+}
+
+function _toOpenAIMessages(openAIDialect: OpenAIDialects, modelId: string, systemMessage: AixMessages_SystemMessage | null, chatSequence: AixMessages_ChatMessage[], hotFixOpenAIo1Family: boolean): TRequestMessages {
 
   // [DeepSeek, 2026-04-24] V4 thinking-by-default - reasoning_content must round-trip on tool-call turns; payload is the 'ma' part's aText (unlike Gemini/OpenAI-Responses which carry opaque handles).
-  // [Moonshot] no echo: tool-call turns are accepted without reasoning_content. What is echoed is read and billed as input (Preserved
-  //   Thinking, which the docs ask for on K3 and K3.1 Pro; also K2.6 and K2.7 Code, live-probed 2026-12-21), so the model loses it here
   const echoDeepseekReasoning = openAIDialect === 'deepseek';
   // [Z.ai] Preserved Thinking (https://docs.z.ai/guides/capabilities/thinking-mode): each step's reasoning_content goes back unmodified on the
   //   assistant message that follows it; which turns still carry reasoning is the app's content policy for reasoning (store-ai blockPolicies)
-  const echoZaiReasoning = openAIDialect === 'zai';
+  // [Moonshot] the same on the K3 family, whose docs ask for it: without it the model loses its reasoning between tool steps. It bills as
+  //   input, and is dropped unread when thinking is off. K2.6 drops it always
+  // [Baseten] Beam 1.0 400s on an earlier assistant message without its reasoning
+  const echoEveryReasoning = openAIDialect === 'zai'
+    || (openAIDialect === 'moonshot' && /^(kimi-)?k3(?![^.-])/.test(modelId))
+    || _isBasetenBeam(openAIDialect, modelId);
 
   // [OpenRouter, 2026-07-10] OR translates Anthropic-style ephemeral breakpoints for paid-cache-write
   // providers where breakpoints control caching (Anthropic, Qwen). The client strips the hints for models
@@ -827,11 +838,11 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
 
       case 'model':
         // Accumulate 'ma' reasoning text across this turn; DeepSeek: echoed below onto the assistant message if it carries tool_calls;
-        // Z.ai: attached to the next assistant message as it is built, then reset (a trailing reasoning with no message after it is not sent)
+        // Z.ai, Kimi K3, Beam: attached to the next assistant message as it is built, then reset (a trailing reasoning with no message after it is not sent)
         let pendingReasoningText = '';
-        const attachZaiReasoning = () => {
+        const attachReasoning = () => {
           const m = chatMessages[chatMessages.length - 1];
-          if (!echoZaiReasoning || !pendingReasoningText || m?.role !== 'assistant') return;
+          if (!echoEveryReasoning || !pendingReasoningText || m?.role !== 'assistant') return;
           m.reasoning_content = (m.reasoning_content ?? '') + pendingReasoningText;
           pendingReasoningText = '';
         };
@@ -845,7 +856,7 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
               if (!part.text) break;
               // create a new OpenAIWire_AssistantMessage
               chatMessages.push({ role: 'assistant', content: part.text });
-              attachZaiReasoning();
+              attachReasoning();
               break;
 
             case 'inline_audio':
@@ -912,12 +923,12 @@ function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMess
                   currentMessage.tool_calls.push(toolCallPart);
               } else
                 chatMessages.push({ role: 'assistant', content: null, tool_calls: [toolCallPart] });
-              attachZaiReasoning();
+              attachReasoning();
               break;
 
             case 'ma':
               // [DeepSeek, Z.ai] accumulate reasoning text for the echo-back. Other dialects ignore 'ma' (reasoning continuity flows via _vnd opaque handles, not via this adapter).
-              if ((echoDeepseekReasoning || echoZaiReasoning) && part.aType === 'reasoning' && part.aText)
+              if ((echoDeepseekReasoning || echoEveryReasoning) && part.aType === 'reasoning' && part.aText)
                 pendingReasoningText += part.aText;
               break;
 
