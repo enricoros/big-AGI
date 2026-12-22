@@ -15,7 +15,7 @@ import { llmsDefineManualMappings, fromManualMapping, llmsLabelUncurated } from 
  * V4.1 Flash 552B MoE, 8B active on prefill and 16B on decode; native image input; DeepSeek's web tools
  * V4 Pro     1.6T MoE, 49B active; reads no images; DeepSeek's web tools are a 400
  * Both       1M context; thinking on by default, effort low|high|max, and 'none' turns it off
- * Chat, Reasoner   deepseek-flash with thinking off and on
+ * Chat, Reasoner   deepseek-flash with thinking off and on by default. deepseek-coder answers as Chat: no row, denied below
  * </lineup> */
 
 /* <upkeep>
@@ -33,8 +33,9 @@ import { llmsDefineManualMappings, fromManualMapping, llmsLabelUncurated } from 
  *            73542ed2c8053d571c85d712aa4ac397, pro d400d062347a13495558bb956f2a0a0c. Self-report is worthless: pro claims V3,
  *            Claude or Qwen
  * probe      live effort enum none|minimal|low|medium|high|xhigh|ultra|max; the docs map minimal to low, medium and xhigh to
- *            high, ultra to max. On Chat Completions thinking and reasoning_effort are separate top-level fields: an effort nested
- *            in thinking is ignored. Thinking 'adaptive', undocumented, acts as 'enabled', and is not exposed
+ *            high, ultra to max, and pro's prompt tokens show it on 1-token calls: one count per mapped level. On Chat
+ *            Completions thinking and reasoning_effort are separate top-level fields: an effort nested in thinking is ignored,
+ *            and effort 'none' turns thinking off. Thinking 'adaptive', undocumented, acts as 'enabled', and is not exposed
  * price      the peak card: peak is 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri except Chinese public holidays, off-peak is half.
  *            Prices have no time dimension, so the upper bound shows, 2x the off-peak cost. Revisit if they gain one
  * followers  Auto picks; copies of these rows in alibaba, together and minimax (`// = deepseek.models.ts`); hosts with DeepSeek
@@ -81,8 +82,8 @@ const _knownDeepseekChatModels = llmsDefineManualMappings([
     contextWindow: 1_048_576,
     interfaces: [...IF_4, LLM_IF_OAI_Reasoning], // IF_4 strips images: pro accepts image parts but silently drops them
     parameterSpecs: [
-      // 'low' skips a hidden preamble that 'high' and 'max' add (257 vs 335 and 348 prompt tokens with one tool);
-      // flash adds none
+      // 'low' skips a hidden preamble that 'high' and 'max' add: 78 and 91 prompt tokens over 'none' and 'low', with one tool.
+      // flash adds 24 whenever it thinks, the same at every level
       { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
       { paramId: 'llmVndAntWebSearch' }, // the standard web_search: DeepSeek's own web tools are a 400 on this model
     ],
