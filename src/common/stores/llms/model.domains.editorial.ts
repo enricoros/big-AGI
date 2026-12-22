@@ -83,7 +83,7 @@ export const EditorialDefaults = {
     { vendor: 'moonshot',   modelId: 'kimi-k3.1-pro' }, // $2/$10 - succeeds K3 (1488, $3/$15), no arena row of its own yet
     { vendor: 'zai',        modelId: 'glm-5.3' }, // 1481, $1.4/$4.4
     { vendor: 'deepseek',   modelId: 'deepseek-flash' }, // V4.1 Flash: 1476, $0.3/$1.2 - above V4 Pro (1465) at a quarter of its price
-    { vendor: 'xai',        modelId: 'grok-4.7' }, // xAI's flagship - 1441, below Grok 4.5 (1465) and 4.6 (1455)
+    { vendor: 'xai',        modelId: 'grok-4.7' }, // xAI's flagship - 1441, below Grok 4.5 (1465) and 4.6 (1457)
     { vendor: 'nvidianim',  modelId: 'nvidia/nemotron-3-ultra-550b-a55b' }, // 1427, 1M ctx
     { vendor: 'openrouter', modelId: 'openrouter/free' },
   ],

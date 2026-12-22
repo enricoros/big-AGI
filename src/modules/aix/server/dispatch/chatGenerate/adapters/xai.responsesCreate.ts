@@ -95,14 +95,13 @@ export function aixToXAIResponses(
   }
 
   // Reasoning
-  // - grok-4.7:                  low/medium/high/xhigh (always-on reasoning, 'none' rejected; vendor default high)
-  // - grok-4.6:                  low/medium/high/xhigh (always-on reasoning, 'none' rejected; vendor default high)
-  // - grok-4.5:                  low/medium/high/xhigh (always-on reasoning, 'none' rejected)
-  // - grok-4.3:                  none/low(default)/medium/high
+  // - grok-4.7, grok-4.6:        low/medium/high(default)/xhigh (always-on reasoning, 'none' rejected)
+  // - grok-4.5:                  low/medium/high(default) (always-on reasoning, 'none' rejected; xhigh runs as high)
+  // - grok-4.3:                  none/low(default)/medium/high/xhigh
   // - grok-4.20-multi-agent:     low/medium/high/xhigh (4 vs 16 agents)
-  // - grok-4.20 reasoning/non-reasoning: no effort param (slug selects mode)
+  // - grok-4.20 reasoning/non-reasoning: no effort param (slug selects mode; any effort 400s)
   const reasoningEffort = model.reasoningEffort; // ?? model.vndOaiReasoningEffort;
-  if (reasoningEffort === 'minimal' || reasoningEffort === 'max') // domain validation: still unsupported
+  if (reasoningEffort === 'minimal' || reasoningEffort === 'max') // domain validation: in no model's listed domain; the API runs them as 'low' and 'high'
     throw new Error(`XAI Responses API does not support reasoning effort '${reasoningEffort}'`);
 
   // Always request detailed reasoning summaries - grok-4.3 and others have reasoning enabled by default
@@ -456,7 +455,7 @@ function _buildXAITools(
         .filter(h => !!h)
         .map(h => h.startsWith('@') ? h.slice(1) : h); // Remove @ prefix if present
       if (handles.length)
-        xSearchTool.allowed_x_handles = handles.slice(0, 10); // Max 10 handles
+        xSearchTool.allowed_x_handles = handles.slice(0, 20); // max 20 handles, 400 above
     }
 
     if (vndXaiSearchInterval && vndXaiSearchInterval !== 'unfiltered') {

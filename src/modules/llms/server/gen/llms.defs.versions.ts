@@ -28,10 +28,10 @@ export const LLMS_DEFS_VERSIONS = {
   nvidianim: 'c53cbb57d60b',
   ollama: '8e33cb24d1e1',
   openai: '75e3dbace2bd',
-  openrouter: '812b8bacda5e',
+  openrouter: 'd9e6d590ddef',
   perplexity: '0c6df90be312',
   sakanaai: 'c0d707e3f4ac',
   togetherai: 'aabde49cdb04',
-  xai: 'cd8fcdbfbaeb',
+  xai: 'd3b803e798c6',
   zai: '09c66ee012e6',
 } as const satisfies LlmsDefsVersions;

@@ -394,7 +394,7 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
         // On/off, pinned: the shared llmVndMiscEffort registry has 'max' (native DeepSeek V4), unverified on these models
         // (OpenRouter takes reasoning.effort='max', see openai.chatCompletions.ts).
         // DeepSeek is the exception: OR's supported_efforts is right there, and tells the dated flash 0731 and pro 0813
-        // (max/high/low) from the April ids (xhigh/high: on/off). For the others it is wrong: it omits xhigh for grok-4.5,
+        // (max/high/low) from the April ids (xhigh/high: on/off). For the others it is wrong: it omits xhigh for grok-4.3,
         // reports [xhigh, high] for GLM, whose ladder is none/high/max, and xhigh+medium for Qwen, Meta and ByteDance,
         // which llmVndMiscEffort cannot express
         const orEfforts = modelIdUnaliased.startsWith('deepseek/') ? model.reasoning?.supported_efforts : undefined;
