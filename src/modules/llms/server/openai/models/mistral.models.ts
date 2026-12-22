@@ -1,6 +1,6 @@
 import * as z from 'zod/v4';
 
-import { LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+import { DModelInterfaceV1, LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 import { Release } from '~/common/app.release';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
@@ -8,34 +8,41 @@ import { llmDevCheckModels_DEV } from '../../models.mappings';
 
 
 /* <lineup>
+ * Mistral 5    Flash, Nano (5-0), in preview
  * Large        Large 3 (2512) -> Large 4 (4-0)
  * Medium       Medium 3, 3.1, Magistral Medium -> Medium 3.5 (2604) -> Large 4
  * Small        Magistral Small -> Small 4 (2603)
  * Ministral    Ministral 3 3B, 8B, 14B (2512)
- * Code         Codestral 25.08 (2508); Devstral 2 -> Medium 3.5
+ * Code         Codestral 25.08 (2508), with no successor named; Devstral 2 -> Medium 3.5
  * Voice        Voxtral Small (2507)
- * Hosted       Z.ai GLM 5.2 -> GLM 5.3, GLM 5.3 Flash; DeepSeek V4.1 Flash (1017), in preview
- * Gone         Medium 3 and 3.1, Devstral 2, Labs Devstral Small, Leanstral 1.5; Mistral 7B, whose hidden row stays
+ * Hosted       Z.ai GLM 5.2 -> GLM 5.3, GLM 5.4 beside it; GLM 5.3 Flash; DeepSeek V4.1 Flash (1017), in preview
+ * Gone         Medium 3 and 3.1, Devstral 2, Labs Devstral Small, Leanstral 1.5, GLM 5.2; Mistral 7B, whose hidden row stays
  *
+ * Mistral 5    thinks always, by level, also when no level is sent. Sampling is fixed: see _IF_Mistral5
  * Large 4      thinks always, by level, also when no level is sent
  * Medium 3.5, Small 4   reasoning on or off. Large 3, Ministral 3, Codestral and Voxtral refuse reasoning_effort
- * GLM 5.3      thinks always, as on Z.ai; GLM 5.2 can turn it off
+ * GLM 5.3, 5.4 no level turns thinking off, as on Z.ai; at 'low' an easy prompt gets no thinking block. 5.4 reads images
  * DeepSeek V4.1 Flash   answers without thinking when no level is sent
- * Hosted       served unmodified. Scored 2 below the creator's board row, so that the creator's own ranks first
+ * Hosted       served unmodified, but for GLM 5.4, which the list describes as 'OPD NVFP4' (NVFP4 is a 4-bit format).
+ *              Scored 2 below the creator's board row, so that the creator's own ranks first
  * </lineup> */
 
 /* <upkeep>
- * sources    docs.mistral.ai/models and its deprecated and retired table (dates, replacements); inference/pricing for the rates
- *            of active models; the cards /models/<slug> for the rest. Slugs are doc names, not API ids, and guessing them 404s:
- *            curl -sL docs.mistral.ai/models | grep -o 'href="/models/[a-z0-9._-]*'. Also resources/changelogs.
- *            mistral.ai/pricing renders client-side
+ * sources    docs.mistral.ai/llms.txt indexes every page, each with a markdown twin at /llms/<path>/llms.txt: /models and its
+ *            deprecated and retired table (dates, replacements), /inference/pricing for the rates of active models, the cards
+ *            /models/<slug> for the rest, /resources/release-notes/<date-slug>. Slugs are doc names, not API ids.
+ *            A cached input price that the pricing table leaves out is 10% of the input. mistral.ai/pricing renders client-side
  * keys       MISTRAL_API_KEY
  * list       /v1/models: aliases, capabilities (reasoning too) and max_context_length, which is the context and wins over the
- *            cards. `created` is the same for every model. `deprecation` is the retirement date, often null, next to
- *            deprecation_replacement_model; we parse neither, and the docs table is the record
- * alive      1 token. labs-* ids 403 until an org admin enables Labs
- * probe      an effort level that the model lacks 400s and names the ones it takes (Large 4, GLM 5.3). Caching is opt-in:
- *            cached_tokens stays 0 without prompt_cache_key (Small 4, 32K prompt), which AIX does not send: cache.read is inert
+ *            cards. `created` is the same for every model. We do not parse: reasoning_efforts, the levels of each model, equal
+ *            to the probes on Mistral 5 and GLM 5.4, and to the presets here but for DeepSeek's xhigh; released_at, null on
+ *            the newest; max_images; billing_model_name; deprecation, the retirement date, often null, next to
+ *            deprecation_replacement_model. The docs table is the record for dates
+ * alive      1 token, then read `model` in the answer: a retired id 400s (invalid_model, GLM 5.2) or is answered by its
+ *            replacement (open-mistral-7b by ministral-8b-latest). labs-* ids 403 until an org admin enables Labs
+ * probe      unknown fields 422, so acceptance means that the field exists. An effort level that the model lacks 400s and
+ *            names the ones it takes. Caching is automatic: the second request with the same 10K prefix reads it from cache,
+ *            with or without prompt_cache_key (Mistral 5, Large 4, Small 4; GLM 5.4 on the third)
  * remove     a retired model leaves the list: its rows go after a failed 1-token call, as no reseller reads them
  * followers  OpenRouter (Large 4's levels, in openrouter.models.ts); NVIDIA NIM (`// = mistral.models.ts`); names
  *            (prettyShortChatModelName); the 'mistral' dialect in openai.chatCompletions.ts
@@ -52,7 +59,8 @@ type _MistralModelDef = {
   chatPrice?: { input: number; output: number; cache?: { read: number } };
   benchmark?: { cbaElo: number };
   parameterSpecs?: ModelDescriptionSchema['parameterSpecs'];
-  hidden?: boolean;
+  interfaces?: DModelInterfaceV1[]; // on top of those that the list's capabilities give
+  hidden?: boolean; // true on an alias: the row without it is the id that its alias group shows
 };
 
 const _PS_MistralEffort: _MistralModelDef['parameterSpecs'] = [
@@ -63,11 +71,7 @@ const _PS_MistralLarge4Effort: _MistralModelDef['parameterSpecs'] = [
   { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }, // none, minimal, xhigh and max 400
 ];
 
-const _PS_MistralGlmEffort: _MistralModelDef['parameterSpecs'] = [
-  { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
-];
-
-const _PS_MistralGlm53Effort: _MistralModelDef['parameterSpecs'] = [
+const _PS_MistralLowHighMax: _MistralModelDef['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }, // none, minimal, medium and xhigh 400
 ];
 
@@ -75,14 +79,25 @@ const _PS_MistralDeepSeekEffort: _MistralModelDef['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }, // minimal and medium 400; it takes 'xhigh', which this enum lacks
 ];
 
+// a temperature or top_p other than 1, or a penalty other than 0, 400s: 'controlled by reasoning_effort for this model'
+const _IF_Mistral5: DModelInterfaceV1[] = [LLM_IF_NoTemperature];
+
 // the list's ids are looked up exactly: an alias without its own row has no price or levels
+const _DEF_Mistral5Flash: _MistralModelDef = { pubDate: '20261217', chatPrice: { input: 0.21, output: 0.6, cache: { read: 0.025 } }, parameterSpecs: _PS_MistralLowHighMax, interfaces: _IF_Mistral5 };
+const _DEF_Mistral5Nano: _MistralModelDef = { pubDate: '20261217', chatPrice: { input: 0.105, output: 0.3, cache: { read: 0.0125 } }, parameterSpecs: _PS_MistralLowHighMax, interfaces: _IF_Mistral5 };
 const _DEF_Large4: _MistralModelDef = { pubDate: '20261006', chatPrice: { input: 0.7, output: 2.1, cache: { read: 0.07 } }, parameterSpecs: _PS_MistralLarge4Effort };
 const _DEF_Medium35: _MistralModelDef = { pubDate: '20260428', chatPrice: { input: 1.5, output: 7.5, cache: { read: 0.15 } }, parameterSpecs: _PS_MistralEffort };
 const _DEF_Codestral2508: _MistralModelDef = { pubDate: '20250730', chatPrice: { input: 0.3, output: 0.9, cache: { read: 0.03 } } };
 const _DEF_Small4: _MistralModelDef = { pubDate: '20260316', chatPrice: { input: 0.15, output: 0.6, cache: { read: 0.015 } }, parameterSpecs: _PS_MistralEffort };
-const _DEF_Glm53: _MistralModelDef = { pubDate: '20260814', chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.14 } }, parameterSpecs: _PS_MistralGlm53Effort };
+const _DEF_Glm53: _MistralModelDef = { pubDate: '20260814', chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.14 } }, parameterSpecs: _PS_MistralLowHighMax };
 
 const _knownMistralModelDetails: Record<string, _MistralModelDef> = {
+
+  // scores are guesses, above Large 4, where Mistral's own evals place both
+  'mistral-5-0-flash': { ..._DEF_Mistral5Flash, benchmark: { cbaElo: 1425 + 4 } },
+  'mistral-5-flash': { ..._DEF_Mistral5Flash, hidden: true },
+  'mistral-5-0-nano': { ..._DEF_Mistral5Nano, benchmark: { cbaElo: 1425 + 2 } },
+  'mistral-5-nano': { ..._DEF_Mistral5Nano, hidden: true },
 
   'mistral-large-4-0': { ..._DEF_Large4, benchmark: { cbaElo: 1425 } },
   'mistral-large-4': { ..._DEF_Large4, hidden: true },
@@ -100,7 +115,7 @@ const _knownMistralModelDetails: Record<string, _MistralModelDef> = {
   'mistral-vibe-cli-with-tools': { ..._DEF_Medium35, hidden: true },
   'magistral-medium-latest': { ..._DEF_Medium35, hidden: true },
 
-  'codestral-2508': { ..._DEF_Codestral2508 },
+  'codestral-2508': { ..._DEF_Codestral2508 }, // retires 2026-12-31
   'codestral-latest': { ..._DEF_Codestral2508, hidden: true },
   'mistral-code-latest': { ..._DEF_Codestral2508, hidden: true },
   'mistral-code-fim-latest': { ..._DEF_Codestral2508, hidden: true },
@@ -122,12 +137,13 @@ const _knownMistralModelDetails: Record<string, _MistralModelDef> = {
   'magistral-small-latest': { ..._DEF_Small4, hidden: true },
   'mistral-vibe-cli-fast': { ..._DEF_Small4, hidden: true },
 
+  'zai-glm-5-4': { label: 'Z.ai GLM 5.4', pubDate: '20261123', chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.18 } }, parameterSpecs: _PS_MistralLowHighMax }, // no score, as the creator's row has none
   'zai-glm-5-3': { label: 'Z.ai GLM 5.3', ..._DEF_Glm53, benchmark: { cbaElo: 1481 - 2 } }, // glm-5.3-max
   'zai-glm-5': { ..._DEF_Glm53, hidden: true },
   'zai-glm-latest': { ..._DEF_Glm53, hidden: true },
-  'zai-glm-5-3-flash': { label: 'Z.ai GLM 5.3 Flash', pubDate: '20260825', chatPrice: { input: 0.15, output: 0.5, cache: { read: 0.03 } }, parameterSpecs: _PS_MistralGlm53Effort, benchmark: { cbaElo: 1474 - 2 } }, // glm-5.3-flash
-  'zai-glm-5-2': { label: 'Z.ai GLM 5.2', pubDate: '20260616', chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.14 } }, parameterSpecs: _PS_MistralGlmEffort, benchmark: { cbaElo: 1471 - 2 }, hidden: true }, // glm-5.2-max. Retired on 2026-10-31 by the docs, still listed
-  'glm-5-2': { pubDate: '20260616', chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.14 } }, parameterSpecs: _PS_MistralGlmEffort, hidden: true },
+  'glm-5-latest': { ..._DEF_Glm53, hidden: true },
+  'glm-5-latest-short': { ..._DEF_Glm53, hidden: true },
+  'zai-glm-5-3-flash': { label: 'Z.ai GLM 5.3 Flash', pubDate: '20260825', chatPrice: { input: 0.15, output: 0.5, cache: { read: 0.03 } }, parameterSpecs: _PS_MistralLowHighMax, benchmark: { cbaElo: 1474 - 2 } }, // glm-5.3-flash
   'deepseek-v4-1-flash-1017': { label: 'DeepSeek V4.1 Flash (1017)', pubDate: '20261017', chatPrice: { input: 0.3, output: 1.2, cache: { read: 0.007 } }, parameterSpecs: _PS_MistralDeepSeekEffort, benchmark: { cbaElo: 1474 - 2 } }, // deepseek-v4.1-flash-20260910-max: the board has no 1017 row
 
   'open-mistral-7b': { pubDate: '20230927', chatPrice: { input: 0.25, output: 0.25 }, hidden: true },
@@ -135,6 +151,9 @@ const _knownMistralModelDetails: Record<string, _MistralModelDef> = {
 
 
 const mistralModelFamilyOrder = [
+  'mistral-5-0-flash',
+  'mistral-5-0-nano',
+  'mistral-5',
   'mistral-large-4',      // before 'mistral-large'
   'mistral-large-2512',   // before 'mistral-large'
   'ministral-14b',
@@ -193,7 +212,7 @@ function _prettyMistralName(name: string): string {
     .join(' ');
 }
 
-function _mistralCapabilitiesToInterfaces(capabilities: WireMistralModel['capabilities'], modelId: string) {
+function _mistralCapabilitiesToInterfaces(capabilities: WireMistralModel['capabilities'], modelId: string): DModelInterfaceV1[] {
   const interfaces = [LLM_IF_OAI_Chat];
   if (!capabilities || capabilities.function_calling)
     interfaces.push(LLM_IF_OAI_Fn);
@@ -231,13 +250,15 @@ export function mistralModels(wireModels: unknown): ModelDescriptionSchema[] {
     return [...unconnected, mergedGroup];
   }, []);
 
-  // 2B. remove the latest entries from the groups
+  // 2B. the id that each group shows: the listed one whose row is not hidden, else the newest YYMM, else the second, else the first
+  const listedIds = new Set(mistralModels.map(m => m.id));
   const notSymlinks = aliasGroups.map(group => {
-    const sortedIds = Array.from(group).sort();
+    const sortedIds = Array.from(group).filter(id => listedIds.has(id)).sort();
+
+    const curatedId = sortedIds.find(id => _knownMistralModelDetails[id] && !_knownMistralModelDetails[id].hidden);
+    if (curatedId) return curatedId;
 
     const yymmModels = sortedIds.filter(id => /-\d{4}$/.test(id));
-
-    // pick the newest YYMM model if exists, otherwise pick the 2nd element otherwise the 1st
     return !yymmModels.length ? sortedIds[sortedIds.length > 1 ? 1 : 0]
       : yymmModels.sort((a, b) => parseInt(b.slice(-4), 10) - parseInt(a.slice(-4), 10))[0];
   }).filter(Boolean);
@@ -250,7 +271,7 @@ export function mistralModels(wireModels: unknown): ModelDescriptionSchema[] {
     const isSymlink = !notSymlinks.includes(id);
     const prettyName = _prettyMistralName(name);
 
-    const extraDetails = _knownMistralModelDetails[id] || {};
+    const { interfaces: extraInterfaces, ...extraDetails } = _knownMistralModelDetails[id] || {};
     const labelOverride = extraDetails.label;
 
     return {
@@ -260,7 +281,7 @@ export function mistralModels(wireModels: unknown): ModelDescriptionSchema[] {
       updated: created || 0,
       description: description,
       contextWindow: max_context_length ?? null, // schema requires the field today; null (not a guess) if it ever loosens
-      interfaces: _mistralCapabilitiesToInterfaces(capabilities, id),
+      interfaces: [..._mistralCapabilitiesToInterfaces(capabilities, id), ...(extraInterfaces ?? [])],
       // benchmark, chatPrice, parameterSpecs, hidden: provided by extraDetails below:
       ...extraDetails,
       // Override hidden only if not explicitly set in extraDetails

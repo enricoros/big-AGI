@@ -604,7 +604,8 @@ function _prettyOpenFamilyModelName(name: string): string {
   const brands: Record<string, string> = { airx: 'AirX', deepseek: 'DeepSeek', flashx: 'FlashX', glm: 'GLM', minimax: 'MiniMax', ocr: 'OCR', vl: 'VL', xs: 'XS' };
   return name
     .replace(/(\d)p(\d)/g, '$1.$2') // Fireworks writes 3.1 as 3p1
-    .replace(/(^|-)(v?\d)-(\d)(?=-|$)/, '$1$2.$3') // Mistral writes 5.3 as 5-3
+    .replace(/(^|-)(v?\d)-0(?=-|$)/, '$1$2') // Mistral writes 5 as 5-0
+    .replace(/(^|-)(v?\d)-(\d)(?=-|$)/, '$1$2.$3') // and 5.3 as 5-3
     .replace(/^nvidia-/i, '')
     .replace(/^k(?=\d)/i, 'kimi-k')
     .replace(/-a\d+b(?=-|$)/i, '') // active parameters, next to the total
