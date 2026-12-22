@@ -4,11 +4,14 @@ import * as z from 'zod/v4';
 // [Novita] Models List API - Response
 // Based on https://api.novita.ai/openai/v1/models
 
-// prices in hundredths of a cent per 1M tokens, like the flat *_price_per_m fields
+// prices in hundredths of a cent per 1M tokens, like the flat *_price_per_m fields. price_per_m is what is charged:
+// a discounted row (tencent/hy4, half price) keeps its list price in origin_price_per_m, and the listing gives no end date
+const _wireNovitaPriceSchema = z.object({ price_per_m: z.number().optional() }).optional();
 const _wireNovitaPricesSchema = z.object({
-  prompt: z.object({ price_per_m: z.number().optional() }).optional(),
-  completion: z.object({ price_per_m: z.number().optional() }).optional(),
-  input_cache_read: z.object({ price_per_m: z.number().optional() }).optional(),
+  prompt: _wireNovitaPriceSchema,
+  completion: _wireNovitaPriceSchema,
+  input_cache_read: _wireNovitaPriceSchema,
+  input_cache_write: _wireNovitaPriceSchema, // on few rows: above the input price on Qwen, equal to it on Kimi K3 and K3.1
 });
 
 export const wireNovitaModelSchema = z.object({
@@ -19,7 +22,7 @@ export const wireNovitaModelSchema = z.object({
 
   // Novita-specific fields
   display_name: z.string().optional(),
-  title: z.string().optional(),
+  title: z.string().optional(), // the id again
   description: z.string().optional(),
   context_size: z.number().optional(),
   max_output_tokens: z.number().optional(),
@@ -36,7 +39,7 @@ export const wireNovitaModelSchema = z.object({
 
   // Capabilities
   features: z.array(z.string()).optional(), // ["serverless", "function-calling", "reasoning", "structured-outputs"]
-  endpoints: z.array(z.string()).optional(), // ["chat/completions", "completions", "anthropic"]
+  endpoints: z.array(z.string()).optional(), // ["chat/completions", "completions", "anthropic", "responses"], absent on image models
   input_modalities: z.array(z.string()).optional(), // ["text", "image", "video", "audio"]
   output_modalities: z.array(z.string()).optional(), // ["text", "audio"]
 

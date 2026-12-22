@@ -8,9 +8,15 @@ import { wireNovitaListOutputSchema, WireNovitaModel } from '../wiretypes/novita
 
 
 /* <upkeep>
- * sources    api.novita.ai/openai/v1/models describes each model, prices included; novita.ai/pricing lists what is served
- * remove     a non-chat family or a test row goes on the deny list. A test row is listed with status 1 at zero price, but is
- *            missing from novita.ai/pricing, and its page novita.ai/models/llm/<slug> is not found
+ * sources    api.novita.ai/openai/v1/models describes each model, prices included, and answers without a key
+ *            novita.ai/pricing lists what is served. Its page source embeds the site catalog, which knows more than the
+ *            listing: model_released_at (the creator's date, on half the rows), offline_at, discount, the cache write
+ *            rates for 30m and 1h, max_output_tokens_thinking
+ *            docs.novita.ai/llms-full.txt has the changelog: retirements are announced there, with date and replacement
+ * remove     a row that names no chat/completions endpoint is dropped by the filter. A non-chat family that names it, or a
+ *            test row, goes on the deny list. A test row is missing from novita.ai/pricing and from the site catalog, and
+ *            its page novita.ai/models/llm/<slug> is not found
+ * retired    no row past its announced date is listed: the listing drops them, and nothing is left to do here
  * </upkeep> */
 
 
@@ -25,21 +31,12 @@ export function novitaHeuristic(hostname: string) {
 
 const _novitaKnownModels = llmsDefineManualMappings([]);
 
-const _novitaDenyListContains: string[] = [
-  // OCR, not chat
-  'paddleocr',
-  'deepseek-ocr',
-  // test rows
-  'bunny',
-  'dev/glm46',
-] as const;
+const _novitaDenyListContains: string[] = [];
 
 
 function _prettyModelId(model: WireNovitaModel): string {
   if (model.display_name)
     return model.display_name;
-  if (model.title)
-    return model.title;
 
   // 'deepseek/deepseek-v3-0324' => 'Deepseek V3 0324'
   return model.id
@@ -57,7 +54,7 @@ function _prettyModelId(model: WireNovitaModel): string {
 }
 
 /** USD per 1M tokens from hundredths of a cent; 'is_tiered_billing' rows fold their input-length tiers into { upTo, price }[] */
-function _novitaTieredPrice(model: WireNovitaModel, field: 'prompt' | 'completion' | 'input_cache_read', flat: number | undefined) {
+function _novitaTieredPrice(model: WireNovitaModel, field: 'prompt' | 'completion' | 'input_cache_read' | 'input_cache_write', flat: number | undefined) {
   const flatUsd = flat === undefined ? undefined : flat / 10000;
   const tiers = model.is_tiered_billing ? model.tiered_billing_configs : undefined;
   if (!tiers?.length) return flatUsd;
@@ -75,6 +72,10 @@ function _novitaTieredPrice(model: WireNovitaModel, field: 'prompt' | 'completio
 export function novitaModelsToModelDescriptions(wireModels: unknown): ModelDescriptionSchema[] {
   const parsed = wireNovitaListOutputSchema.parse(wireModels);
 
+  // image models are listed as 'chat' too, but name no endpoints: they answer on /images/generations (ming-image-0.1-*).
+  // Checked only while the listing names endpoints at all, so that a dropped field does not empty the list
+  const listsEndpoints = parsed.data.some(model => model.endpoints?.length);
+
   return parsed.data
     .filter((model) => {
       // status 4 is a retired row; an unknown status stays in
@@ -84,7 +85,7 @@ export function novitaModelsToModelDescriptions(wireModels: unknown): ModelDescr
       if (model.model_type && model.model_type !== 'chat')
         return false;
 
-      if (model.endpoints && !model.endpoints.includes('chat/completions'))
+      if (listsEndpoints && !model.endpoints?.includes('chat/completions'))
         return false;
 
       return !_novitaDenyListContains.some(denied => model.id.toLowerCase().includes(denied));
@@ -120,13 +121,15 @@ export function novitaModelsToModelDescriptions(wireModels: unknown): ModelDescr
       if (outputModalities.includes('audio'))
         interfaces.push(LLM_IF_Outputs_Audio);
 
-      // caching is automatic upstream: a cache read price gets the caching tag, which is informational
+      // a cache read price gets the caching tag, which is informational: the docs call caching automatic, not probed on
+      // the rows that quote a write. That is the rate of a 5-minute entry (novita.ai/pricing); 30m and 1h have no field here
       const cacheRead = _novitaTieredPrice(model, 'input_cache_read', model.pricing?.input_cache_read?.price_per_m);
+      const cacheWrite = _novitaTieredPrice(model, 'input_cache_write', model.pricing?.input_cache_write?.price_per_m);
       const chatPrice = (model.input_token_price_per_m !== undefined && model.output_token_price_per_m !== undefined)
         ? {
           input: _novitaTieredPrice(model, 'prompt', model.input_token_price_per_m),
           output: _novitaTieredPrice(model, 'completion', model.output_token_price_per_m),
-          ...(cacheRead !== undefined && { cache: { read: cacheRead } }),
+          ...(cacheRead !== undefined && { cache: { read: cacheRead, ...(cacheWrite !== undefined && { write: cacheWrite, duration: 300 }) } }),
         }
         : undefined;
       if (chatPrice?.cache)
@@ -143,8 +146,8 @@ export function novitaModelsToModelDescriptions(wireModels: unknown): ModelDescr
         hidden: false,
       });
 
-      // 'created' is Novita's listing date: the catalog's platform_release_at on 89 of 98 rows, never model_released_at.
-      // Days after a day-0 release, later for a back-catalog add (nemotron-3-nano-30b-a3b: six months). An editorial pubDate wins.
+      // 'created' is Novita's listing date, not the creator's release, which the listing does not carry: days after a
+      // day-0 release, months for a back-catalog add (qwen3-vl-plus: five). An editorial pubDate wins.
       if (md.pubDate === undefined && md.created)
         md.pubDate = formatPubDate(md.created);
 

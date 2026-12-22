@@ -436,7 +436,7 @@ const oaiORegex = /gpt-[3-9](?:o|\.\d+)?(?:-|$)|gpt-audio|o[1345]-|osb-|chatgpt-
 const bedrockRegionRegex = /^(?:apac|au|ca|eu|global|in|jp|us|us-gov)\.(?=[a-z\d]+\.)/; // 'us.' of an inference profile, before the provider
 const geminiRegex = /gemini-|gemma-|learnlm-|deep-research-|antigravity-|nano-banana-/;
 // families that many hosts serve, matched on the name after the host's path; 'muse-' without a path has its own rule
-const openFamilyRegex = /^(?:deepseek-(?:v[4-9]|flash)|glm-|hy\d|inkling|k\d|kimi-|laguna-|minimax-|muse-|(?:nvidia-)?nemotron-|qwen|step-\d|codestral|devstral-|magistral-|ministral-|mistral-(?!large)|voxtral-|sonar$)/i;
+const openFamilyRegex = /^(?:deepseek-(?:v[4-9]|flash)|glm-|hy\d|inkling|k\d|kimi-|laguna-|ling-\d|macaron-|mimo-|minimax-|muse-|(?:nvidia-)?nemotron-|qwen|step-\d|codestral|devstral-|magistral-|ministral-|mistral-(?!large)|voxtral-|sonar$)/i;
 
 
 /** Pretty name for a chat model ID - VERY HARDCODED - shall use the Avatar Label-style code instead */
@@ -614,7 +614,7 @@ export function prettyShortChatModelName(model: string | undefined): string {
 
 /** 'qwen3.8-27b' -> 'Qwen3.8 27B', 'kimi-k3p1-pro' -> 'Kimi K3.1 Pro', 'nemotron-3-ultra-550b-a55b' -> 'Nemotron 3 Ultra 550B' */
 function _prettyOpenFamilyModelName(name: string): string {
-  const brands: Record<string, string> = { airx: 'AirX', deepseek: 'DeepSeek', flashx: 'FlashX', glm: 'GLM', minimax: 'MiniMax', ocr: 'OCR', vl: 'VL', xs: 'XS' };
+  const brands: Record<string, string> = { airx: 'AirX', deepseek: 'DeepSeek', flashx: 'FlashX', glm: 'GLM', mimo: 'MiMo', minimax: 'MiniMax', ocr: 'OCR', vl: 'VL', xs: 'XS' };
   return name
     .replace(/(\d)p(\d)/g, '$1.$2') // Fireworks writes 3.1 as 3p1
     .replace(/(^|-)(v?\d)-0(?=-|$)/, '$1$2') // Mistral writes 5 as 5-0
