@@ -174,6 +174,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     chatPrice: _sparkStandardPrice,
     benchmark: { cbaElo: 1491 }, // Muse Spark 1.1
     pubDate: '20260709',
+    hidden: true, // superseded by Spark 1.3, at the same price
   },
   {
     idPrefix: 'muse-ember-1.1',
@@ -184,6 +185,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     interfaces: _sparkInterfaces,
     parameterSpecs: _maxEffortParamSpecs,
     chatPrice: _ember11StandardPrice,
+    benchmark: { cbaElo: 1478 + 2 }, // a guess, over Ember 1.0
     pubDate: '20261208',
   },
   {
@@ -197,6 +199,7 @@ const _knownMetaAIModels = llmsDefineManualMappings([
     chatPrice: _ember10StandardPrice,
     benchmark: { cbaElo: 1478 }, // Muse Ember (Max)
     pubDate: '20261109',
+    hidden: true, // superseded by Ember 1.1, at a lower price
   },
   {
     idPrefix: 'muse-image-1.0',
