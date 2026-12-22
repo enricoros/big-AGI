@@ -48,6 +48,7 @@ import { createGeminiGenerateContentResponseParser } from './parsers/gemini.pars
 import { createGeminiInteractionsParserNS, createGeminiInteractionsParserSSE } from './parsers/gemini.interactions.parser';
 import { createOpenAIChatCompletionsChunkParser, createOpenAIChatCompletionsParserNS } from './parsers/openai.parser';
 import { createOpenAIResponseParserNS, createOpenAIResponsesEventParser } from './parsers/openai.responses.parser';
+import { createPerplexityUsageCompanion } from './parsers/perplexity.companion-usage';
 import { executeChatGenerateWithContinuation } from './chatGenerate.continuation';
 
 // Unknown vendor shapes throw in development and only warn in production (aixResilientUnknownValue, which reads the mode
@@ -79,14 +80,15 @@ function missing(...files: string[]): string | false {
  * Returns the particles the client would receive, and the request bodies the chain sent (the first is `requestBody`).
  * `notices`: what the request leaves out, as an adapter would state it on its dispatch.
  */
-async function replay(responses: (string | ReadableStream<Uint8Array>)[], streaming: boolean, createParser: () => ChatGenerateParseFunction, requestBody: object = {}, notices?: ChatGenerateDispatchNotice[], retried = false): Promise<{ particles: Op[], requestBodies: any[] }> {
+async function replay(responses: (string | ReadableStream<Uint8Array>)[], streaming: boolean, createParser: () => ChatGenerateParseFunction | Pick<ChatGenerateDispatch, 'chatGenerateParse' | 'companions'>, requestBody: object = {}, notices?: ChatGenerateDispatchNotice[], retried = false): Promise<{ particles: Op[], requestBodies: any[] }> {
   const particles: Op[] = [];
   const requestBodies: any[] = [];
   const dispatchCreator = async (): Promise<ChatGenerateDispatch> => {
+    const parser = createParser();
     const dispatch: ChatGenerateDispatch = {
       request: { url: 'https://capture.invalid', method: 'POST', headers: {}, body: structuredClone(requestBody) },
       demuxerFormat: streaming ? 'fast-sse' : null,
-      chatGenerateParse: createParser(),
+      ...(typeof parser === 'function' ? { chatGenerateParse: parser } : parser),
       ...(notices && { notices: structuredClone(notices) }),
       customConnect: async () => {
         // read the body at connect time: a continuation mutates it after this creator returns
@@ -2177,6 +2179,15 @@ describe('OpenAI-compatible Chat Completions', () => {
 
     assert.deepEqual(particles.filter(isControl('aix-issue')).map(({ issue: { code, causeCode, detail } }) => ({ code, causeCode, detail })),
       [{ code: 'service-error', causeCode: '400', detail: 'type: invalid_request_error' }]);
+  });
+
+  test('Perplexity: the reasoning tokens it leaves out of the completion are part of the output', async () => {
+    // recorded: Sonar at high effort, 1 token of answer after 93 of reasoning, and a total of 15
+    const usage = { prompt_tokens: 14, completion_tokens: 1, completion_tokens_details: { reasoning_tokens: 93 }, total_tokens: 15 };
+    const body = JSON.stringify({ id: 'x', object: 'chat.completion', created: 1, model: 'sonar', usage, choices: [{ index: 0, message: { role: 'assistant', content: '17' }, finish_reason: 'stop' }] });
+
+    const { TIn, TOut, TOutR } = finalMetrics((await replay([body], false, () => ({ chatGenerateParse: createOpenAIChatCompletionsParserNS(), companions: [createPerplexityUsageCompanion()] }))).particles);
+    assert.deepEqual({ TIn, TOut, TOutR }, { TIn: 14, TOut: 94, TOutR: 93 });
   });
 
   test('non-streaming: audio that cannot be converted is our failure, with the conversion\'s words', async () => {

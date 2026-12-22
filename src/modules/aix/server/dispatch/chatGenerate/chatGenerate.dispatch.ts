@@ -33,6 +33,7 @@ import { createGeminiInteractionsParserNS, createGeminiInteractionsParserSSE } f
 import { createGeminiInteractionsUsageBackfillCompanion } from './parsers/gemini.interactions.companion-usageBackfill';
 import { createOpenAIChatCompletionsChunkParser, createOpenAIChatCompletionsParserNS } from './parsers/openai.parser';
 import { createOpenAIResponseParserNS, createOpenAIResponsesEventParser } from './parsers/openai.responses.parser';
+import { createPerplexityUsageCompanion } from './parsers/perplexity.companion-usage';
 
 
 // -- Dispatch types --
@@ -379,6 +380,7 @@ export async function createChatGenerateDispatch(access: AixAPI_Access, model: A
         },
         demuxerFormat: streaming ? 'fast-sse' : null,
         chatGenerateParse: streaming ? createOpenAIChatCompletionsChunkParser(ortFetchCountable) : createOpenAIChatCompletionsParserNS(ortFetchCountable),
+        ...(dialect === 'perplexity' && { companions: [createPerplexityUsageCompanion()] }),
       };
 
   }

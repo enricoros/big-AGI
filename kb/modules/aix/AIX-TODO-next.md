@@ -37,7 +37,7 @@ Subagents do not edit the `AIX-TODO-*.md` pages: they end their report with a "T
 ## Model data
 
 - Sakana's search fee is never priced: Fugu Max and Namazu count the calls in `usage.builtin_tools.<web_search|web_fetch>.calls`, which the Responses parser does not read
-- Sakana Fugu's orchestration tokens are never counted: `orchestration_input_tokens`, `orchestration_input_cached_tokens` and `orchestration_output_tokens` sit outside `input_tokens`, `output_tokens` and `total_tokens`, and bill at the model's rates on Ultra and Cyber (Sakana's docs; OpenRouter folds them into its prompt tokens). On Ultra v1.1 and v2.0 the shown cost was 2 to 12 times too low. Max reports them when its web tools run; whether they bill there is undocumented
+- Sakana Fugu's orchestration tokens are never counted: `orchestration_input_tokens`, `orchestration_input_cached_tokens` and `orchestration_output_tokens` sit outside `input_tokens`, `output_tokens` and `total_tokens`, and bill at the model's rates on Ultra and Cyber (Sakana's docs; OpenRouter folds them into its prompt tokens). On Ultra v1.1 and v2.0 the shown cost was 2 to 12 times too low. Max reports them when its web tools run; whether they bill there is undocumented. Left as a blind spot (2026-12-21), as each way tried was more machinery than it is worth: adding them in the Responses parser, on the path of every vendor; rewriting the event ahead of the parser; a companion fed by a regex on the event, which a tool definition naming the fields can fool
 - OpenAI `tool_usage.image_gen` (the image tool's own token split) is not priced; it matters more on gpt-image-2.6
 - The gpt-image-1-mini quality clamp is stale
 - Arena scores in the definitions lag the snapshot quoted by the editorial picks

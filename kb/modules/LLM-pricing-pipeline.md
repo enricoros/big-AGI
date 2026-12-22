@@ -21,7 +21,7 @@ Rules:
 - Per-call fees are flat: not tiered, not scaled by service-tier multipliers. The tokens a tool injects bill as input on top.
 - Prices are per model, never ratios: cache reads are 0.1x input on most models but 0.025x on Fable 5.1.
 
-Not modeled: Anthropic 1h cache writes (2x; the adapter only sends 5m breakpoints), image-generation and audio token classes, explicit-cache storage per hour, container time, Perplexity search fees (its reported cost covers them), xAI code execution calls and X search items (billed per post and profile fetched, not per call; its reported cost covers them), OpenRouter search fees per engine (the catalog's `web_search` price is the native engine's; Exa, Parallel and Perplexity differ, and the reported cost is exact).
+Not modeled: Sakana's orchestration tokens ([AIX-TODO-next.md](aix/AIX-TODO-next.md)), Anthropic 1h cache writes (2x; the adapter only sends 5m breakpoints), image-generation and audio token classes, explicit-cache storage per hour, container time, Perplexity search fees (its reported cost covers them), xAI code execution calls and X search items (billed per post and profile fetched, not per call; its reported cost covers them), OpenRouter search fees per engine (the catalog's `web_search` price is the native engine's; Exa, Parallel and Perplexity differ, and the reported cost is exact).
 
 ## Usage parsing
 
@@ -41,7 +41,7 @@ Every parser fills the same particle (`AixWire_Particles.CGSelectMetrics`):
 
 DeepSeek on its Messages wire reads as the Anthropic column: `web_search_requests` and `web_fetch_requests` count the result blocks of its web tools, failed ones included, and the tools carry no fee.
 
-Streaming specifics: OpenAI usage sits only on the terminal event, the tier already on `response.created`. Anthropic's `message_delta` carries the authoritative input side (server tool result tokens land there, not in `message_start`). Gemini usage is cumulative on every chunk; the cache count only on the last. Chat Completions mirrors the Responses fields under `prompt_tokens_details` / `completion_tokens_details`.
+Streaming specifics: OpenAI usage sits only on the terminal event, the tier already on `response.created`. Anthropic's `message_delta` carries the authoritative input side (server tool result tokens land there, not in `message_start`). Gemini usage is cumulative on every chunk; the cache count only on the last. Chat Completions mirrors the Responses fields under `prompt_tokens_details` / `completion_tokens_details`. Perplexity leaves its reasoning tokens out of `completion_tokens`: its companion adds them to `TOut`.
 
 OpenRouter (Chat Completions) reports hosted calls in `usage.server_tool_use_details` only, never in the stream. `web_search_requests` are the searches, whoever runs them, calls refused by `max_uses` included. `tool_calls_executed` counts the calls OpenRouter runs itself, of any server tool (search, fetch, datetime, image generation), and none the provider runs natively. Fetches have no counter: they are `tool_calls_executed` minus the searches only when the request carried the fetch tool and no server tool other than search, which the dispatch tells the parser. Fetches the provider runs natively (Anthropic with Claude 5.x) are reported nowhere, the generation record included (`num_fetches` stays null). Its `cost` includes the engine fees.
 

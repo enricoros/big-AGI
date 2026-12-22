@@ -48,9 +48,10 @@ import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from 
  *            tool_choice is echoed and ignored: 'required', a named function and 'none' change nothing (Fugu, Max, Ultra
  *            v2.0). Namazu answers a bad effort or tool with 'backend rejected request', which names nothing; there
  *            'required' and 'none' hold, and a named function 400s, thinking or not. previous_response_id 400s on both
- * usage      Fugu reports orchestration_input_tokens and orchestration_input_cached_tokens in input_tokens_details, and
- *            orchestration_output_tokens in output_tokens_details: billed at the model's rates by the docs, and outside
- *            input_tokens, output_tokens and total_tokens. Max and Namazu run Sakana's own web tools, and count them in
+ * usage      Fugu reports orchestration_input_tokens and orchestration_input_cached_tokens (a part of them) in
+ *            input_tokens_details, and orchestration_output_tokens in output_tokens_details: billed at the model's rates by
+ *            the docs, and outside input_tokens, output_tokens and total_tokens. We do NOT count them, so Ultra shows too low
+ *            a cost (kb/modules/aix/AIX-TODO-next.md). Max and Namazu run Sakana's own web tools, and count them in
  *            usage.builtin_tools.<web_search|web_fetch>.calls. Fugu and Ultra v2.0 search through the routed model, with no
  *            count; Ultra v2.0 shows no web_search_call item either
  * cost       the key is prepaid, and Ultra bills its orchestration, which max_output_tokens does not cap: about $0.30 for a
