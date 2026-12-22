@@ -17,7 +17,8 @@ import { openRouterModelFamilySortFn, openRouterModelToModelDescription } from '
  *            `endpoints`; `synthesizedFreeVariant`
  * suffixes   ':batch' is dropped by the mapper, ':tee' is an enclave host, ':US' a US host at its own price
  * alive      an unknown or retired id answers 404, each with its own text, before the key is checked: no credit needed. 401 is
- *            one text for no key, a wrong key and an empty balance, on free models too
+ *            one text for no key, a wrong key and an empty balance, on free models too. It does not prove that the upstream
+ *            still serves a resold id: OpenRouter 404s some that both list (google/gemini-2.5-pro-preview)
  * wire       the plain 'openai' dialect, so what only the 'openrouter' dialect sends is a dead control here and is stripped
  * Hermes     retired here in Sep 2026: the namespace is empty
  * followers  none; openrouter.models.ts is upstream of this file, and a change there changes these rows
@@ -60,11 +61,10 @@ function _nousNormalizeWireModel(wireModel: any): any {
 }
 
 // parameterSpecs that only the 'openrouter' dialect can emit - dead or throwing under the 'openai' dialect: every
-// OpenRouter-own parameter (the 'llmVndOrt' prefix, filtered below) plus the tunneled Anthropic thinking budget / Gemini
-// efforts and the Responses-only reasoning mode
+// OpenRouter-own parameter (the 'llmVndOrt' prefix, filtered below) plus the tunneled Anthropic and Gemini thinking budgets,
+// the Gemini image options and the Responses-only reasoning mode. Gemini effort stays: it goes out as plain `reasoning_effort`
 const _nousDroppedParamIds: string[] = [
   'llmVndAntThinkingBudget',
-  'llmVndGemEffort',
   'llmVndGeminiThinkingBudget',
   'llmVndGeminiAspectRatio',
   'llmVndGeminiImageSize',
@@ -75,6 +75,14 @@ const _nousDroppedParamIds: string[] = [
 function _nousAdaptToOpenAIDialect(model: ModelDescriptionSchema): ModelDescriptionSchema {
 
   let parameterSpecs = model.parameterSpecs?.filter(p => !p.paramId.startsWith('llmVndOrt') && !_nousDroppedParamIds.includes(p.paramId));
+
+  // the 'openai' dialect throws on 'ultrafast', which is Responses-only
+  parameterSpecs = parameterSpecs?.map(p => p.paramId !== 'llmVndOaiServiceTier' || !p.enumValues?.includes('ultrafast') ? p
+    : { ...p, enumValues: p.enumValues.filter(v => v !== 'ultrafast') });
+
+  // Gemma does not think by default, and 'minimal' turns thinking on, as much as 'high' does (probed through OpenRouter)
+  if (model.id.startsWith('google/gemma-'))
+    parameterSpecs = parameterSpecs?.map(p => p.paramId !== 'llmVndGemEffort' ? p : { ...p, enumValues: ['high'] });
 
   // Hermes runs on Nous' own vLLM backend, which ignores `reasoning_effort` (probe-verified: 'high'
   // and 'none' both no-op) - drop the effort control there; hybrid reasoning stays prompt-triggered.

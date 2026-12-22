@@ -32,7 +32,7 @@ import { wireOpenrouterCreditsOutputSchema, wireOpenrouterKeyOutputSchema, wireO
  *            that match nothing out of orOldModelIDs. What the list gets wrong is noted where the parser corrects it. A price is
  *            the cheapest endpoint's, field for field: routing can bill more (Mistral 5 lists its contributor tier; our key
  *            is billed the zdr one). /v1/models/<id>/endpoints has them all
- * lookups    the creator's prefix picks a branch. The id loses that prefix, ':free' and ':tee' ('~' aliases go by
+ * lookups    the creator's prefix picks a branch. The id loses that prefix, ':free', ':tee' and ':US' ('~' aliases go by
  *            alias_target.slug) and goes to llmOrt<Vendor>Lookup in the creator's file, which returns pubDate, interfaces and
  *            params through that file's _ORT_*_ALLOWLIST sets; _mergeLookup adds what is missing. Anthropic matches by sorted
  *            tokens, dots as dashes, without the date, and '-fast' (a resold priority tier) as its base; Gemini exact, else
@@ -277,9 +277,10 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
   ] as const;
 
   // -- Vendor parameter & interface inheritance --
-  // the creator's id: without the prefix, ':free' and ':tee' (the same weights on confidential-computing hosts: Kimi K3 and
-  // K3.1 Pro honor the creator's levels there). Not every suffix: a ref map can deny a variant by its full id
-  const llmRef = modelIdUnaliased.replace(/^[^/]+\//, '').replace(/:(free|tee)$/, '');
+  // the creator's id: without the prefix, ':free', ':tee' (the same weights on confidential-computing hosts: Kimi K3 and
+  // K3.1 Pro honor the creator's levels there) and ':US' (listed by Nous). Not every suffix: a ref map can deny a variant
+  // by its full id
+  const llmRef = modelIdUnaliased.replace(/^[^/]+\//, '').replace(/:(free|tee|US)$/, '');
   let pubDate: string | undefined;
 
   const _mergeLookup = (lookup: OrtVendorLookupResult | undefined) => {
