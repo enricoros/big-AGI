@@ -1,6 +1,6 @@
 ---
-description: Update LLM models - one vendor ("update anthropic models"), every vendor ("update all models"), or one family everywhere it is served ("update deepseek across all vendors"). Use when a vendor ships, reprices or retires models
-argument-hint: "<vendor | all | family across vendors | model id>"
+description: Update LLM models - one vendor ("update anthropic models"), every vendor ("update all models"), one family everywhere it is served ("update deepseek across all vendors"), or a full re-test of a vendor ("audit xai models"). Use when a vendor ships, reprices or retires models
+argument-hint: "<vendor | all | family across vendors | model id | audit vendor>"
 ---
 
 # Update models: $ARGUMENTS
@@ -12,6 +12,8 @@ The goal: every model offers what it really does today, at its real price, every
 - **One vendor**: its model file, then everything that follows from it. On other hosts that means the copies of a fact that changed; what a host itself lacks is listed for a family run.
 - **All**: read every vendor upstream (step 1), then work where something changed, first-party vendors before hosts. Subagents per vendor are fine; what crosses vendors stays with you.
 - **A family across vendors**: its own vendor first, then every file that names it. Each host has its own id, price, context, levels and limits for the same weights.
+
+A run is incremental: step 1 compares upstream with our rows, and only what differs is tested and changed. A row that agrees with the listing and the pages is left alone, without a call. **Audit** re-tests every row of a vendor; it costs several times more, so it runs only when asked for.
 
 Model files are the `*.models.ts` under `src/modules/llms/server/`.
 
@@ -52,18 +54,19 @@ About 40 lines for both, no check dates. A vendor without blocks gets them on it
 
 Read it raw and whole, never through our code: our parsers and types drop what they do not know, and that is the interesting part.
 
-- **The listing**, straight from the API: every field of every model, not only the ids. Compare the ids with our rows, and the field names with our source: a field we have never named is often a feature before its announcement.
+- **The listing**, straight from the API: every field of every model, not only the ids. Compare the ids and each field with our rows, and the field names with our source: a field we have never named is often a feature before its announcement. One call covers every model, so this comes first.
 - **The schema**: OpenAPI, discovery document, SDK types, whatever the vendor publishes, as a diff since the last run. Snapshots and their `sync.sh` are in `src/modules/aix/server/dispatch/wiretypes/_upstream/`.
 - **Errors**: one nonsense value often prints every valid one, and an unknown field shows whether the API checks at all.
 - **Responses**: which model answered, new events, new usage fields. A usage field we do not read can be money.
-- **Pages**: changelog, prices, deprecations. They lag and they are wrong at times; a price or a date comes from them all the same.
+- **Pages**: changelog, prices, deprecations. They lag and they are wrong at times; a price or a date comes from them all the same. Compare which models each price and tier table names with what our rows offer: where the listing is bare, the tables are the diff.
 - **Our own file**: dates that have passed, such as promotional prices, shutdowns and TODOs.
 
 ## 2. Ablate
 
 What does the model really do with each parameter, alone and combined? Find out with direct API calls, keys from `.env.api-keys`, never echoed. A request through our adapters shows what the app sends, not what the model takes.
 
-- Build the list from step 1 on every run. Start with what our code has never heard of, then cross it with the rest. On a new model, add everything its siblings take.
+- Test what step 1 points at. A new model in full: start with what our code has never heard of, then everything its siblings take. An existing model only for the field, table entry or passed date that differs from its row. The others get no call, unless the vendor's `list` note says that its listing lies about them, or this is an audit.
+- Mind the bill. Orchestrators, agents and long outputs can cost dollars a call, and a prepaid key runs dry: estimate before a hard prompt, and stay within a few dollars a vendor unless told otherwise.
 - Surprises are in combinations: reasoning, sampling, functions, hosted tools, structured output, a second turn with a tool result. Follow them where they lead.
 - **Accepted is not honored.** Send a nonsense value as the control, then compare reasoning tokens, prompt tokens and length with a request that leaves the parameter out, a few runs each, on a prompt hard enough to need the parameter. Values that behave alike are one value.
 - Repeat on each host that serves the model. An id that its vendor now answers with another model can still be the original elsewhere, with other limits and parameters.
