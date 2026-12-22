@@ -11,6 +11,7 @@ Subagents do not edit the `AIX-TODO-*.md` pages: they end their report with a "T
 ## Requests
 
 - OpenAI: hosted-tool loops that outgrow the context window (#1211): [AIX-TODO-openai-context-compaction.md](AIX-TODO-openai-context-compaction.md)
+- Sakana: every Fugu 400s on `max_output_tokens` below 16 (Namazu takes 1), and the `sakanaai` row of `_RSP_DIALECT_QUIRKS` has no `minOutputTokens`
 - `tool_choice` `auto` on every dialect: measure how often each vendor skips the call under `auto` with the steering hint, for the four forced callers (diagram, auto UI, code fixup, attachment prompts), then switch
 - Forced call with hosted tools on: xAI and Gemini keep web search and code execution, so the model can satisfy the forced call with a hosted tool and skip ours; Anthropic, OpenAI and OpenRouter drop them. Needs a probe
 - Bedrock: Mantle uses the OpenAI dialect, so Kimi and DeepSeek get a forced call with thinking on, which the native dialects work around; a Claude 5.x model on Converse sends a forced call with no fallback. Needs a probe
@@ -35,13 +36,15 @@ Subagents do not edit the `AIX-TODO-*.md` pages: they end their report with a "T
 
 ## Model data
 
-- Sakana's search fee is never priced
+- Sakana's search fee is never priced: Fugu Max and Namazu count the calls in `usage.builtin_tools.<web_search|web_fetch>.calls`, which the Responses parser does not read
+- Sakana Fugu's orchestration tokens are never counted: `orchestration_input_tokens`, `orchestration_input_cached_tokens` and `orchestration_output_tokens` sit outside `input_tokens`, `output_tokens` and `total_tokens`, and bill at the model's rates on Ultra and Cyber (Sakana's docs; OpenRouter folds them into its prompt tokens). On Ultra v1.1 and v2.0 the shown cost was 2 to 12 times too low. Max reports them when its web tools run; whether they bill there is undocumented
 - OpenAI `tool_usage.image_gen` (the image tool's own token split) is not priced; it matters more on gpt-image-2.6
 - The gpt-image-1-mini quality clamp is stale
 - Arena scores in the definitions lag the snapshot quoted by the editorial picks
 
 ## From the tool_choice downgrade pass
 
+- Sakana: every Fugu takes `tool_choice`, echoes it and ignores it (`required`, a named function and `none` change nothing on Fugu, Max v1.0 and v2.0, Ultra v2.0), so a forced call goes out as `required` without the steering hint; Namazu honors `required` and `none`. The quirk is per dialect, and the two families differ
 - Mistral accepts a forced call now (`required` and `any` return 200); it goes out as `auto` with the hint because Mistral Small 4 writes the answer as text before a forced call, at times without ever calling. Re-check per model before switching it back
 - Moonshot: the K3 exception matches `k3` and `kimi-k3*` only; the Kimi Code ids (`k3-256k`, `k3.1-pro`, `k3.1-pro-highspeed`) get the downgrade, and whether they accept a forced call is unprobed
 - Anthropic keeps its own copy of the steering hint text; it could use the shared `AIX_FORCED_TOOLS_HINT_TEXT`

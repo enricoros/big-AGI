@@ -35,9 +35,9 @@ import { wireOpenrouterCreditsOutputSchema, wireOpenrouterKeyOutputSchema, wireO
  *            file's _ORT_*_ALLOWLIST sets; _mergeLookup adds what is missing. Anthropic matches by sorted tokens, dots as
  *            dashes, without the date, and '-fast' (a resold priority tier) as its base; Gemini exact, else the first unlinked
  *            row with that prefix; OpenAI through ortOaiRefMap (a rename, or null, which drops the model), symLink, then the
- *            tiered-id inference; xAI and Moonshot through a small ref map; Sakana exact, then '.0', then symLink; Meta exact,
- *            the open weights, then the oldest Standard of a bare line; Z.ai exact. DeepSeek has none, Mistral Large 4 a fixed
- *            ladder
+ *            tiered-id inference; xAI and Moonshot through a small ref map; Sakana through the versions its unversioned ids
+ *            are pinned to (_ortSakPinned), else exact, then '.0', then symLink; Meta exact, the open weights, then the oldest
+ *            Standard of a bare line; Z.ai exact. DeepSeek has none, Mistral Large 4 a fixed ladder
  * breaks     a slug spelled unlike the creator's id (fix it in the creator's ref map); a creator row removed (it stays, hidden
  *            and deny-listed there, while OpenRouter lists the id); a param missing from the creator's allowlist. A miss is
  *            silent: OpenRouter's own fields, effort ladder and `created` take over. Dev builds log 'unknown <vendor> model'
