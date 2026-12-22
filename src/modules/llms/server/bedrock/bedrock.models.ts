@@ -34,7 +34,7 @@ import { DModelParameterSpecAny } from '~/common/stores/llms/llms.parameters';
 
 // --- Suppression Rules ---
 
-const SKIP_FM_ID_CONTAINS = ['rerank'];
+const SKIP_FM_ID_CONTAINS = ['rerank', 'sonic', 'pegasus']; // speech-to-speech and video analysis: listed with text in and out, but Converse 400s "doesn't support the model"
 const SKIP_IP_ID_STARTSWITH = ['stability.'];
 const SKIP_MANTLE_TOOLS_IDS = ['writer.palmyra-vision-7b']; // 400s: '"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set'
 const SYS0_TO_USR0_IDS = ['writer.palmyra-vision-7b']; // 400s on a system message and on two user messages in a row; the adapter merges the moved system text into the first user message
@@ -96,9 +96,9 @@ const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out?: numb
   'amazon.ergo-1.0': { label: 'Amazon Ergo 1.0', ctx: 1000000, out: 131072, reasoning: true, price: { input: 1, output: 3, cache: { read: 0.03, write: 1.25 } } },
   'deepseek.v3.1': { label: 'DeepSeek V3.1', ctx: 131072, out: 8192 },
   // Gemma 4 thinks at effort 'high' only, which is not the default: no `reasoning`
-  'google.gemma-4-31b': { label: 'Google Gemma 4 31B', ctx: 262144, vision: true, api: 'responses', hidden: true },
-  'google.gemma-4-26b-a4b': { label: 'Google Gemma 4 26B A4B', ctx: 262144, vision: true, api: 'responses', hidden: true },
-  'google.gemma-4-e2b': { label: 'Google Gemma 4 E2B', ctx: 131072, vision: true, api: 'responses', hidden: true },
+  'google.gemma-4-31b': { label: 'Google Gemma 4 31B', ctx: 262144, vision: true, api: 'responses' },
+  'google.gemma-4-26b-a4b': { label: 'Google Gemma 4 26B A4B', ctx: 262144, vision: true, api: 'responses' },
+  'google.gemma-4-e2b': { label: 'Google Gemma 4 E2B', ctx: 131072, vision: true, api: 'responses' },
   'moonshotai.kimi-k3.1': { label: 'Moonshot AI Kimi K3.1 Pro Highspeed', ctx: 1048576, out: 131072, vision: true, reasoning: true, price: { input: 4, output: 20, cache: { read: 0.2, write: 5 } } }, // the Highspeed, per its card and price
   'moonshotai.kimi-k3': { label: 'Moonshot AI Kimi K3', ctx: 1048576, out: 128000, vision: true, reasoning: true, price: { input: 3, output: 15, cache: { read: 0.3, write: 3.75 } } },
   'moonshotai.kimi-k2-thinking': { label: 'Kimi K2 Thinking', ctx: 262144, out: 16384, reasoning: true },
