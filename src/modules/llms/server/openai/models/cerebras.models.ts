@@ -10,6 +10,33 @@ import { openAIAccess, type OpenAIAccessSchema } from '../openai.access';
 import { wireCerebrasListOutputSchema, type WireCerebrasModel } from '../wiretypes/cerebras.wiretypes';
 
 
+/* <lineup>
+ * GPT OSS      Llama 3.1 8B and 3.3 70B, Llama 4, Qwen 3 32B, Qwen 3 235B -> GPT OSS 120B
+ * Vision       Gemma 4 31B -> Qwen 3.8 27B
+ * Gone         GLM 4.7, with no successor. Gemma 4 and the GLM, Kimi and MiniMax families are on Dedicated Inference only,
+ *              under an endpoint id of the customer's, never on the public catalog
+ *
+ * GPT OSS      thinks always
+ * </lineup> */
+
+/* <upkeep>
+ * sources    inference-docs.cerebras.ai: llms.txt is the index, and any page + '.md' is raw. models/<page>.md: price, window
+ *            and output cap by plan; capabilities/reasoning.md: effort values per model; support/change-log.md and
+ *            support/deprecation.md. cerebras.ai/pricing has the end dates of evaluation models, which the docs lack
+ * keys       CEREBRAS_API_KEY, on Pay as You Go: 150K uncached tokens a minute per model (500K on GPT OSS), which reserves
+ *            max_completion_tokens up front. Cap the output, and run few at a time
+ * list       /public/v1/models: price, caps and limits. /v1/models has the ids only, and ?format=openrouter adds nothing true
+ *            (its input_cache_read is 0, and cached input bills in full). The limits can be the Free Trial's: a row has
+ *            those of Pay as You Go
+ * alive      404 model_archived: retired from Shared Inference
+ * probe      unknown fields 400, so acceptance counts, but max_completion_tokens is not checked against the cap. A nonsense
+ *            reasoning_effort prints the API's enum, not the model's
+ * cache      automatic, in blocks of 128 tokens, with no discount: cache.read repeats the input price, or cached tokens
+ *            would cost 0
+ * followers  TogetherAI cites the GPT OSS date (`= cerebras.models.ts`)
+ * </upkeep> */
+
+
 // --- Cerebras Model ID inference (auto-derived from _knownCerebrasModels) ---
 export type LlmsCerebrasModelId = (typeof _knownCerebrasModels)[number]['idPrefix'];
 
@@ -26,21 +53,11 @@ const IF_CHAT_FN = [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn];
 
 
 /**
- * Cerebras models - fast OpenAI-compatible inference (wafer-scale).
- * - models list: https://inference-docs.cerebras.ai/models/overview
- * - pricing: https://www.cerebras.ai/pricing (per-token rates from /public/v1/models)
- * - updated: 2026-11-05
- *
- * EDITORIAL OVERRIDES: the /public/v1/models catalog carries pricing/limits/capabilities, but its
- * metadata lags for new models (it used to report gemma-4-31b with all caps false and an 8K context -
- * since corrected). So the entries below WIN for known models; the catalog only fills in UNKNOWN/new
- * models (forward-compat). Everything else Cerebras serves (GLM, Kimi, MiniMax, Mistral, DeepSeek,
- * Llama, StepFun, the other Qwen sizes) is Dedicated-Endpoints only and never appears on the public catalog.
+ * The rows win over the public catalog, whose metadata lags for new models; the catalog fills in the models without a row.
  */
 type _CerebrasModelDef = (KnownModel & { pubDate?: string }) | KnownLink;
 
 const _knownCerebrasModels = llmsDefineModels<_CerebrasModelDef>()([
-  // OpenAI GPT-OSS 120B - flagship open-weight MoE (~3,000 tok/s). Production (GA).
   {
     idPrefix: 'gpt-oss-120b',
     label: 'GPT OSS 120B',
@@ -53,30 +70,25 @@ const _knownCerebrasModels = llmsDefineModels<_CerebrasModelDef>()([
       // 'none' passes schema validation but 400s in the chat template ("Supported values are 'low', 'medium', and 'high'")
       { paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] },
     ],
-    // cache: no discount - cached input bills at the standard input rate (rate must still be declared, or cached tokens would price at 0)
     chatPrice: { input: 0.35, output: 0.75, cache: { read: 0.35 } },
     benchmark: { cbaElo: 1352 }, // lmarena: gpt-oss-120b
   },
 
-  // Qwen 3.8 27B - dense VL model, the public multimodal slot since 2026-09-03 (~1,850 tok/s). Production (GA).
   {
     idPrefix: 'qwen-3.8-27b',
     label: 'Qwen 3.8 27B',
-    pubDate: '20260814', // = alibaba.models.ts 'qwen3.8-27b' (Qwen's open-weights release; Cerebras onboarded it 2026-09-03)
+    pubDate: '20260814', // = alibaba.models.ts 'qwen3.8-27b'
     description: 'Alibaba Qwen 3.8 27B dense vision-language model on Cerebras (~1,850 tok/s). Vision (base64 PNG/JPEG, max 10 images), function calling, reasoning (on by default at high, off via effort). 131K context (65K free tier), 40K max output.',
-    contextWindow: 131072, // paid-tier window (docs, and a 69K-token prompt is accepted); the catalog row reports the 65,536 free-trial cap
+    contextWindow: 131072, // Pay as You Go; the catalog has the Free Trial's 65,536
     maxCompletionTokens: 40960,
     interfaces: [...IF_CHAT_FN, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     parameterSpecs: [
       // full ladder, all four distinct (hidden-preamble prompt-token fingerprint: none 13 / medium 11 / low 41 / high 53 = unset default)
       { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] },
     ],
-    // cache: no discount - cached input bills at the standard input rate (rate must still be declared, or cached tokens would price at 0)
     chatPrice: { input: 0.99, output: 1.49, cache: { read: 0.99 } },
     benchmark: { cbaElo: 1436 }, // lmarena: qwen3.8-27b
   },
-
-  // retired: 'zai-glm-4.7' (2026-08-17, no replacement), 'gemma-4-31b' (2026-09-03, Dedicated-only -> 'qwen-3.8-27b')
 ]);
 
 

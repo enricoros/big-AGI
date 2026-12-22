@@ -2,7 +2,7 @@ import * as z from 'zod/v4';
 
 
 /**
- * [Cerebras, 2026-06-30] Rich public model catalog: https://api.cerebras.ai/public/v1/models
+ * Rich public model catalog: https://api.cerebras.ai/public/v1/models
  *
  * Far more metadata than the minimal authenticated `/v1/models` (which only returns id/created/owned_by).
  * Deliberately RELAXED for forward-compatibility:
@@ -10,9 +10,7 @@ import * as z from 'zod/v4';
  * - enums accept future string values (`.or(z.string())`)
  * - new top-level fields are simply ignored
  *
- * NOTE: the catalog's metadata is NOT always reliable for preview models (e.g. as of 2026-06-30 it
- * reports `gemma-4-31b` with all capabilities false and an 8K context, which is wrong). Hence the
- * editorial table in cerebras.models.ts wins for KNOWN models; this API data only fills UNKNOWN ones.
+ * The metadata lags for new models, so the rows of cerebras.models.ts win over it.
  */
 const _wireCerebrasModelSchema = z.object({
   id: z.string(),
@@ -44,7 +42,7 @@ const _wireCerebrasModelSchema = z.object({
   }).nullish(),
 
   architecture: z.object({
-    modality: z.string().nullish(),      // 'text'; future: 'text+image', 'image', ...
+    modality: z.string().nullish(),      // 'text', 'text+vision'
     tokenizer: z.string().nullish(),
     instruct_type: z.string().nullish(),
   }).nullish(),
