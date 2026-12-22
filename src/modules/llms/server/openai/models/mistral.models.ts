@@ -60,7 +60,7 @@ type _MistralModelDef = {
   benchmark?: { cbaElo: number };
   parameterSpecs?: ModelDescriptionSchema['parameterSpecs'];
   interfaces?: DModelInterfaceV1[]; // on top of those that the list's capabilities give
-  hidden?: boolean; // true on an alias: the row without it is the id that its alias group shows
+  hidden?: boolean; // an alias, or a model that the vendor replaced. The row without it is the id that its alias group shows
 };
 
 const _PS_MistralEffort: _MistralModelDef['parameterSpecs'] = [
@@ -103,9 +103,9 @@ const _knownMistralModelDetails: Record<string, _MistralModelDef> = {
   'mistral-large-4': { ..._DEF_Large4, hidden: true },
   'mistral-large-latest': { ..._DEF_Large4, hidden: true },
 
-  'mistral-large-2512': { pubDate: '20251202', chatPrice: { input: 0.5, output: 1.5, cache: { read: 0.05 } }, benchmark: { cbaElo: 1415 } }, // retires 2027-04-30
+  'mistral-large-2512': { pubDate: '20251202', chatPrice: { input: 0.5, output: 1.5, cache: { read: 0.05 } }, benchmark: { cbaElo: 1415 }, hidden: true }, // retires 2027-04-30
 
-  'mistral-medium-2604': { label: 'Mistral Medium (2604)', ..._DEF_Medium35, benchmark: { cbaElo: 1426 } }, // retires 2027-04-30
+  'mistral-medium-2604': { label: 'Mistral Medium (2604)', ..._DEF_Medium35, benchmark: { cbaElo: 1426 }, hidden: true }, // retires 2027-04-30
   'mistral-medium-latest': { ..._DEF_Medium35, hidden: true },
   'mistral-medium': { ..._DEF_Medium35, hidden: true },
   'mistral-medium-3-5': { ..._DEF_Medium35, hidden: true },
