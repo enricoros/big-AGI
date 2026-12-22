@@ -46,7 +46,7 @@ const VENDOR_INFO: { [key in DASRxVendorType]: { label: string; description: str
   },
   gemini: {
     label: 'Gemini',
-    description: 'Gemini 3.5 Transcribe',
+    description: 'Gemini Transcribe',
     icon: GeminiIcon,
   },
   openai: {

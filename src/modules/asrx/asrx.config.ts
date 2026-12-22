@@ -26,10 +26,11 @@ export const ASRX_DEFAULTS = {
   // one label per detection span: when a segment carries multiple topics, keep only the top-scoring one
   DEEPGRAM_TOPICS_BEST_PER_SEGMENT: true,
 
-  // Gemini - gemini-3.5-transcribe (2026-08), Interactions API; audio bills at 25 tok/s -> the
-  // 98,304-token input cap is ~65 minutes (over-cap fails with a generic 'Invalid input received.')
-  // (no GEMINI_HOST here: the default host lives in the shared geminiAccess)
-  GEMINI_MODEL: 'gemini-3.5-transcribe',
+  // Gemini - no GEMINI_HOST here: the default host lives in the shared geminiAccess
+  GEMINI_MODEL: 'gemini-transcribe-1',
+  // speaker labels: Transcribe 1 missed speaker changes in 3 of 10 two-voice takes, this one in none. Not for Smart mode, where
+  // it carries out a dictated request ('summarize the attached report') and returns the result in place of the words
+  GEMINI_MODEL_SPEAKERS: 'gemini-3.5-transcribe',
   // inline base64 ceiling (~2 min at 128kbps) - larger audio uploads raw bytes via the Files API
   GEMINI_INLINE_MAX_BYTES: 2 * 1024 * 1024,
 
@@ -43,7 +44,7 @@ export const ASRX_DEFAULTS = {
 // model missing here (retired) resolves as Auto too - see modelPickOrAuto
 export const ASRX_MODELS = {
   deepgram: ['nova-3', 'nova-2'],
-  gemini: ['gemini-3.5-transcribe'],
+  gemini: ['gemini-transcribe-1'], // not 3.5: profiles made before October 2026 stored it as their default
   // all but gpt-transcribe shut down on 2027-02-26
   openai: Date.now() < Date.parse('2027-02-26')
     ? ['gpt-transcribe', 'gpt-4o-transcribe', 'gpt-4o-mini-transcribe', 'whisper-1'] as const

@@ -562,7 +562,7 @@ function GeminiParameters({ engine, onUpdate, isMobile }: {
     onUpdate({ profile: { ...profile, ...patch } });
   }, [onUpdate, profile]);
 
-  // any parameter off its default (no model picker: gemini-3.5-transcribe is the only batch model)
+  // any parameter off its default (no model picker: the adapter takes the model that suits the parameters)
   const hasUserParameters = profile.mode === 'verbatim' || !!profile.language || !!profile.diarize;
 
   const handleResetParameters = React.useCallback(() => {
