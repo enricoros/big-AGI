@@ -38,10 +38,46 @@ const SKIP_FM_ID_CONTAINS = ['rerank'];
 const SKIP_IP_ID_STARTSWITH = ['stability.'];
 const SKIP_MANTLE_TOOLS_IDS = ['writer.palmyra-vision-7b']; // 400s: '"auto" tool choice requires --enable-auto-tool-choice and --tool-call-parser to be set'
 const SYS0_TO_USR0_IDS = ['writer.palmyra-vision-7b']; // 400s on a system message and on two user messages in a row; the adapter merges the moved system text into the first user message
-const NO_TEMPERATURE_ID_PREFIXES = [ // Converse 400s: "This model doesn't support the temperature field"
+const NO_TEMPERATURE_ID_PREFIXES = [ // 400s, e.g. on Converse: "This model doesn't support the temperature field"
   'moonshotai.kimi-k3', // K3, K3.1 - same as on the Moonshot vendor
   'amazon.ergo', // Ergo 1.0, also 400s on topP
+  'openai.gpt-5', 'openai.gpt-6', // as on the OpenAI vendor; not verified here, for lack of access
 ];
+
+// --- Prices ---
+
+type _ChatPrice = NonNullable<ModelDescriptionSchema['chatPrice']>;
+
+// AWS charges 10% over the global. rate on every other id (us., eu., ... and in-region), at the same rates in every region we compared
+const REGIONAL_PRICE_MULTIPLIER = 1.1;
+const NO_REGIONAL_MARKUP_ID_PREFIXES = ['anthropic.claude-opus-4-1-']; // sold before global. profiles existed
+
+/** The rate of a model id, from its global. rate */
+function _priceForId(globalPrice: _ChatPrice, modelId: string): _ChatPrice {
+  if (modelId.startsWith('global.') || NO_REGIONAL_MARKUP_ID_PREFIXES.some(p => _stripRegionPrefix(modelId).startsWith(p)))
+    return globalPrice;
+  const scale = (price: number) => Math.round(price * REGIONAL_PRICE_MULTIPLIER * 1e6) / 1e6; // without float noise
+  const regional = <T extends _ChatPrice['input']>(price: T): T =>
+    (typeof price === 'number' ? scale(price) : Array.isArray(price) ? price.map(t => typeof t.price === 'number' ? { ...t, price: scale(t.price) } : t) : price) as T;
+  const { input, output, cache } = globalPrice;
+  return {
+    ...globalPrice,
+    input: regional(input),
+    output: regional(output),
+    ...(cache && { cache: { ...cache, read: regional(cache.read), ...(cache.write !== undefined && { write: regional(cache.write) }) } }),
+  };
+}
+
+/** GPT rates: above 272K of input the whole request bills at 2x input and cache, 1.5x output */
+function _gptPrice(input: number, output: number, cacheRead: number, cacheWrite?: number): _ChatPrice {
+  const tiers = (price: number, longMultiplier: number) => [{ upTo: 272000, price }, { upTo: null, price: price * longMultiplier }];
+  return {
+    input: tiers(input, 2),
+    output: tiers(output, 1.5),
+    cache: { read: tiers(cacheRead, 2), ...(cacheWrite !== undefined && { write: tiers(cacheWrite, 2) }) },
+  };
+}
+
 
 // Models that the listings miss or describe wrong, with the sizes of their AWS card, else of their creator.
 // - `api: 'responses'`: Mantle serves it on '/openai/v1/responses' only, Chat Completions 400s. Such an entry wins over the
@@ -50,23 +86,35 @@ const NO_TEMPERATURE_ID_PREFIXES = [ // Converse 400s: "This model doesn't suppo
 //   no geo or global ids
 // - A dated id ('openai.gpt-5.4-2026-03-05') takes its alias's entry, labeled with its date and hidden: the alias carries the profiles
 // - GPT output is 128000, OpenAI's own limit, where cards say "N/A", 130,000 or 131,072. gpt-oss takes 128000 here, although its cards say 16K
+// - `price` is the global. rate, for the models that have global. profiles. The rates of the others change with the region, which
+//   this file does not know. `noGlobalPrice`: AWS lists no rate for the global. profile, so it gets none
+// - `hidden` with `api: 'responses'`: Grok on Mantle works, but a chat that moves between it and OpenAI fails. Both keep encrypted
+//   reasoning in the `openai` namespace: OpenAI 400s on Grok's, Grok 4.6 on OpenAI's. Show it once Mantle has its own namespace
+// - Without `out` the output shares the context, with no lower limit
 // - Table order is the display order within a provider (OpenAI: as on the OpenAI vendor)
-const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out: number; vision?: true; reasoning?: true; api?: 'responses' }> = {
+const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out?: number; vision?: true; reasoning?: true; api?: 'responses'; price?: _ChatPrice; noGlobalPrice?: true; hidden?: true }> = {
+  'amazon.ergo-1.0': { label: 'Amazon Ergo 1.0', ctx: 1000000, out: 131072, reasoning: true, price: { input: 1, output: 3, cache: { read: 0.03, write: 1.25 } } },
   'deepseek.v3.1': { label: 'DeepSeek V3.1', ctx: 131072, out: 8192 },
+  // Gemma 4 thinks at effort 'high' only, which is not the default: no `reasoning`
+  'google.gemma-4-31b': { label: 'Google Gemma 4 31B', ctx: 262144, vision: true, api: 'responses', hidden: true },
+  'google.gemma-4-26b-a4b': { label: 'Google Gemma 4 26B A4B', ctx: 262144, vision: true, api: 'responses', hidden: true },
+  'google.gemma-4-e2b': { label: 'Google Gemma 4 E2B', ctx: 131072, vision: true, api: 'responses', hidden: true },
+  'moonshotai.kimi-k3.1': { label: 'Moonshot AI Kimi K3.1 Pro Highspeed', ctx: 1048576, out: 131072, vision: true, reasoning: true, price: { input: 4, output: 20, cache: { read: 0.2, write: 5 } } }, // the Highspeed, per its card and price
+  'moonshotai.kimi-k3': { label: 'Moonshot AI Kimi K3', ctx: 1048576, out: 128000, vision: true, reasoning: true, price: { input: 3, output: 15, cache: { read: 0.3, write: 3.75 } } },
   'moonshotai.kimi-k2-thinking': { label: 'Kimi K2 Thinking', ctx: 262144, out: 16384, reasoning: true },
-  'openai.gpt-6.3-astra': { label: 'GPT-6.3 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6.2-astra': { label: 'GPT-6.2 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6.2-sol': { label: 'GPT-6.2 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6-astra': { label: 'GPT-6 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6.1-sol': { label: 'GPT-6.1 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6.1-terra': { label: 'GPT-6.1 Terra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6-sol': { label: 'GPT-6 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-6-luna': { label: 'GPT-6 Luna', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.6-sol': { label: 'GPT-5.6 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.6-terra': { label: 'GPT-5.6 Terra', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.6-luna': { label: 'GPT-5.6 Luna', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.5': { label: 'GPT-5.5', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
-  'openai.gpt-5.4': { label: 'GPT-5.4', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses' },
+  'openai.gpt-6.3-astra': { label: 'GPT-6.3 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(8, 40, 0.4, 10) },
+  'openai.gpt-6.2-astra': { label: 'GPT-6.2 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(8, 40, 0.4, 10) },
+  'openai.gpt-6.2-sol': { label: 'GPT-6.2 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(2, 10, 0.1, 2.5) },
+  'openai.gpt-6-astra': { label: 'GPT-6 Astra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(10, 50, 1, 12.5) },
+  'openai.gpt-6.1-sol': { label: 'GPT-6.1 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(2, 10, 0.1, 2.5) },
+  'openai.gpt-6.1-terra': { label: 'GPT-6.1 Terra', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(1, 5, 0.05, 1.25) },
+  'openai.gpt-6-sol': { label: 'GPT-6 Sol', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(2, 10, 0.2, 2.5) },
+  'openai.gpt-6-luna': { label: 'GPT-6 Luna', ctx: 1050000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(0.1, 0.5, 0.01, 0.125) },
+  'openai.gpt-5.6-sol': { label: 'GPT-5.6 Sol', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(5, 30, 0.5, 6.25) },
+  'openai.gpt-5.6-terra': { label: 'GPT-5.6 Terra', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(2, 12, 0.2, 2.5) },
+  'openai.gpt-5.6-luna': { label: 'GPT-5.6 Luna', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(0.2, 1.2, 0.02, 0.25) },
+  'openai.gpt-5.5': { label: 'GPT-5.5', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(5, 30, 0.5), noGlobalPrice: true },
+  'openai.gpt-5.4': { label: 'GPT-5.4', ctx: 1000000, out: 128000, vision: true, reasoning: true, api: 'responses', price: _gptPrice(2.5, 15, 0.25), noGlobalPrice: true },
   'openai.gpt-oss-120b': { label: 'GPT-OSS 120B', ctx: 131072, out: 128000 },
   'openai.gpt-oss-20b': { label: 'GPT-OSS 20B', ctx: 131072, out: 128000 },
   'qwen.qwen3-32b': { label: 'Qwen3 32B', ctx: 131072, out: 16384 },
@@ -75,6 +123,11 @@ const KNOWN_MANTLE_ONLY: Record<string, { label: string; ctx: number; out: numbe
   'qwen.qwen3-coder-480b-a35b-instruct': { label: 'Qwen3 Coder 480B', ctx: 131072, out: 16384 },
   'qwen.qwen3-next-80b-a3b-instruct': { label: 'Qwen3 Next 80B', ctx: 131072, out: 16384 },
   'qwen.qwen3-vl-235b-a22b-instruct': { label: 'Qwen3 VL 235B', ctx: 131072, out: 16384, vision: true },
+  'xai.grok-4.7': { label: 'xAI Grok 4.7', ctx: 524288, vision: true, reasoning: true, price: { input: 2, output: 6, cache: { read: 0.5 } } },
+  'xai.grok-4.6': { label: 'xAI Grok 4.6', ctx: 500000, vision: true, reasoning: true, api: 'responses', price: { input: 2, output: 6, cache: { read: 0.5 } }, hidden: true }, // Mantle: us-west-2 only
+  'xai.grok-4.3': { label: 'xAI Grok 4.3', ctx: 1000000, vision: true, reasoning: true, api: 'responses', hidden: true },
+  'zai.glm-5.4': { label: 'Z.AI GLM 5.4', ctx: 1048576, out: 131072, vision: true, reasoning: true, price: { input: 1.4, output: 4.4, cache: { read: 0.26, write: 1.75 } } },
+  'zai.glm-5.3': { label: 'Z.AI GLM 5.3', ctx: 1048576, out: 131072, reasoning: true, price: { input: 1.68, output: 5.28, cache: { read: 0.312, write: 2.1 } } },
   'zai.glm-4.6': { label: 'GLM 4.6', ctx: 204800, out: 131072 },
 } as const;
 
@@ -329,6 +382,7 @@ export function bedrockModelsToDescriptions(
             id: modelId,
             description: `${variant.description}${modelMeta.isProfile ? ' (Bedrock Inference Profile)' : ' (Bedrock Foundation Model)'}`,
             label: `${modelMeta.isLegacy ? '🕰️ ' : '' /*🅰️*/}${!modelMeta.isProfile ? variant.label : _labelFromProfile(variant.label, modelId)}`,
+            ...(variant.chatPrice && { chatPrice: _priceForId(variant.chatPrice, modelId) }),
             parameterSpecs: [...(variant.parameterSpecs || []), bedrockAPIAnthropic], // NOTE: FILTER MUST ALLOW THIS PARAM TOO!
           }));
       }
@@ -373,11 +427,12 @@ export function bedrockModelsToDescriptions(
         label: `${isMantle || isConverseCapable ? symbolMantle : '🚧 '}${labelRepeatsProvider || knownBase ? '' : (modelMeta.provider + ' ')}${label}`,
         description: `${modelMeta.provider} model via ${apiLabel} API${modelMeta.isProfile ? ' (Bedrock Inference Profile)' : ' (Bedrock Foundation Model)'}`,
         // converse.maxTokensMaximum is the output cap on Amazon's own models, the context elsewhere: see the wire type
-        ...(knownBase ? { contextWindow: knownBase.ctx, maxCompletionTokens: knownBase.out }
+        ...(knownBase ? { contextWindow: knownBase.ctx, ...(knownBase.out && { maxCompletionTokens: knownBase.out }) }
           : modelMeta.provider === 'Amazon'
             ? { contextWindow: null, ...(modelMeta.converseMaxTokens ? { maxCompletionTokens: modelMeta.converseMaxTokens } : {}) }
             : { contextWindow: modelMeta.converseMaxTokens ?? null }),
         interfaces,
+        ..._knownPrice(knownBase, modelId),
         parameterSpecs: [isMantle ? bedrockAPIMantle : bedrockAPIConverse],
         hidden: !(isMantle || isConverseCapable), // show if mantle or converse-capable
       });
@@ -399,16 +454,17 @@ export function bedrockModelsToDescriptions(
     if (known?.vision) interfaces.push(LLM_IF_OAI_Vision);
     if (known?.reasoning) interfaces.push(LLM_IF_OAI_Reasoning);
     if (SYS0_TO_USR0_IDS.includes(mantleId)) interfaces.push(LLM_IF_HOTFIX_Sys0ToUsr0);
-    if (isResponsesOnly) interfaces.push(LLM_IF_NoTemperature); // GPT-5.x frontier reasoning models reject temperature ('Unsupported parameter') - same as on the OpenAI vendor
+    if (NO_TEMPERATURE_ID_PREFIXES.some(p => mantleId.startsWith(p))) interfaces.push(LLM_IF_NoTemperature);
     descriptions.push({
       id: mantleId,
       label: `${symbolMantle}${known?.label ?? labelForMantle(mantleId, provider)}${!known ? ' [?]' : isSnapshot ? ` (${mantleId.slice(-10)})` : ''}`,
       description: `${provider} model via OpenAI-Compatible ${isResponsesOnly ? 'Responses ' : ''}API on AWS Bedrock Mantle`,
       contextWindow: known?.ctx ?? 131072,
-      maxCompletionTokens: known?.out ?? 16384,
+      ...(!known ? { maxCompletionTokens: 16384 } : known.out ? { maxCompletionTokens: known.out } : {}),
       interfaces,
+      ..._knownPrice(known, mantleId),
       parameterSpecs: [isResponsesOnly ? bedrockAPIMantleResponses : bedrockAPIMantle],
-      hidden: !isResponsesOnly || isSnapshot, // show models with a curated API assignment; hide the rest (listed by Mantle, but unverified: some ids 400 with "isn't supported on this route", others are account-gated) and dated twins of a shown alias
+      hidden: !isResponsesOnly || isSnapshot || !!known?.hidden, // show models with a curated API assignment; hide the rest (listed by Mantle, but unverified: some ids 400 with "isn't supported on this route", others are account-gated) and dated twins of a shown alias
     });
   }
 
@@ -421,6 +477,11 @@ export function bedrockModelsToDescriptions(
 /** Find a KNOWN_MANTLE_ONLY entry: exact ID first, then with a trailing '-YYYY-MM-DD' snapshot suffix stripped (e.g. 'openai.gpt-5.4-2026-03-05' -> 'openai.gpt-5.4') */
 function _findKnownMantleModel(mantleId: string): typeof KNOWN_MANTLE_ONLY[string] | undefined {
   return KNOWN_MANTLE_ONLY[mantleId] ?? KNOWN_MANTLE_ONLY[mantleId.replace(/-\d{4}-\d{2}-\d{2}$/, '')];
+}
+
+function _knownPrice(known: typeof KNOWN_MANTLE_ONLY[string] | undefined, modelId: string): Pick<ModelDescriptionSchema, 'chatPrice'> {
+  if (!known?.price || (known.noGlobalPrice && modelId.startsWith('global.'))) return {};
+  return { chatPrice: _priceForId(known.price, modelId) };
 }
 
 function _isKnownMantleResponses(modelId: string): boolean {

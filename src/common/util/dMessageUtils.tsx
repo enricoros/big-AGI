@@ -433,6 +433,7 @@ export function prettyTokenStopReason(reason: DMessageGenerator['tokenStopReason
 
 
 const oaiORegex = /gpt-[3-9](?:o|\.\d+)?(?:-|$)|gpt-audio|o[1345]-|osb-|chatgpt-[45]o?|gpt-5-chat|computer-use-/;
+const bedrockRegionRegex = /^(?:apac|au|ca|eu|global|in|jp|us|us-gov)\.(?=[a-z\d]+\.)/; // 'us.' of an inference profile, before the provider
 const geminiRegex = /gemini-|gemma-|learnlm-|deep-research-|antigravity-|nano-banana-/;
 // families that many hosts serve, matched on the name after the host's path; 'muse-' without a path has its own rule
 const openFamilyRegex = /^(?:deepseek-(?:v[4-9]|flash)|glm-|hy\d|inkling|k\d|kimi-|laguna-|minimax-|muse-|(?:nvidia-)?nemotron-|qwen|step-\d|codestral|devstral-|magistral-|ministral-|mistral-(?!large)|voxtral-|sonar$)/i;
@@ -505,9 +506,13 @@ export function prettyShortChatModelName(model: string | undefined): string {
   // [LocalAI?]
   if (model.endsWith('.bin')) return model.slice(0, -4);
   // [Open-weight families] on their own vendor and on every host; ':' is Ollama's, below
-  const hostedName = model.slice(model.lastIndexOf('/') + 1).replace(/^(?:alibaba-|zai-|(?:moonshotai|qwen|zai)\.)/, '');
+  const hostedName = model.slice(model.lastIndexOf('/') + 1)
+    .replace(bedrockRegionRegex, '')
+    .replace(/^(?:alibaba-|zai-|(?:moonshotai|qwen|zai)\.)/, '');
   if (openFamilyRegex.test(hostedName) && !model.includes(':') && !model.startsWith('muse-'))
     return _prettyOpenFamilyModelName(hostedName);
+  // [Amazon] 'global.amazon.ergo-1.0'
+  if (hostedName.startsWith('amazon.ergo-')) return hostedName.replace('amazon.ergo-', 'Ergo ');
   // [Anthropic]
   const prettyAnthropic = _prettyAnthropicModelName(model);
   if (prettyAnthropic) return prettyAnthropic;
@@ -548,6 +553,8 @@ export function prettyShortChatModelName(model: string | undefined): string {
   if (model.includes('grok-')) {
     if (['grok-code', 'grok-build', 'grok-4', 'grok-3', 'grok-2'].some(m => model.includes(m))) {
       return model
+        .replace(bedrockRegionRegex, '')
+        .replace(/^xai\./, '')
         .replace('xai-', '')
         .replace('-beta', '')
         .replace('-non-reasoning', '')

@@ -43,7 +43,7 @@ Native OpenAI models carry `LLM_IF_OAI_Responses` and go to `/v1/responses` (`op
 - The parser sends each reason as an `input-transform` notice at the end of the reply, the notice Anthropic's dropped thinking blocks use, with the item ids: for every model, since it is also how a history rebuilt wrong shows. Two captures back it in the replay test; the protocol lab prints the vendor's list and the notice for a live turn 2 (`chain ... --live`).
 - Consequence: after a family switch the model sees only the visible transcript. Facts that lived only in reasoning are gone, and the model may invent them (5.6 Sol produced a made-up code instead of saying it had none). This applies to model switches mid-chat and to mixed-family Beam rays. AIX has no family gate; the send-side lever is the Reasoning row of the AI content policies.
 - Behavioral check (a code planted only in reasoning, then asked for): it worked on GPT-5.6; on GPT-6.x it is inconclusive, since same-model controls also answer NONE. Usage is no check on gpt-5.2: replayed items add no measurable input tokens there.
-- Every OpenAI-compatible Responses service (native, Azure, Bedrock Mantle) shares the `openai` namespace, so a handle from one is replayed to another. Cross-organization and cross-provider replay is untested.
+- Every OpenAI-compatible Responses service (native, Azure, Bedrock Mantle) shares the `openai` namespace, so a handle from one is replayed to another. Grok on Mantle breaks on it: its reasoning items 400 at OpenAI (`invalid_encrypted_content`), and OpenAI's 400 on Grok 4.6 (`invalid encrypted reasoning`), while Grok 4.3 and Gemma 4 accept them. Cross-organization replay, Azure, and GPT on Mantle are untested.
 
 ## Chat Completions
 
@@ -62,7 +62,7 @@ The native definitions route GPT-5.x, GPT-6 and 6.1 over Responses. On Chat Comp
 ## Bedrock
 
 - Mantle lists GPT-5.4 through GPT-6.3 Astra in us-east-1, GPT-5.4 and GPT-5.5 also under dated ids. AWS also lists GPT-5.4 and later as bedrock-runtime foundation models with `us.`/`global.` profiles.
-- `KNOWN_MANTLE_ONLY` gives each curated id its label, sizes and reasoning, for the bare id (Mantle Responses route) and for its `us.`/`global.` profiles, which go through Converse: Mantle serves no geo or global ids, and bedrock-runtime `/openai/v1` (Responses on profile ids, per the cards) is not wired. A dated id is hidden behind its alias, which carries the profiles.
+- `KNOWN_MANTLE_ONLY` gives each curated id its label, sizes, price and reasoning, for the bare id (Mantle Responses route) and for its `us.`/`global.` profiles, which go through Converse: Mantle serves no geo or global ids, and bedrock-runtime `/openai/v1` (Responses on profile ids, per the cards) is not wired. A dated id is hidden behind its alias, which carries the profiles.
 - Our API key and IAM keys get 401 `access_denied` (Mantle) and 403 (Converse) on every GPT-5.4+ id, so these routes are not live-verified here.
 
 ## Shipped, not adopted
