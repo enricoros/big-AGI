@@ -170,6 +170,7 @@ const _sakanaKnownModels = llmsDefineManualMappings([
     parameterSpecs: _fuguParamSpecs,
     chatPrice: _fuguMaxV1Price,
     pubDate: '20260911',
+    hidden: true,
   },
   {
     idPrefix: 'fugu-ultra-v1.1',
@@ -180,6 +181,7 @@ const _sakanaKnownModels = llmsDefineManualMappings([
     parameterSpecs: _fuguParamSpecs,
     chatPrice: _fuguUltraPrice,
     pubDate: '20260722',
+    hidden: true,
   },
   {
     idPrefix: 'fugu-ultra-v1.0',
@@ -190,6 +192,7 @@ const _sakanaKnownModels = llmsDefineManualMappings([
     parameterSpecs: _fuguParamSpecs,
     chatPrice: _fuguUltraPrice,
     pubDate: '20260615',
+    hidden: true,
   },
   {
     idPrefix: 'fugu-ultra-20260615',
