@@ -29,14 +29,16 @@ import { wireOpenrouterCreditsOutputSchema, wireOpenrouterKeyOutputSchema, wireO
  * keys       OPENROUTER_API_KEY, OPENROUTER_LIMITED_KEY. None that cannot pay: the listing checker fakes /v1/key and /v1/credits
  * list       every creator's models, described by OpenRouter. We curate no rows: this file decides what shows, the order, the
  *            price shape and which creator row a model inherits from. Each run: new creators into orModelFamilyOrder, prefixes
- *            that match nothing out of orOldModelIDs. What the list gets wrong is noted where the parser corrects it
- * lookups    the creator's prefix picks a branch. The id loses that prefix and ':free' ('~' aliases go by alias_target.slug)
- *            and goes to llmOrt<Vendor>Lookup in the creator's file, which returns pubDate, interfaces and params through that
- *            file's _ORT_*_ALLOWLIST sets; _mergeLookup adds what is missing. Anthropic matches by sorted tokens, dots as
- *            dashes, without the date, and '-fast' (a resold priority tier) as its base; Gemini exact, else the first unlinked
- *            row with that prefix; OpenAI through ortOaiRefMap (a rename, or null, which drops the model), symLink, then the
- *            tiered-id inference; xAI and Moonshot through a small ref map; Sakana through the versions its unversioned ids
- *            are pinned to (_ortSakPinned), else exact, then '.0', then symLink; Meta exact, the open weights, then the oldest
+ *            that match nothing out of orOldModelIDs. What the list gets wrong is noted where the parser corrects it. A price is
+ *            the cheapest endpoint's, field for field: routing can bill more (Mistral 5 lists its contributor tier; our key
+ *            is billed the zdr one). /v1/models/<id>/endpoints has them all
+ * lookups    the creator's prefix picks a branch. The id loses that prefix, ':free' and ':tee' ('~' aliases go by
+ *            alias_target.slug) and goes to llmOrt<Vendor>Lookup in the creator's file, which returns pubDate, interfaces and
+ *            params through that file's _ORT_*_ALLOWLIST sets; _mergeLookup adds what is missing. Anthropic matches by sorted
+ *            tokens, dots as dashes, without the date, and '-fast' (a resold priority tier) as its base; Gemini exact, else
+ *            the first unlinked row with that prefix; OpenAI through ortOaiRefMap (a rename, or null, which drops the model),
+ *            symLink, then the tiered-id inference; xAI and Moonshot through a small ref map; Sakana through the versions its
+ *            unversioned ids are pinned to (_ortSakPinned), else exact, then '.0', then symLink; Meta exact, the open weights, then the oldest
  *            Standard of a bare line; Z.ai exact. DeepSeek has none, Mistral Large 4 a fixed ladder
  * breaks     a slug spelled unlike the creator's id (fix it in the creator's ref map); a creator row removed (it stays, hidden
  *            and deny-listed there, while OpenRouter lists the id); a param missing from the creator's allowlist. A miss is
@@ -275,9 +277,9 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
   ] as const;
 
   // -- Vendor parameter & interface inheritance --
-  // the creator's id: without the prefix and ':free'. Not every suffix: the ref maps deny variants by the full id
-  // ('gpt-4o:extended': null in openai.models.ts), and stripping it would un-deny them
-  const llmRef = modelIdUnaliased.replace(/^[^/]+\//, '').replace(/:free$/, '');
+  // the creator's id: without the prefix, ':free' and ':tee' (the same weights on confidential-computing hosts: Kimi K3 and
+  // K3.1 Pro honor the creator's levels there). Not every suffix: a ref map can deny a variant by its full id
+  const llmRef = modelIdUnaliased.replace(/^[^/]+\//, '').replace(/:(free|tee)$/, '');
   let pubDate: string | undefined;
 
   const _mergeLookup = (lookup: OrtVendorLookupResult | undefined) => {

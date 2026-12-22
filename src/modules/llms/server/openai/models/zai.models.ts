@@ -466,7 +466,7 @@ const _ORT_ZAI_ON_OFF_IDS: ReadonlySet<string> = new Set([
  * Lookup for OpenRouter: match an OR Z.ai model ID to a known hardcoded GLM model.
  * OR's `reasoning.supported_efforts` is wrong for GLM (reports [xhigh, high] where the ladder is none/high/max), so
  * the native spec travels; the OR parser subtracts 'none' on mandatory-reasoning models.
- * @param orModelName - The model name after stripping 'z-ai/' and the ':free' suffix (e.g. 'glm-5.2')
+ * @param orModelName - The model name after stripping 'z-ai/' and the ':free' or ':tee' suffix (e.g. 'glm-5.2')
  */
 export function llmOrtZaiLookup(orModelName: string): OrtVendorLookupResult | undefined {
 
