@@ -13,7 +13,7 @@
 // [Bedrock, 2026-08-17] Live-verified in us-east-1 with a long-term Bearer key (all three listings 200):
 // 65 on-demand foundation models, 69 SYSTEM_DEFINED inference profiles, 55 Mantle ids.
 // - Anthropic coverage is complete: every served 'anthropic.*' id resolves through llmBedrockFindAnthropicModel
-//   (fable-5-2/5-1/5, opus-5-5/5/4-8/4-7/4-6/4-5, sonnet-5-5/5/4-6/4-5, haiku-5-5/4-5, opus-4-1; sonnet-4-5 and opus-4-1 LEGACY).
+//   (fable-5-2/5-1/5, opus-5-6/5-5/5/4-8/4-7/4-6/4-5, sonnet-5-6/5-5/5/4-6/4-5, haiku-5-5/4-5, opus-4-1; opus-4-5, sonnet-4-5 and opus-4-1 LEGACY).
 //   The us. profiles of claude-3-haiku and claude-3-sonnet are still listed ACTIVE but invoke 404s 'end of its life' (0-day path, hidden).
 //   Mythos 5/5.1/5.2 are not listed. Invoke 403s 'not available for this account' on every id newer than opus-4-6 / sonnet-4-6.
 // - Mantle also lists 7 undated 'anthropic.*' aliases, but they answer NEITHER OpenAI route ("does not support
@@ -537,6 +537,7 @@ function _bedrockModelSort(a: ModelDescriptionSchema, b: ModelDescriptionSchema,
 
   // --- Anthropic: family > class > variant > region ---
   const familyPrecedence: string[][] = [
+    ['-fable-5-6', '-mythos-5-6', '-opus-5-6', '-sonnet-5-6', '-haiku-5-6'], // Claude 5.6 gen
     ['-fable-5-5', '-mythos-5-5', '-opus-5-5', '-sonnet-5-5', '-haiku-5-5'], // Claude 5.5 gen
     ['-fable-5-2', '-mythos-5-2', '-opus-5-2', '-sonnet-5-2', '-haiku-5-2'], // Claude 5.2 gen
     ['-fable-5-1', '-mythos-5-1', '-opus-5-1', '-sonnet-5-1', '-haiku-5-1'], // Claude 5.1 gen

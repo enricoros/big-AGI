@@ -85,7 +85,8 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
   // the forced choice; the hint keeps the call rate of the single-tool callers at forced level (mirrors the native Anthropic adapter).
   // This one condition drives both the hint and _toOpenAIToolChoice.
   // [OpenRouter] every model: whether a forced call is accepted depends on the upstream provider, and OR relays its 400
-  //   (Anthropic Fable/Mythos 5.x, Opus 5.5, Sonnet 5.5: 'tool_choice: type "tool" and "any" are not supported for this model.';
+  //   (Anthropic Fable/Mythos 5.x, Opus and Sonnet 5.5: 'tool_choice: type "tool" and "any" are not supported for this model.';
+  //   Opus and Sonnet 5.6: 'This model does not support forced tool use. Use automatic tool choice.';
   //   the Muse models served by Meta: 'only "auto" is supported')
   // [Moonshot, 2026-08-17] 'required' 400s while thinking is on (k2.5/k2.6/k2.7-code, probed); K3 and thinking-off requests accept it
   // [Mistral, 2026-11-09, hypothesis: forcing constrains the call, not the content before it] 'required' and 'any' are accepted, but

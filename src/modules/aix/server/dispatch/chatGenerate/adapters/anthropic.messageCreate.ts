@@ -80,8 +80,8 @@ export function aixAnthropicHostedFeatures(model: AixAPI_Model, chatGenerate: Ai
     // Claude API: every thinking request. Bedrock takes the flag per model deployment (probed: 'invalid beta flag' on Opus 4.5; accepted on
     // Opus/Sonnet 4.6 and Haiku 4.5, where the response then carries input_transformations) and 400s block_binding without it, so there it
     // is sent only to the models that run the prefix check on Bedrock.
-    // [Bedrock, 2026-11-09, hypothesis: Fable/Mythos 5.2 take the flag and 400 an edited history without it - both documented, neither probed: our account 403s on these models]
-    enableThinkingBindingControls: target === 'anthropic' || /claude-(fable|mythos)-5-2/.test(model.id),
+    // [Bedrock, 2026-12-21, hypothesis: Fable/Mythos 5.2 and Opus/Sonnet 5.6 take the flag and 400 an edited history without it - both documented, neither probed: our account 403s on these models]
+    enableThinkingBindingControls: target === 'anthropic' || /claude-(?:(?:fable|mythos)-5-2|(?:opus|sonnet)-5-6)/.test(model.id),
     modelIdForPerModelFeatures: model.id,
   };
 }
@@ -222,7 +222,7 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
   }
 
   // [Anthropic] Thinking and tool-choice constraints by family, newest first (all probed live):
-  //   Fable/Mythos 5.x, Opus 5.5        adaptive only, always on: 'disabled' 400; forced tool_choice ('any'/'tool') 400
+  //   Fable/Mythos 5.x, Opus 5.5 / 5.6, Sonnet 5.6   adaptive only, always on: 'disabled' and 'between_tools' 400; forced tool_choice ('any'/'tool') 400
   //   Sonnet 5.5                        adaptive only; on by default; off is 'between_tools' ('disabled' 400) at effort <= high only (clamped below); forced tool_choice 400
   //   Opus 5, Haiku 5.5                 adaptive only; on by default; 'disabled' OK at effort <= high only (xhigh/max 400, clamped below) - the Thinking switch;
   //                                     Haiku 5.5 also 400s 'between_tools', and takes forced tool_choice (the reply skips thinking)
@@ -230,13 +230,13 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
   //   4.6                               adaptive + deprecated budgets; off by default; 'disabled' OK
   //   4.5 and earlier                   extended thinking only (budget_tokens); 'adaptive' 400
   // From 4.7 up, temperature != 1, top_p, top_k and assistant prefill are 400 in any thinking mode.
-  // Forward-compatible: every Fable/Mythos/Opus 5.x is assumed always-on, with Opus 5 itself carved out (bare id, or dated / Bedrock '-vN:M' suffixed);
-  // every Sonnet 5.x is assumed to turn thinking off with 'between_tools', with Sonnet 5 itself carved out the same way;
+  // Forward-compatible: every Fable/Mythos/Opus/Sonnet 5.x is assumed always-on, with three carved out: Opus 5 and Sonnet 5 themselves
+  // (bare id, or dated / Bedrock '-vN:M' suffixed), and Sonnet 5.5, the one model that turns thinking off with 'between_tools';
   // every Haiku 5.x is assumed to take 'disabled' at effort <= high only, as Opus 5.
   const isOpus5Base = /claude-opus-5(?:-\d{8})?(?:-v\d+(?::\d+)?)?$/.test(model.id);
   const isSonnet5Base = /claude-sonnet-5(?:-\d{8})?(?:-v\d+(?::\d+)?)?$/.test(model.id);
-  const hotFixAdaptiveThinkingOnlyModel = !isOpus5Base && /claude-(fable|mythos|opus)-5/.test(model.id); // 'disabled' and budgets both coerced to adaptive
-  const hotFixThinkingOffIsBetweenTools = !isSonnet5Base && /claude-sonnet-5/.test(model.id); // 'disabled' sent as 'between_tools'
+  const hotFixThinkingOffIsBetweenTools = /claude-sonnet-5-5(?!\d)/.test(model.id); // 'disabled' sent as 'between_tools'
+  const hotFixAdaptiveThinkingOnlyModel = !isOpus5Base && !isSonnet5Base && !hotFixThinkingOffIsBetweenTools && /claude-(fable|mythos|opus|sonnet)-5/.test(model.id); // 'disabled' and budgets both coerced to adaptive
   const hotFixThinkingOffCapsEffort = isOpus5Base || /claude-haiku-5/.test(model.id); // 'disabled' legal at effort <= 'high' only
   const hotFixNoBudgetTokensModel = /claude-(fable|mythos|opus|sonnet|haiku)-5|claude-(opus|sonnet)-4-[78]/.test(model.id); // budgets coerced to adaptive
   const hotFixNoForcedToolUse = hotFixAdaptiveThinkingOnlyModel || hotFixThinkingOffIsBetweenTools;
@@ -276,7 +276,7 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
       };
       delete payload.temperature;
     } else {
-      // Sonnet 5.5+: 'disabled' 400s - 'between_tools' is the lowest setting (no up-front thinking; progress updates between tool calls still arrive as thinking)
+      // Sonnet 5.5: 'disabled' 400s - 'between_tools' is the lowest setting (no up-front thinking; progress updates between tool calls still arrive as thinking)
       payload.thinking = hotFixThinkingOffIsBetweenTools ? { type: 'between_tools' } : { type: 'disabled' };
       // NOTE: with thinking disabled, we can still use temperature, so we don't delete it
       //       see the note on llms.parameters.ts: 'llmVndAntThinkingBudget'
@@ -284,15 +284,15 @@ export function aixToAnthropicMessageCreate(target: AixAnthropicTarget, model: A
   }
 
   // [Anthropic, 2026-09-01] Preserved thinking: on Fable 5.1+ a replayed thinking block is valid only against the unchanged
-  // system/tools/history prefix, and after any edit (routine here: edits, deletes, persona/tool changes) new accounts 400, and every account on Fable/Mythos 5.2.
+  // system/tools/history prefix, and after any edit (routine here: edits, deletes, persona/tool changes) new accounts 400, and every account on Fable/Mythos 5.2 and Opus/Sonnet 5.6.
   // 'drop_block' drops the stale blocks instead (accepted on every model, probed); the parser relays the drops as 'vnt' void-notice particles.
   // Not on 'between_tools' (400 'Extra inputs'): there, and on Haiku 5.x 'disabled', earlier turns' thinking is stripped instead (below).
   if (hostedFeatures.enableThinkingBindingControls && (payload.thinking?.type === 'adaptive' || payload.thinking?.type === 'enabled'))
     payload.thinking.block_binding = { prefix_mismatch_behavior: 'drop_block' };
-  // TODO: a caller that omits the thinking param sends no thinking, so no drop_block, and its second turn 400s on Fable 5.2
+  // TODO: a caller that omits the thinking param sends no thinking, so no drop_block, and its second turn 400s on Fable 5.2, Opus 5.6 and Sonnet 5.6
   // (no app path omits it today)
 
-  // [Anthropic, 2026-11-05, hypothesis: the 400 is documented, not reproduced - our key predates the cutoff] Haiku 5.x 'disabled' (or unset, with forced tools) and Sonnet 5.x 'between_tools' take no block_binding, yet replayed blocks
+  // [Anthropic, 2026-11-05, hypothesis: the 400 is documented, not reproduced - our key predates the cutoff] Haiku 5.x 'disabled' (or unset, with forced tools) and Sonnet 5.5 'between_tools' take no block_binding, yet replayed blocks
   // still face the prefix check: a 400 on accounts created on or after 2026-08-31 after any prefix change (routine here: the system prompt's
   // date rolling after a pause, edits, tool changes). Strip earlier turns' thinking, the documented remedy; a tool loop in progress keeps its own, as required.
   if (payload.thinking?.type === 'between_tools' || (/claude-haiku-5/.test(model.id) && (payload.thinking?.type === 'disabled' || (!payload.thinking && areToolCallsRequired))))

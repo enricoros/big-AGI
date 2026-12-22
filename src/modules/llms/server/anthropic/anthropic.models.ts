@@ -11,52 +11,52 @@ import { formatPubDate, llmDevCheckModels_DEV, llmsDefineModels } from '../model
 
 /* <lineup>
  * Fable        5 -> 5.1 -> 5.2                   classifiers refuse (stop_reason 'refusal'); 30-day retention required, no ZDR
- * Mythos       5 -> 5.1 -> 5.2                   Fable's twin for approved organizations only: 404 elsewhere, not on OpenRouter
- * Opus         4.1 -> 4.5 -> 4.6 -> 4.7 -> 4.8 -> 5 -> 5.5
- * Sonnet       4.5 -> 4.6 -> 5 -> 5.5
+ * Mythos       5 -> 5.1 -> 5.2                   Fable's twin for approved organizations only: 404 elsewhere; listed on OpenRouter, 404 too
+ * Opus         4.1 -> 4.5 -> 4.6 -> 4.7 -> 4.8 -> 5 -> 5.5 -> 5.6
+ * Sonnet       4.5 -> 4.6 -> 5 -> 5.5 -> 5.6
  * Haiku        4.5 -> 5.5
  * Gone         Claude 2, 3, 3.5, 3.7 and 4; Sonnet 4 and 3 Haiku are gone from Bedrock too
  *
  * Retired      Sonnet 4.5, which Bedrock and OpenRouter serve, and Opus 4.1, which Bedrock and Vertex AI serve: hidden rows
- * Fable, Mythos, Opus 5.5   think always: 'disabled' and budget_tokens 400
+ * 5.6          the thinking summary arrives whole, once the thinking ends; Opus 5.6 requires 30-day retention, as Fable
+ * Fable, Mythos, Opus 5.5 and 5.6, Sonnet 5.6   think always: 'disabled', 'between_tools' and budget_tokens 400
  * Opus 5, Sonnet 5.5, Haiku 5.5   think by default: one row with a Thinking switch, off at effort 'high' or below only.
  *              Sonnet 5.5 turns it off with 'between_tools', as 'disabled' 400s there
  * Sonnet 5, 4.6 to 4.8   a row without thinking, and an (Adaptive) variant
  * 4.7 and up   adaptive thinking only; the larger tokenizer (tokens.approximate.ts), Haiku 5.5 counts 1.3-1.6x Haiku 4.5
  * 4.6 and up   dynamic web tools and the Code Sandbox (ANT_TOOLS_DYNAMIC); ids without a date
  * 4.5, 4.1     thinking by budget, in a (Thinking) variant; effort on Opus 4.5 only
- * Effort       the default is 'high' on Fable, Opus 5 and Sonnet 5.5, 'medium' on Opus 5.5 and Haiku 5.5
- * Fast mode    fast_2x on Fable and Mythos 5.2, Opus 5.5, and Opus 5 by waitlist. Opus 4.7 and 4.8 refuse speed 'fast'; Opus 4.6
- *              takes it and runs at standard speed and price
- * Caching      a prompt caches from 512 tokens on Fable, Opus 5 and up, Sonnet 5.5, Haiku 5.5; from 1,024 on Sonnet 5, Opus 4.8
+ * Effort       the default is 'high' on Fable, Opus 5 and Sonnet 5.5, 'medium' on Opus 5.5 and 5.6, Sonnet 5.6 and Haiku 5.5
+ * Fast mode    fast_2x on Fable and Mythos 5.2, Opus 5.5, and Opus 5 by waitlist. Opus 5.6 has it on Google Cloud only: here it
+ *              refuses speed 'fast', as Sonnet 5.6, Opus 4.7 and 4.8 do; Opus 4.6 takes it and runs at standard speed and price
+ * Caching      a prompt caches from 512 tokens on Fable, Opus 5 and up, Sonnet 5.5 and up, Haiku 5.5; from 1,024 on Sonnet 5, Opus 4.8
  * </lineup> */
 
 /* <upkeep>
- * sources    platform.claude.com/docs/en/<page>.md: release-notes/overview, about-claude/models/overview, about-claude/pricing,
- *            about-claude/model-deprecations, and the feature pages they link: models/whats-new-*, build-with-claude/{effort,
- *            thinking,extended-thinking}, thinking-troubleshooting#supported-models (thinking and effort per model),
- *            agents-and-tools/tool-use/tool-reference. Without .md if it fails; claude.com/pricing. pubDate is the release-note
- *            heading; the deprecations page confirms it, as an active model retires tentatively at launch + 1 year
+ * sources    platform.claude.com/docs/en/<page>.md: release-notes/overview, about-claude/{models/overview,pricing,model-deprecations},
+ *            models/<model>/{overview,whats-new-<model>,migration-guide} (as opus-5-6), build-with-claude/{effort,thinking,fast-mode,
+ *            preserved-thinking}, agents-and-tools/tool-use/tool-reference. Without .md if it fails; claude.com/pricing. pubDate is
+ *            the release-note heading; the deprecations page confirms it, as an active model retires tentatively at launch + 1 year
  * schema     github.com/anthropics/anthropic-sdk-typescript, the files named in anthropic.wiretypes.ts
  * keys       ANTHROPIC_API_KEY, of an account older than 2026-08-31: the replay rules of newer accounts do not show on it.
  *            OPENROUTER_API_KEY. BEDROCK_BEARER_TOKEN, or BEDROCK_ACCESS_KEY_ID and BEDROCK_SECRET_ACCESS_KEY: 403 on every
  *            Claude above 4.6
- * list       GET /v1/models, with x-api-key and anthropic-version: 2023-06-01: limits, effort levels, thinking types and server
- *            tools per model. Its limits override our rows (llmsAntFuseModelKnowledge); the DEV check
- *            (llmsAntValidateModelDefs_DEV) prints the ids, limits and levels that differ. created_at can precede the
- *            announcement by days
+ * list       GET /v1/models, with x-api-key and anthropic-version: 2023-06-01: limits, effort levels, thinking types, server tools
+ *            and lifecycle per model. Its limits override our rows (llmsAntFuseModelKnowledge); the DEV check
+ *            (llmsAntValidateModelDefs_DEV) prints the ids, limits and levels that differ, and a deprecation until the row's
+ *            description gives its date. created_at can precede the announcement by days
  * alive      1 token. Mythos 404s without access; a Bedrock 403 'not available for this account' means that the model exists
- * probe      temperature 1 passes from 4.7 up, top_p 0.99 on Haiku 5.5: test sampling with other values. On a new model, probe
- *            the thinking types and forced tool_choice, as the adapter's id regexes assume them per family. count_tokens
- *            compares tokenizers
+ * probe      temperature 1 passes from 4.7 up, top_p 0.99 on Haiku 5.5 and the 5.6 models: test sampling with other values. On a
+ *            new model, probe the thinking types and forced tool_choice, as the adapter's id regexes assume them per family.
+ *            count_tokens compares tokenizers. Effort needs a hard prompt: on an easy one Opus 5.6 does not think below 'high'
  * remove     ids that our key does not list stay in ignoreStale (llmsAntValidateModelDefs_DEV): Mythos, and the retired rows
- * followers  Bedrock (llmBedrockFindAnthropicModel and the lists below); OpenRouter (llmOrtAntLookup_ThinkingVariants, the
- *            'anthropic/' branch of openrouter.models.ts); Auto picks; the id regexes of anthropic.messageCreate.ts; the
- *            fast-mode models on `speed` in anthropic.wiretypes.ts; _CLAUDE_NEW_TOKENIZER_RE; _prettyAnthropicModelName; the
- *            models named on llmVndAntThinkingBudget in llms.parameters.ts
+ * followers  Bedrock (llmBedrockFindAnthropicModel and the lists below; familyPrecedence in bedrock.models.ts); OpenRouter
+ *            (llmOrtAntLookup_ThinkingVariants, the 'anthropic/' branch of openrouter.models.ts); Auto picks; the id regexes of
+ *            anthropic.messageCreate.ts and the models of its test; the fast-mode models on `speed` in anthropic.wiretypes.ts;
+ *            _CLAUDE_NEW_TOKENIZER_RE; _prettyAnthropicModelName; the models named on llmVndAntThinkingBudget in llms.parameters.ts
  * tools      protocol lab on a new model: `chain anthropic-messages reason --model <id> --live`. `search` sends no thinking,
- *            so no drop_block, and turn 2 400s on Fable 5.2; Fable 5.2 refuses `kitchen-sink` (reasoning_extraction).
- *            tools/develop/aix-anthropic-eviscerate probes the hosted tools
+ *            so no drop_block, and turn 2 400s on Fable 5.2 and the 5.6 models; Fable 5.2 and Sonnet 5.6 can refuse
+ *            `kitchen-sink` (reasoning_extraction). tools/develop/aix-anthropic-eviscerate probes the hosted tools
  * </upkeep> */
 
 
@@ -165,7 +165,7 @@ const _hardcodedAnthropicThinkingVariants: ModelVariantMap & { [id: string]: { i
   'claude-opus-4-5-20251101': {
     idVariant: 'thinking',
     label: 'Claude Opus 4.5 (Thinking)',
-    description: 'Claude Opus 4.5 with extended thinking mode for complex reasoning and agentic workflows',
+    description: 'Claude Opus 4.5 with extended thinking mode for complex reasoning and agentic workflows. Deprecated: retires 2027-01-22.',
     interfaces: [...IF_4_R, LLM_IF_ANT_ToolsSearch],
     parameterSpecs: [
       { paramId: 'llmVndAntThinkingBudget' },
@@ -238,6 +238,30 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
   /// Claude 5
 
   {
+    id: 'claude-opus-5-6',
+    label: 'Claude Opus 5.6',
+    pubDate: '20261221',
+    description: 'For long-running agentic coding and knowledge work',
+    contextWindow: 1_000_000,
+    maxCompletionTokens: 128000,
+    interfaces: [...IF_47_R, LLM_IF_ANT_ToolsSearch],
+    parameterSpecs: _chatParams(ANT_EFFORT_47, 'adaptive'),
+    chatPrice: { input: 4, output: 20, cache: { read: 0.20, write: 5, duration: 300 }, tools: ANT_PRICE_TOOLS },
+    benchmark: { cbaElo: 1504 + 2 }, // no row on the board: claude-opus-5-5 + 2
+  },
+  {
+    id: 'claude-sonnet-5-6',
+    label: 'Claude Sonnet 5.6',
+    pubDate: '20261221',
+    description: 'Best combination of speed and intelligence',
+    contextWindow: 1_000_000,
+    maxCompletionTokens: 128000,
+    interfaces: [...IF_47_R, LLM_IF_ANT_ToolsSearch],
+    parameterSpecs: _chatParams(ANT_EFFORT_47, 'adaptive'),
+    chatPrice: { input: 2, output: 10, cache: { read: 0.10, write: 2.50, duration: 300 }, tools: ANT_PRICE_TOOLS },
+    benchmark: { cbaElo: 1473 + 2 }, // no row on the board: claude-sonnet-5-5 + 2
+  },
+  {
     id: 'claude-fable-5-2',
     label: 'Claude Fable 5.2',
     pubDate: '20261109',
@@ -287,7 +311,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     id: 'claude-sonnet-5-5',
     label: 'Claude Sonnet 5.5',
     pubDate: '20260928',
-    description: 'Best combination of speed and intelligence',
+    description: 'Previous Sonnet model, the last that can turn thinking off',
     contextWindow: 1_000_000,
     maxCompletionTokens: 128000,
     interfaces: [...IF_47_R, LLM_IF_ANT_ToolsSearch],
@@ -299,7 +323,7 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     id: 'claude-opus-5-5',
     label: 'Claude Opus 5.5',
     pubDate: '20260922',
-    description: 'For long-running agentic coding and knowledge work',
+    description: 'Previous Opus model, with fast mode and without the data retention requirement of Opus 5.6',
     contextWindow: 1_000_000,
     maxCompletionTokens: 128000,
     interfaces: [...IF_47_R, LLM_IF_ANT_ToolsSearch],
@@ -433,11 +457,12 @@ export const hardcodedAnthropicModels = llmsDefineModels<_AnthropicModelDef>()([
     chatPrice: { input: 3, output: 15, cache: { read: 0.30, write: 3.75, duration: 300 }, tools: ANT_PRICE_TOOLS },
     benchmark: { cbaElo: 1472 }, // claude-sonnet-4-6
   },
+  // 2027-01-22: retired on the Claude API. Then a hidden row, as Bedrock serves it until 2027-05-23
   {
     id: 'claude-opus-4-5-20251101',
     label: 'Claude Opus 4.5',
     pubDate: '20251124',
-    description: 'Previous most intelligent model with advanced reasoning for complex agentic workflows',
+    description: 'Previous Opus model with advanced reasoning for complex agentic workflows. Deprecated: retires 2027-01-22.',
     contextWindow: 200000,
     maxCompletionTokens: 64000,
     interfaces: [...IF_4, LLM_IF_ANT_ToolsSearch],
@@ -512,6 +537,7 @@ export namespace AnthropicWire_API_Models_List {
   });
 
   const _Capabilities_schema = z.object({
+    async_tools: _Supported_schema.nullish(), // a tool_result may be sent later, with status 'running' first
     batch: _Supported_schema.nullish(),
     citations: _Supported_schema.nullish(),
     code_execution: _Supported_schema.nullish(),
@@ -544,6 +570,7 @@ export namespace AnthropicWire_API_Models_List {
         enabled: _Supported_schema.nullish(),
         adaptive: _Supported_schema.nullish(),
         disabled: _Supported_schema.nullish(), // false on Sonnet 5.5, which turns thinking off with 'between_tools'
+        between_tools: _Supported_schema.nullish(), // true on Sonnet 5.5 only
       }).nullish(),
     }).nullish(),
   });
@@ -559,6 +586,9 @@ export namespace AnthropicWire_API_Models_List {
     max_input_tokens: z.number().nullish(),
     max_tokens: z.number().nullish(),
     capabilities: _Capabilities_schema.nullish(),
+    lifecycle: z.string().nullish(), // 'active' | 'deprecated'; a retired model is not listed
+    deprecated_at: z.string().nullish(),
+    retires_at: z.string().nullish(), // on the Claude API; set once deprecated
   });
 
   export const Response_schema = z.object({
@@ -598,7 +628,7 @@ function _llmsAntCheckInfSpeedTiers_DEV(): void {
 
 /**
  * DEV: Compares API-provided values against hardcoded definitions:
- * - maxCompletionTokens, contextWindow, and effort enumValues.
+ * - lifecycle, maxCompletionTokens, contextWindow, and effort enumValues.
  */
 function _llmsAntCheckApiCapabilities_DEV(availableModels: AnthropicWire_API_Models_List.ModelObject[]): void {
   for (const apiModel of availableModels) {
@@ -606,6 +636,11 @@ function _llmsAntCheckApiCapabilities_DEV(availableModels: AnthropicWire_API_Mod
     if (!hc) {
       continue; // llmDevCheckModels_DEV reports the ids without a row
     }
+
+    // a deprecation is handled once the row gives the date in its description, or is hidden
+    const retires = apiModel.retires_at?.slice(0, 10);
+    if (apiModel.lifecycle && apiModel.lifecycle !== 'active' && !hc.hidden && !(retires && hc.description.includes(retires)))
+      console.log(`[DEV] Anthropic '${apiModel.id}': ${apiModel.lifecycle}, retires ${retires ?? 'on a date not given'} - give the date in its description, or hide it`);
 
     // maxCompletionTokens mismatch
     if (apiModel.max_tokens && hc.maxCompletionTokens && apiModel.max_tokens !== hc.maxCompletionTokens)
