@@ -272,6 +272,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
       input: [{ upTo: 32000, price: 0.20 }, { upTo: 128000, price: 0.30 }, { upTo: null, price: 0.60 }],
       output: [{ upTo: 32000, price: 1.60 }, { upTo: 128000, price: 2.40 }, { upTo: null, price: 4.80 }],
     },
+    hidden: true, // superseded by qwen3.7-plus, which reads images at a 1M window
   },
 
   // --- Superseded Qwen, all hidden: windows and output caps from OpenRouter's Alibaba endpoints ---
