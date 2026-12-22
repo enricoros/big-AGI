@@ -13,10 +13,12 @@ import { wireCerebrasListOutputSchema, type WireCerebrasModel } from '../wiretyp
 /* <lineup>
  * GPT OSS      Llama 3.1 8B and 3.3 70B, Llama 4, Qwen 3 32B, Qwen 3 235B -> GPT OSS 120B
  * Vision       Gemma 4 31B -> Qwen 3.8 27B
+ * Evaluation   Inkling 2 Small (preview), until 2027-01-13
  * Gone         GLM 4.7, with no successor. Gemma 4 and the GLM, Kimi and MiniMax families are on Dedicated Inference only,
  *              under an endpoint id of the customer's, never on the public catalog
  *
  * GPT OSS      thinks always
+ * Inkling 2    the only one that reads images in tool results, and with levels above 'high'
  * </lineup> */
 
 /* <upkeep>
@@ -88,6 +90,24 @@ const _knownCerebrasModels = llmsDefineModels<_CerebrasModelDef>()([
     ],
     chatPrice: { input: 0.99, output: 1.49, cache: { read: 0.99 } },
     benchmark: { cbaElo: 1436 }, // lmarena: qwen3.8-27b
+  },
+
+  // 2027-01-13: end of the evaluation (cerebras.ai/pricing). Remove the row if the catalog drops the id
+  {
+    isPreview: true,
+    idPrefix: 'inkling-2-small',
+    label: 'Inkling 2 Small (Preview)',
+    pubDate: '20261109', // = together.models.ts 'thinkingmachines/Inkling-2-Small'
+    description: 'Thinking Machines Lab open-weights multimodal MoE (594B total, 17B active) on Cerebras (~1,500 tok/s), for coding and tool use. Vision (base64 PNG/JPEG, max 10 images), function calling, reasoning (high by default). 262K context (64K free tier), 40K max output.',
+    contextWindow: 262144,
+    maxCompletionTokens: 40960,
+    interfaces: [...IF_CHAT_FN, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
+    parameterSpecs: [
+      // no 'none': with a system prompt it moves the trace into the content. 'xhigh' is 'max', per the docs
+      { paramId: 'llmVndOaiEffort', enumValues: ['minimal', 'low', 'medium', 'high', 'max'] },
+    ],
+    chatPrice: { input: 0.19, output: 1.50, cache: { read: 0.19 } },
+    benchmark: { cbaElo: 1412 }, // lmarena: inkling-2-small
   },
 ]);
 

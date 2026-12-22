@@ -14,7 +14,7 @@ export const LLMS_DEFS_VERSIONS = {
   anthropic: '6e0f4736c8bb',
   azure: '86ec1468c9af',
   bedrock: 'd5eaac70b5f0',
-  cerebras: '337a95d8e5d1',
+  cerebras: '87658a901e32',
   cohere: '83b5b3e11cba',
   deepseek: '06a1d4974931',
   googleai: '7a7592b809b1',
