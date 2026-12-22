@@ -1,5 +1,6 @@
 import { TRPCError } from '@trpc/server';
 
+import { OUTBOUND_REFUSED_CODE, outboundFetch, OutboundRefusedError } from '~/server/outbound';
 import { debugGenerateCurlCommand, safeErrorString, SERVER_DEBUG_WIRE } from '~/server/wire';
 
 import { isBrowserNetworkError, isBrowserOffline } from '~/common/util/fetchFailures';
@@ -65,12 +66,12 @@ type _RequestConfig<TBody extends object | undefined | FormData> = {
  *    - see trpc.server.ts for error transformation, which adds the 3 extra fields below to the client
  * 2. HANDLED: If caught in server code (e.g., aix.router.ts), the structured fields can be used for decision-making:
  *    - category: 'abort' | 'connection' | 'http' | 'parse'
- *    - connErrorName: System error code (ECONNREFUSED, ETIMEDOUT, ENOTFOUND) for connection errors
+ *    - connErrorName: System error code (ECONNREFUSED, ETIMEDOUT, ENOTFOUND) for connection errors, or OUTBOUND_REFUSED_CODE for one we did not make
  *    - httpStatus: HTTP status code (503, 429, 502, etc.) for upstream HTTP errors
  *
  * RETRY PATTERN MATCHING:
  * - HTTP 429 → rate-limited profile (~50s); 529 → overloaded (~30s); 503/502 → transient (~7s); see RETRY_PROFILES in trpc.fetchers.retrier.ts
- * - Connection errors (category='connection', connErrorName present) → Retry with network profile (0.5-8s)
+ * - Connection errors (category='connection', connErrorName present) → Retry with network profile (0.5-8s), but for OUTBOUND_REFUSED_CODE
  * - Abort/Parse (category='abort'/'parse') → Don't retry
  *
  * SECURITY NOTE:
@@ -245,7 +246,8 @@ async function _fetchFromTRPC<TBody extends object | undefined | FormData, TOut>
     // @throws DOMException.name=AbortError when the request is aborted by the user
     // @throws Error.name=ResponseAborted (Next.js) when the request is aborted (e.g. HMR)
     // @throws TypeError: network error occurred (URL invalid, invalid RequestInit, network error such as DNS failure or no connectivity or IP, etc.)
-    response = await fetch(url, request);
+    // @throws OutboundRefusedError: the address, or one it redirects to, is not one this server connects to
+    response = await outboundFetch(url, request);
 
 
     // optional response headers logging
@@ -272,7 +274,20 @@ async function _fetchFromTRPC<TBody extends object | undefined | FormData, TOut>
         // cause: error,
       });
 
-    // 2. TypeError - network/connection error
+    // 2. An address this server does not connect to: no connection was made
+    if (error instanceof OutboundRefusedError) {
+      if (SERVER_DEBUG_WIRE || SERVER_LOG_FETCHERS_ERRORS)
+        console.log(`[${method}] [${moduleName} network issue]: ${OUTBOUND_REFUSED_CODE} -> ${debugCleanUrl || url}`);
+      throw new TRPCFetcherError({
+        category: 'connection',
+        connErrorName: OUTBOUND_REFUSED_CODE,
+        causeText: `${error.message} - host: ${debugHost}`,
+        message: (!throwWithoutName ? `[${moduleName} network issue]: ` : '')
+          + `Could not connect: ${error.message}. \n\nRefused -> ${debugCleanUrl || debugHost} \nFor a service on your own computer or network, turn on Direct Connection in its settings: the browser then calls it, not the server.`,
+      });
+    }
+
+    // 3. TypeError - network/connection error
 
     // Resolve Technical details about the Cause - Heuristic
     const _cause = !error || !(error instanceof Error) || !('cause' in error) ? null : error.cause ?? null;

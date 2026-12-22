@@ -1,6 +1,7 @@
 import * as z from 'zod/v4';
 import { TRPCError } from '@trpc/server';
 
+import { OUTBOUND_REFUSED_CODE } from '~/server/outbound';
 import { createTRPCRouter, edgeProcedure } from '~/server/trpc/trpc.server';
 import { fetchJsonOrTRPCThrow, fetchResponseOrTRPCThrow, fetchTextOrTRPCThrow, TRPCFetcherError } from '~/server/trpc/trpc.router.fetchers';
 import { serverCapitalizeFirstLetter } from '~/server/wire';
@@ -37,7 +38,7 @@ export const llmOpenAIRouter = createTRPCRouter({
       if (!result.ok && result.error) {
 
         // Network errors: do not log it here in production - likely a user error/net inaccessible
-        const isConnRefused = result.error instanceof TRPCFetcherError && ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND'].includes(result.error.connErrorName || '');
+        const isConnRefused = result.error instanceof TRPCFetcherError && ['ECONNREFUSED', 'ETIMEDOUT', 'ENOTFOUND', OUTBOUND_REFUSED_CODE].includes(result.error.connErrorName || '');
         if (isConnRefused) return result;
 
         // Input validation errors (e.g. missing/invalid host): client-input problem, message-only line without a stack

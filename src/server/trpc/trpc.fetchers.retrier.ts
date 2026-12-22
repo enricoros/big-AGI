@@ -1,3 +1,4 @@
+import { OUTBOUND_REFUSED_CODE } from '~/server/outbound';
 import { TRPCFetcherError } from '~/server/trpc/trpc.router.fetchers';
 import { delayOrAbort } from '~/common/util/abortUtils';
 
@@ -150,7 +151,8 @@ const _429_RETRY_DENY_CODES: readonly string[] = [
  */
 function _selectRetryProfile_fromTRPCFetcherError(error: TRPCFetcherError): RetryProfile | null {
   if (error.category === 'connection')
-    return RETRY_PROFILES.network; // DNS, TCP, timeouts, ... doesn't connect
+    return error.connErrorName === OUTBOUND_REFUSED_CODE ? null // we did not connect, and never will
+      : RETRY_PROFILES.network; // DNS, TCP, timeouts, ... doesn't connect
 
   if (error.category === 'http' && error.httpStatus) {
     if (error.httpErrorCode === 'openrouter_in_flight_budget')
