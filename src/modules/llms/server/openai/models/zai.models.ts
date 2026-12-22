@@ -173,6 +173,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
     benchmark: { cbaElo: 1465 },
+    hidden: true, // <lineup> As 5.2
   },
   {
     idPrefix: 'glm-5',
@@ -185,6 +186,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1, output: 3.2, cache: { read: 0.2 } },
     benchmark: { cbaElo: 1458 },
+    hidden: true, // <lineup> As 5.2
   },
   {
     idPrefix: 'glm-5-turbo',
@@ -196,6 +198,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     maxCompletionTokens: 131072,
     parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1.2, output: 4, cache: { read: 0.24 } }, // off the rate card: the OpenRouter price
+    hidden: true, // <lineup> As 5.2
   },
   {
     idPrefix: 'glm-5v-turbo',
@@ -298,6 +301,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 0.6, output: 2.2, cache: { read: 0.11 } },
     benchmark: { cbaElo: 1424 },
+    hidden: true, // <lineup> As 5.2
   },
 
 
@@ -391,6 +395,7 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 0.6, output: 2.2, cache: { read: 0.11 } },
     benchmark: { cbaElo: 1411 },
+    hidden: true, // <lineup> As 5.2
   },
 
 
