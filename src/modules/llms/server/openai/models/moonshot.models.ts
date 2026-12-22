@@ -1,6 +1,6 @@
 import * as z from 'zod/v4';
 
-import { LLM_IF_NoTemperature, LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+import { LLM_IF_NoTemperature, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 import type { DModelParameterId } from '~/common/stores/llms/llms.parameters';
 
@@ -13,35 +13,38 @@ import { llmsDefineModels, fromManualMapping, KnownModel, llmsLabelUncurated } f
  * Code         K2.7 Code
  * Highspeed    K2.7 Code Highspeed, K3.1 Pro Highspeed: twice the price
  * Kimi Code    K2.7 Code -> K2.8 Preview, in place on kimi-for-coding; K2.7 Coding Highspeed, K3, K3 256K, K3.1 Pro and Highspeed
- * Gone         K2 and K2.5: their ids 404, and OpenRouter still serves them
+ * Gone         K2 and K2.5: their ids 404. OpenRouter dropped K2 and serves K2.5 until 2027-01-26
  *
  * Kimi Code    the catalog of 'sk-kimi-' keys, on api.kimi.com/coding: billed by subscription, no per-token prices. Caching
- *              shows as cached_tokens in the usage
- * K3, K3.1 Pro on the platform, Highspeed too: thinking 'disabled' zeroes the reasoning, so Off stays, though the K3.1 docs,
- *              the K3 metadata (supports_thinking_type 'only') and the K3 OpenAPI schema deny it. Effort low/high/max is honored,
- *              unset is 'max'. Output defaults to 131K, configurable up to 1M. Cache writes bill at the input rate for the
- *              default 5-minute TTL; the 1-hour TTL, at 2x input, is never requested
+ *              shows as cached_tokens in the usage. Its docs announce the retirement of K3 and K3 256K, undated
+ * K3, K3.1 Pro on the platform, Highspeed too: thinking 'disabled' zeroes the reasoning, as does reasoning_effort 'none', so Off
+ *              stays, though the docs, the listing (supports_thinking_type 'only') and the OpenAPI schema deny it. Effort
+ *              low/high/max is honored, unset is 'max'. Output defaults to 131K, configurable up to 1M. Cache writes bill at
+ *              the input rate for the default 5-minute TTL; the 1-hour TTL, at 2x input, is never requested
  * K2.6, K2.7 Code  closed to new accounts on 2026-10-31, retire by the end of 2026-12
  * K2.7 Code    thinks always, without levels
- * K2.5 and up  images in, no temperature: K3 and K3.1 Pro reject any value but 1
+ * K2.5 and up  images in, and fixed sampling: a temperature but 1, a top_p but 0.95, an n but 1 or a penalty but 0 is a 400 (K2.6
+ *              probed with thinking on)
  * K2.5, K2.6   thinking on or off
- * K2           text only: images are stripped
  * </lineup> */
 
 /* <upkeep>
  * sources    platform.kimi.ai/docs/ (platform.moonshot.ai redirects): models.md for the list and retirements, pricing/chat.md,
  *            api/models-overview.md for the parameters of each model, api/chat.md, openapi.json for the request schema of each
  *            model, llms.txt for the index. Tables render empty in .md: curl -sL the page without .md and read the rows from
- *            its embedded payload (WebFetch drops them). platform-changelog.md is abandoned. Kimi Code:
+ *            its embedded payload (WebFetch drops them). platform-changelog.md skips model launches. Kimi Code:
  *            www.kimi.com/code/docs/en/kimi-code/models.html and its What's New page
- * keys       MOONSHOT_API_KEY; KIMICODE_API_KEY, an 'sk-kimi-' key, which openai.access.ts sends to api.kimi.com/coding
+ * keys       MOONSHOT_API_KEY; KIMICODE_API_KEY, an 'sk-kimi-' key, which openai.access.ts sends to api.kimi.com/coding (its
+ *            docs name api.kimi.ai/coding for overseas keys)
  * list       each host lists only its own catalog. Diff its flags with the rows: supports_image_in, supports_video_in,
  *            supports_reasoning, supports_dynamic_tools, supports_thinking_type, think_efforts or reasoning_efforts (with the
- *            default), context_length
- * alive      a retired id 404s
+ *            default), context_length. The same facts repeat nested, under modalities, reasoning, tools and limit
+ * alive      a retired id 404s, in the words of an id that never existed ('Not found the model ... or Permission denied'). On
+ *            Kimi Code a wrong id is answered by K2.8 Preview, per its docs
  * probe      validation runs before dispatch: invalid_request_error refuses a parameter, engine_overloaded_error accepts it (K3
- *            is often at capacity: back off and retry). reasoning_effort is not validated, bogus values pass: compare reasoning
- *            tokens instead
+ *            is often at capacity: back off and retry). Unknown fields pass, and so does any reasoning_effort. On the K3 family
+ *            prompt_tokens tell what was read: more with thinking on (67 on a short prompt), one more again for low or high,
+ *            which minimal and medium map to; then compare reasoning tokens, over several runs and prompts
  * followers  OpenRouter (llmOrtMoonshotLookup); Auto picks; openai.chatCompletions.ts, which matches 'k3' and 'kimi-k3' for
  *            forced tools; Bedrock NO_TEMPERATURE_ID_PREFIXES; the pubDates of Fireworks, Alibaba, Together and Baseten
  * </upkeep> */
@@ -50,12 +53,6 @@ import { llmsDefineModels, fromManualMapping, KnownModel, llmsLabelUncurated } f
 // --- Moonshot Model ID inference (auto-derived from _knownMoonshotModels) ---
 export type LlmsMoonshotModelId = typeof _knownMoonshotModels[number]['idPrefix'];
 
-
-const IF_K2 = [
-  LLM_IF_HOTFIX_StripImages,
-  LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching,
-];
-const IF_K2_REASON = [...IF_K2, LLM_IF_OAI_Reasoning];
 
 const IF_K2_5 = [
   LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching,
@@ -110,7 +107,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     idPrefix: 'k3',
     label: 'Kimi K3',
     pubDate: '20260716',
-    description: 'Kimi K3 on the Kimi Code subscription. Native multimodal with adjustable thinking effort. 1M context (Pro/Allegretto+ plans; 262K below).',
+    description: 'Kimi K3 on the Kimi Code subscription, announced as retiring in favor of K3.1 Pro. Native multimodal with adjustable thinking effort. 1M context (Pro/Allegretto+ plans; 262K below).',
     contextWindow: 1048576,
     maxCompletionTokens: 131072,
     interfaces: IF_K2_7_CODE,
@@ -121,7 +118,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     idPrefix: 'k3-256k',
     label: 'Kimi K3 256K',
     pubDate: '20260716',
-    description: 'Kimi K3 on the Kimi Code subscription, 256K-context version at about half the quota of k3. Image input (no video), adjustable thinking effort. 256K context.',
+    description: 'Kimi K3 on the Kimi Code subscription, 256K-context version at about half the quota of k3, announced as retiring in favor of K3.1 Pro. Image input (no video), adjustable thinking effort. 256K context.',
     contextWindow: 262144,
     maxCompletionTokens: 131072,
     interfaces: IF_K2_7_CODE,
@@ -159,7 +156,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     description: 'Most capable flagship: K3 with scaled-up post-training, stronger coding, 3D creation and financial research. Native multimodal (text, image, video inputs), thinking on by default. 1M context.',
     contextWindow: 1048576,
     maxCompletionTokens: 131072,
-    interfaces: IF_K2_7_CODE, // takes tool_choice 'required' and json_object
+    interfaces: IF_K2_7_CODE, // takes tool_choice 'required', json_object and json_schema
     parameterSpecs: _PS_ReasoningEffort,
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } },
     benchmark: { cbaElo: 1484 },
@@ -192,7 +189,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     idPrefix: 'kimi-k2.7-code',
     label: 'Kimi K2.7 Code',
     pubDate: '20260612',
-    description: 'Code-focused multimodal model (text, image, video inputs) with always-on thinking. ~180 tok/s output (up to 260 in short contexts for highspeed). 256K context.',
+    description: 'Closed to new accounts, retires by the end of 2026-12. Code-focused multimodal model (text, image, video inputs) with always-on thinking. 256K context.',
     contextWindow: 262144,
     maxCompletionTokens: 32768,
     interfaces: IF_K2_7_CODE,
@@ -203,7 +200,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     idPrefix: 'kimi-k2.7-code-highspeed',
     label: 'Kimi K2.7 Code Highspeed',
     pubDate: '20260612',
-    description: 'High-speed code variant with ~180 tok/s output (up to 260 in short contexts). Native multimodal with always-on thinking. 256K context.',
+    description: 'Closed to new accounts, retires by the end of 2026-12. High-speed code variant with ~180 tok/s output (up to 260 in short contexts). Native multimodal with always-on thinking. 256K context.',
     contextWindow: 262144,
     maxCompletionTokens: 32768,
     interfaces: IF_K2_7_CODE,
@@ -214,7 +211,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     idPrefix: 'kimi-k2.6',
     label: 'Kimi K2.6',
     pubDate: '20260420',
-    description: 'Native multimodal flagship (text, image, video inputs) with thinking and non-thinking modes. Stronger long-form coding, improved instruction compliance and self-correction. 256K context.',
+    description: 'Closed to new accounts, retires by the end of 2026-12. Native multimodal model (text, image, video inputs) with thinking and non-thinking modes. Stronger long-form coding, improved instruction compliance and self-correction. 256K context.',
     contextWindow: 262144,
     maxCompletionTokens: 32768,
     interfaces: IF_K2_5,
@@ -235,54 +232,13 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     chatPrice: { input: 0.60, output: 3.00, cache: { read: 0.10 } },
     benchmark: { cbaElo: 1450 },
   },
-  {
-    hidden: true,
-    idPrefix: 'kimi-k2-thinking',
-    label: 'Kimi K2 Thinking',
-    pubDate: '20251106',
-    description: 'Discontinued. Advanced reasoning model with multi-step thinking and tool calling. 256K context.',
-    contextWindow: 262144,
-    maxCompletionTokens: 65536,
-    interfaces: IF_K2_REASON,
-    chatPrice: { input: 0.60, output: 2.50, cache: { read: 0.15 } },
-    benchmark: { cbaElo: 1418 + 2 }, // no row on the board: above K2 0905
-  },
-  {
-    hidden: true,
-    idPrefix: 'kimi-k2-0905-preview',
-    label: 'Kimi K2 0905 (Preview)',
-    pubDate: '20250905',
-    description: 'Discontinued. MoE model (1T total, 32B active) with 256K context.',
-    contextWindow: 262144,
-    maxCompletionTokens: 32768,
-    interfaces: IF_K2,
-    chatPrice: { input: 0.60, output: 2.50, cache: { read: 0.15 } },
-    isPreview: true,
-    benchmark: { cbaElo: 1418 },
-  },
-  {
-    hidden: true,
-    idPrefix: 'kimi-k2-0711-preview',
-    label: 'Kimi K2 0711 (Preview)',
-    pubDate: '20250711',
-    description: 'Earlier preview variant with 128K context. Superseded by 0905 version.',
-    contextWindow: 131072,
-    maxCompletionTokens: 16384,
-    interfaces: IF_K2,
-    chatPrice: { input: 0.60, output: 2.50, cache: { read: 0.15 } },
-    isPreview: true,
-    benchmark: { cbaElo: 1418 },
-  },
 
 ]);
 
 
-// aliases and variants, not shown
+// retired here, with a row kept for the reseller that still serves it
 const _excludedMoonshotModels = [
-  'kimi-latest',
-  'kimi-thinking-preview',
-  'moonshot-v1-auto',
-  'moonshot-v1-vision',
+  'kimi-k2.5',
 ] as const;
 
 export function moonshotModelFilter(model: { id: string }): boolean {
@@ -313,7 +269,6 @@ export function moonshotModelToModelDescription(_model: unknown): ModelDescripti
     contextWindow: model.context_length || null,
     // optimistic capability leeway for 0-day arrivals; rein in when cataloged
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching],
-    hidden: model.id.startsWith('moonshot-'), // hide older
   });
 
   if (knownModel && model.context_length && model.context_length !== description.contextWindow)
@@ -328,7 +283,7 @@ const _ORT_MOONSHOT_IF_ALLOWLIST: ReadonlySet<string> = new Set([
   LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning,
 ] as const);
 
-// only the thinking spec travels (StripImages/NoTemperature are native-endpoint quirks, $web_search is Moonshot-direct only)
+// only the thinking spec travels (NoTemperature is a native-endpoint quirk)
 const _ORT_MOONSHOT_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
   'llmVndMiscEffort',
 ] as const satisfies DModelParameterId[]);
@@ -338,26 +293,15 @@ const _ORT_MOONSHOT_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
  * @param orModelName - The model name after stripping 'moonshotai/' (e.g. 'kimi-k3'; '~moonshotai/kimi-latest' arrives as its alias_target)
  */
 export function llmOrtMoonshotLookup(orModelName: string): OrtVendorLookupResult | undefined {
-
-  // OR drops the '-preview' suffix on the K2 ids
-  const ortMoonshotRefMap: Record<string, string> = {
-    'kimi-k2-0905': 'kimi-k2-0905-preview',
-    'kimi-k2': 'kimi-k2-0711-preview',
-  };
-  const entry = _knownMoonshotModels.find(m => m.idPrefix === (ortMoonshotRefMap[orModelName] ?? orModelName));
+  const entry = _knownMoonshotModels.find(m => m.idPrefix === orModelName);
   if (!entry?.interfaces) return undefined;
 
   const interfaces = entry.interfaces.filter(i => _ORT_MOONSHOT_IF_ALLOWLIST.has(i));
 
-  // K3 through OR: reasoning.enabled=false is accepted and ignored, so 'Off' would lie - drop it
-  const dropOffLevel = entry.idPrefix === 'kimi-k3';
-
+  // 'Off' travels too: reasoning.enabled=false zeroes the reasoning of K3 and K3.1 Pro, on the eight providers probed
   const parameterSpecs = entry.parameterSpecs
     ?.filter(spec => _ORT_MOONSHOT_PARAM_ALLOWLIST.has(spec.paramId))
-    .map(spec =>
-      (dropOffLevel && spec.enumValues?.includes('none')) ? { ...spec, enumValues: spec.enumValues.filter(v => v !== 'none') }
-        : { ...spec },
-    );
+    .map(spec => ({ ...spec }));
 
   return { pubDate: entry.pubDate, interfaces, parameterSpecs };
 }
@@ -368,10 +312,16 @@ export function moonshotModelSortFn(a: ModelDescriptionSchema, b: ModelDescripti
   if (a.hidden && !b.hidden) return 1;
   if (!a.hidden && b.hidden) return -1;
 
-  const aIndex = _knownMoonshotModels.findIndex(base => a.id.startsWith(base.idPrefix));
-  const bIndex = _knownMoonshotModels.findIndex(base => b.id.startsWith(base.idPrefix));
+  const aIndex = _moonshotRowIndex(a.id);
+  const bIndex = _moonshotRowIndex(b.id);
   if (aIndex !== -1 && bIndex !== -1)
     return aIndex - bIndex;
 
   return a.id.localeCompare(b.id);
+}
+
+/** The row of an id is its longest prefix, as in fromManualMapping: a Highspeed id also starts with the id of its base model. */
+function _moonshotRowIndex(id: string): number {
+  return _knownMoonshotModels.reduce((best, row, index, rows) =>
+    id.startsWith(row.idPrefix) && (best === -1 || row.idPrefix.length > rows[best].idPrefix.length) ? index : best, -1);
 }

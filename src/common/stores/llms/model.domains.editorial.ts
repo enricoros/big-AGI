@@ -80,7 +80,7 @@ export const EditorialDefaults = {
     { vendor: 'openrouter', modelId: 'anthropic/claude-opus-5-5' },
     { vendor: 'googleai',   modelId: 'models/gemini-4-helium' }, // $1.50/$7.50, available on free and paid keys; high thinking by default
     { vendor: 'openai',     modelId: 'gpt-6.1-sol' }, // 1481, $2/$10 - level with 5.6 Sol (1485) and above Astra (1476, $10/$50)
-    { vendor: 'moonshot',   modelId: 'kimi-k3.1-pro' }, // $2/$10 - succeeds K3 (1488, $3/$15), no arena row of its own yet
+    { vendor: 'moonshot',   modelId: 'kimi-k3.1-pro' }, // 1484, $2/$10 - succeeds K3 (1488, $3/$15)
     { vendor: 'zai',        modelId: 'glm-5.3' }, // 1481, $1.4/$4.4
     { vendor: 'deepseek',   modelId: 'deepseek-flash' }, // V4.1 Flash: 1476, $0.3/$1.2 - above V4 Pro (1465) at a quarter of its price
     { vendor: 'xai',        modelId: 'grok-4.7' }, // xAI's flagship - 1441, below Grok 4.5 (1465) and 4.6 (1457)

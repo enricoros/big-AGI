@@ -187,7 +187,7 @@ export const DModelParameterRegistry = {
     type: 'enum',
     description: 'Enable or disable extended thinking mode.',
     values: ['none', 'low', 'high', 'max'],
-    // 'max' is DeepSeek V4 + Kimi Code k3; 'low' is Kimi Code k3-specific; other vendors restrict via enumValues
+    // 'low' and 'max' exist on some models only (DeepSeek V4, Kimi K3, GLM-5.3, ...): each row restricts the levels via enumValues
     // undefined means vendor default (usually 'high', i.e. thinking enabled)
   }),
 

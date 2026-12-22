@@ -36,7 +36,7 @@ const DEFAULT_REFS = [
   'x-ai/grok-4.6',
   'deepseek/deepseek-v4-pro',
   'qwen/qwen3.8-max',
-  'moonshotai/kimi-k3',
+  'moonshotai/kimi-k3.1-pro',
   'minimax/minimax-m3',
   'mistralai/mistral-large-2512',
   'meta-llama/llama-4-maverick',

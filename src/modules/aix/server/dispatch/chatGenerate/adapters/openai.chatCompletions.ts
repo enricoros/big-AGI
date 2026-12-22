@@ -209,7 +209,8 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
     payload.reasoning_effort = reasoningEffort;
   }
 
-  // [Moonshot] Kimi reasoning effort -> thinking mode; Kimi Code 'k3' also honors reasoning_effort low/high/max (probe-verified 2026-07-18: primary K2.5/K2.6 tolerate the extra field, 'kimi-for-coding' ignores it)
+  // [Moonshot] Kimi reasoning effort -> thinking mode, with reasoning_effort riding along: the K3 family honors low/high/max (and 'disabled', which its docs deny),
+  //   K2.6 and K2.7 Code ignore the levels (live-probed 2026-12-21)
   // [Z.ai] GLM thinking mode: 'none' -> disabled, else enabled - https://docs.z.ai/guides/capabilities/thinking-mode. reasoning_effort rides
   //   along: honored on GLM-5.2 (none|high|max) and GLM-5.3 (low|high|max, thinking compulsory - 'disabled' 400s), accepted-and-ignored on
   //   older GLM (live-probed 2026-08-17). Per-model levels are the catalog enumValues, not re-validated here.
@@ -346,7 +347,8 @@ export function aixToOpenAIChatCompletions(openAIDialect: OpenAIDialects, model:
     payload.session_id = 'bagi-' + aixFnv1aHex(sessionAffinityId);
 
 
-  // [Moonshot] Kimi's $web_search builtin function
+  // [Moonshot] Kimi's $web_search builtin function. Unreachable, as no client sets vndMoonshotWebSearch, and refused upstream on every model
+  //   (2026-12-21: 'builtin_function $web_search is no longer supported on /v1/chat/completions'): web search moved to the Responses API
   if (openAIDialect === 'moonshot' && model.vndMoonshotWebSearch === 'auto' && !skipWebSearchDueToCustomTools)
     payload.tools = [...(payload.tools || []), {
       type: 'builtin_function',
@@ -683,7 +685,8 @@ function _fixVndOaiRestoreMarkdown_Inline(payload: TRequest) {
 function _toOpenAIMessages(openAIDialect: OpenAIDialects, systemMessage: AixMessages_SystemMessage | null, chatSequence: AixMessages_ChatMessage[], hotFixOpenAIo1Family: boolean): TRequestMessages {
 
   // [DeepSeek, 2026-04-24] V4 thinking-by-default - reasoning_content must round-trip on tool-call turns; payload is the 'ma' part's aText (unlike Gemini/OpenAI-Responses which carry opaque handles).
-  // [Moonshot] no echo needed: K3 (also thinking-by-default) accepts tool-call turns without reasoning_content (probe-verified 2026-07-18)
+  // [Moonshot] no echo: tool-call turns are accepted without reasoning_content. What is echoed is read and billed as input (Preserved
+  //   Thinking, which the docs ask for on K3 and K3.1 Pro; also K2.6 and K2.7 Code, live-probed 2026-12-21), so the model loses it here
   const echoDeepseekReasoning = openAIDialect === 'deepseek';
   // [Z.ai] Preserved Thinking (https://docs.z.ai/guides/capabilities/thinking-mode): each step's reasoning_content goes back unmodified on the
   //   assistant message that follows it; which turns still carry reasoning is the app's content policy for reasoning (store-ai blockPolicies)
