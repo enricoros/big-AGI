@@ -6,12 +6,12 @@ import { llmDevCheckModels_DEV, llmsLabelUncurated } from '../../models.mappings
 
 
 /* <lineup>
- * Nemotron Ultra    3 Ultra 550B
+ * Nemotron Ultra    3 Ultra 550B, hidden while it does not answer
  * Nemotron Super    3.5 Super VL 120B
  * Nemotron fast     3.5 Lightning 30B
- * Nemotron compact  3.5 Bolt E4B
+ * Nemotron compact  3.5 Bolt E4B, hidden while it does not answer
  * Nemotron omni     3 Nano Omni 30B
- * Hosted            Qwen4 35B, Inkling 2 Small, Inkling 2 Mini, Step 5 Preview, MiniMax M3.1 Flash; hidden: GLM 5.3 Flash,
+ * Hosted            Qwen4 35B, Inkling 2 Small, Inkling 2 Mini; hidden: GLM 5.3 Flash, Step 5 Preview, MiniMax M3.1 Flash,
  *                   Kimi K3.1 Pro
  * Hidden            Safety Guard 8B v3, Laguna XS 2.1, Ising Calibration 1.5 31B, Riva Translate 4B v2: niche or not chat
  * Gone              Gemma 4 31B, Muse Glimmer 30B, Mistral Large 4, gpt-oss 20B, Nemotron 3.5 Content Safety: 410. Elsewhere:
@@ -83,6 +83,7 @@ const _knownNvidiaNIMModels = [
     benchmark: { cbaElo: 1427 - 2 }, // lmarena: nvidia-nemotron-3-ultra-550b-a55b-nvfp4
     chatPrice: _freePrice,
     pubDate: '20260604',
+    hidden: true, // 404 'Function not found' for our key, while still listed: show it once it answers
   },
   {
     id: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
@@ -115,6 +116,7 @@ const _knownNvidiaNIMModels = [
     parameterSpecs: _PS_Thinking,
     chatPrice: _freePrice,
     pubDate: '20261022',
+    hidden: true, // no answer in 75s: show it once it answers
   },
   {
     id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
@@ -188,6 +190,7 @@ const _knownNvidiaNIMModels = [
     benchmark: { cbaElo: 1448 - 2 }, // lmarena: step-5-preview
     chatPrice: _freePrice,
     pubDate: '20261015', // the catalog createdDate
+    hidden: true, // no answer in 75s: show it once it answers
   },
   {
     id: 'minimaxai/minimax-m3.1-flash',
@@ -199,6 +202,7 @@ const _knownNvidiaNIMModels = [
     // MiniMax. No benchmark: no M3.1 row on lmarena
     chatPrice: _freePrice,
     pubDate: '20261019', // = minimax.models.ts 'MiniMax-M3.1-Flash'
+    hidden: true, // no answer in 75s: show it once it answers
   },
   {
     id: 'moonshotai/kimi-k3.1-pro',
