@@ -91,6 +91,9 @@ const orOldModelIDs = [
   'meta-llama/llama-3-', // Llama 3.0: matches nothing now and stays, as Meta rotates its listing; the dash keeps 3.1+ out
 ] as const;
 
+// hidden: 404 unless the creator approved the user's own key, which OpenRouter then uses
+const orGatedModelRe = /^(openai\/gpt-[\d.]+-cyber|anthropic\/claude-mythos)(?=[-:]|$)/;
+
 
 /** '~vendor/model-latest' are OR router aliases (alias_target) - drop the '~' so they match their own family */
 function _orUnalias(modelId: string): string {
@@ -482,9 +485,10 @@ export function openRouterModelToModelDescription(wireModel: object): ModelDescr
 
   // -- Hidden --
 
-  // hidden: hide by default older models, models not in known families, and routers (unknown model, price and
-  // capabilities until routed); match with startsWith for both orOldModelIDs and orModelFamilyOrder
+  // hidden: hide by default older models, gated models, models not in known families, and routers (unknown model, price
+  // and capabilities until routed); match with startsWith for both orOldModelIDs and orModelFamilyOrder
   const hidden = orOldModelIDs.some(prefix => modelIdUnaliased.startsWith(prefix))
+    || orGatedModelRe.test(modelIdUnaliased)
     || !orModelFamilyOrder.some(prefix => modelIdUnaliased.startsWith(prefix))
     || isPostRoutingPrice
     || !!model.expiration_date; // deprecated upstream, with a removal date
