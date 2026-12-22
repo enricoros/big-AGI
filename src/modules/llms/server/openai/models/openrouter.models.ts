@@ -72,7 +72,7 @@ const orModelFamilyOrder = [
   // Chinese majors (surfaced on OpenRouter directly)
   'minimax/', 'bytedance/', 'bytedance-seed/', 'tencent/', 'baidu/', 'stepfun/', 'meituan/',
   // Research/open models
-  'nvidia/', 'microsoft/', 'nousresearch/', 'ibm-granite/', 'poolside/', 'xiaomi/', 'reflection/',
+  'nvidia/', 'microsoft/', 'nousresearch/', 'ibm-granite/', 'poolside/', 'xiaomi/', 'reflection/', 'prime-intellect/', 'recursive/', 'subquadratic/',
   // OpenRouter's own: shows 'openrouter/free', the router across the free models - the other routers quote no price and stay hidden
   'openrouter/',
 ] as const;
