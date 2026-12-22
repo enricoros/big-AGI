@@ -103,6 +103,7 @@ const _modularKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'deepseek/deepseek-v4.1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017',
+    hidden: true, // superseded by deepseek/deepseek-v4.1-flash-1214
     pubDate: '20261017', // 1017 checkpoint release (DeepSeek-direct 'deepseek-flash' serves 1214 since 2026-12-14)
     description: 'DeepSeek V4.1 Flash 1017 checkpoint: 1M-context multimodal MoE (552B) with stronger agentic coding and shorter outputs. Reasoning on by default (effort control, switchable off).',
     contextWindow: 1048576,
