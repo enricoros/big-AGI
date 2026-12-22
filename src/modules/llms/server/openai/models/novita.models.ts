@@ -31,7 +31,10 @@ export function novitaHeuristic(hostname: string) {
 
 const _novitaKnownModels = llmsDefineManualMappings([]);
 
-const _novitaDenyListContains: string[] = [];
+const _novitaDenyListContains: string[] = [
+  // listed by the API only, priced as glm-5.3-flash: not on novita.ai/pricing, not in the site catalog, no model page
+  'glm-5.3-flash-z-ai',
+];
 
 
 function _prettyModelId(model: WireNovitaModel): string {
