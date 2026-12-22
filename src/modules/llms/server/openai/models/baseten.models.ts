@@ -6,18 +6,20 @@ import { wireBasetenListOutputSchema, type WireBasetenModel } from '../wiretypes
 
 
 /* <lineup>
- * DeepSeek     V4 Flash 0731, V4 Pro 0813; V4.1 Flash -> 1017 -> 1214              Fast: V4.1 Flash, V4.1 Flash 1017
+ * DeepSeek     V4 Flash 0731, V4 Pro 0813; V4.1 Flash -> 1017 -> 1214              Fast: every V4.1 Flash
  * Kimi         K3, K3.1 Pro
- * GLM          5.2, 5.3, 5.3 Flash                                                 Fast: 5.2, 5.3
+ * GLM          5.2 -> 5.3 -> 5.4; 5.3 Flash                                        Fast: 5.2, 5.3
  * Nemotron     3 Ultra 550B, 3.5 Super VL 120B
  * Others       gpt-oss-120b, Muse Spark Open, Reflection Beam 1.0
  *
  * GLM 5.2      reads images here (prompt tokens scale with pixels), unlike Together and Fireworks, which serve it text-only
+ * Beam 1.0     every earlier assistant message must carry its reasoning_content: missing or '' is a 400, unless
+ *              chat_template_kwargs.allow_missing_thinking is true
  * </lineup> */
 
 /* <upkeep>
  * sources    inference.baseten.co/v1/models. docs.baseten.co/inference/model-apis/reasoning lists effort levels, more and
- *            fewer than are real: measure each
+ *            fewer than are real: measure each. docs.baseten.co/inference/model-apis/deprecation.md has the shutdown dates
  * keys       BASETEN_API_KEY
  * list       authoritative for names, prices, cache reads, context and output caps, features and modalities, checked against
  *            live requests. It under-reports reasoning_effort (listed on 1 of 11 models that honored it), and 'created' is
@@ -38,22 +40,25 @@ type _BasetenCurated = {
 
 // Every spec is sent as `reasoning_effort`. llmVndOaiEffort where the ladder has OpenAI-only levels (medium, xhigh),
 // llmVndMiscEffort for the none/low/high/max families, as the deepseek, moonshot and fireworks files do, for the same UI.
-// Ladders measured by reasoning_tokens and reasoning_content length, 1-2 runs per level:
+// Ladders measured by reasoning_tokens and reasoning_content length, a few runs per level:
 // - GLM-5.2 and -Fast: 'none' is off; 'low' is taken and is no lower level (on -Fast low ~= max > high)
-// - GLM-5.3 and -Flash take any value and honor low < high < max: 'none' still thinks, about as 'low', and 'medium' = 'high'.
-//   The documented low|high|max is kept
+// - GLM-5.3, -Flash and GLM-5.4 take any value and honor low < high < max: 'none' still thinks, about as 'low', and 'medium' = 'high'.
+//   The documented low|high|max is kept. On GLM-5.4 unset = 'high' and 'xhigh' = 'max'
 // - DeepSeek and Kimi K3: 'none' is off (no reasoning_content), low/high/max are real levels, as documented. Flash-0731 is
 //   also off on 'minimal' and honors 'xhigh': the family ladder is kept. V4.1-Flash-1017, 2 runs per level: 'none' is off;
 //   -Fast is deterministic at temperature 0 and splits low < high = default = medium = xhigh < max; on the standard id the
-//   noise exceeds the low/high gap on its short traces
+//   noise exceeds the low/high gap on its short traces, and so it does on -1214-Fast, where 'max' is ~1.5x 'high'
+// - Beam always thinks: 'none' = 'minimal' (~2.0K tokens) < 'low' (~3.5K) < 'medium' = 'high' = 'max' (~6K)
 // - gpt-oss-120b: documented none..max, measured none ~= minimal ~= low (~0.45K chars) < medium (~0.73K) < high = xhigh = max
 //   (~1.3-1.9K): only its own low|medium|high are real
 const _PS_MiscEffortFull: ModelDescriptionSchema['parameterSpecs'] = [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }];
 const _PS_GlmEffort52: ModelDescriptionSchema['parameterSpecs'] = [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'high', 'max'] }];
 const _PS_GlmEffort53: ModelDescriptionSchema['parameterSpecs'] = [{ paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] }];
 
+// Shutdown on 2026-12-23, 5 PM PT: V4.1-Flash, V4.1-Flash-Fast, V4-Flash-0731, GLM-5.2-Fast, Nemotron-3-Ultra. Then delete their rows
 const _basetenCurated: Record<string, _BasetenCurated> = {
   'deepseek-ai/DeepSeek-V4.1-Flash-1214': { pubDate: '20261214', parameterSpecs: _PS_MiscEffortFull }, // same card as -1017; 'none' is off (0 reasoning tokens)
+  'deepseek-ai/DeepSeek-V4.1-Flash-1214-Fast': { pubDate: '20261214', parameterSpecs: _PS_MiscEffortFull },
   'deepseek-ai/DeepSeek-V4.1-Flash-1017': { pubDate: '20261017', parameterSpecs: _PS_MiscEffortFull }, // post-training update of V4.1-Flash, same card
   'deepseek-ai/DeepSeek-V4.1-Flash-1017-Fast': { pubDate: '20261017', parameterSpecs: _PS_MiscEffortFull }, // same weights and precision as -1017; reads images, and its usage counts no image tokens
   'deepseek-ai/DeepSeek-V4.1-Flash': { pubDate: '20260910', parameterSpecs: _PS_MiscEffortFull }, // still the 0910 weights (hugging_face_id unchanged)
@@ -66,9 +71,10 @@ const _basetenCurated: Record<string, _BasetenCurated> = {
   'nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B': { pubDate: '20261015', parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'high'] }] }, // off by default; any value but 'none' turns it on, one depth
   'nvidia/NVIDIA-Nemotron-3-Ultra-550B-A55B': { pubDate: '20260604', parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'high'] }] }, // off by default; any value but 'none' turns it on, one depth
   'openai/gpt-oss-120b': { pubDate: '20250805', parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high'] }] },
-  'reflection/Beam-1.0': { pubDate: '20261016' }, // always reasons; reasoning_effort accepted (none..max) but shows no tiers, so no control
+  'reflection/Beam-1.0': { pubDate: '20261016', parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['minimal', 'low', 'high'] }] },
   'zai-org/GLM-5.2': { pubDate: '20260616', parameterSpecs: _PS_GlmEffort52 },
   'zai-org/GLM-5.2-Fast': { pubDate: '20260616', parameterSpecs: _PS_GlmEffort52 },
+  'zai-org/GLM-5.4': { pubDate: '20261123', parameterSpecs: _PS_GlmEffort53 }, // = zai.models.ts 'glm-5.4'
   'zai-org/GLM-5.3': { pubDate: '20260814', parameterSpecs: _PS_GlmEffort53 },
   'zai-org/GLM-5.3-Fast': { pubDate: '20260814', parameterSpecs: _PS_GlmEffort53 },
   'zai-org/GLM-5.3-Flash': { pubDate: '20260825', parameterSpecs: _PS_GlmEffort53 },
@@ -81,7 +87,7 @@ export function basetenModelsToModelDescriptions(wireModels: unknown): ModelDesc
     // text output; a row that declares no output modalities stays
     .filter((model: WireBasetenModel) => !model.output_modalities || model.output_modalities.includes('text'))
 
-    // decision models (elephant, mammoth, joey) are listed with text output, but chat completions 404 on them
+    // decision models are listed with text output, but chat completions 404 on them: they answer on the System One API
     .filter((model: WireBasetenModel) => !model.id.startsWith('decision-models/'))
 
     .map((model: WireBasetenModel): ModelDescriptionSchema => {

@@ -1,7 +1,7 @@
 import * as z from 'zod/v4';
 
 
-// [Baseten, 2026-08-28] Shape of https://inference.baseten.co/v1/models (Model APIs, 15 entries).
+// [Baseten] Shape of https://inference.baseten.co/v1/models (Model APIs).
 // Only `id` is structurally required - everything else is read opportunistically, so a field the
 // catalog drops later can never zero the whole service.
 const _wireBasetenModelSchema = z.object({
@@ -11,7 +11,7 @@ const _wireBasetenModelSchema = z.object({
   description: z.string().nullish(),          // empty string on some rows
   context_length: z.number().nullish(),
   max_completion_tokens: z.number().nullish(),
-  quantization: z.string().nullish(),         // 'fp4' | 'fp8' today
+  quantization: z.string().nullish(),         // 'fp4' | 'fp8' | 'fp32', absent on some rows
 
   // dollars-per-token strings, e.g. "0.0000006"; image/request are "0" on every row today
   pricing: z.object({
@@ -20,7 +20,7 @@ const _wireBasetenModelSchema = z.object({
     input_cache_read: z.string().nullish(),   // automatic prefix caching
   }).nullish(),
 
-  // supported_sampling_parameters: temperature always; stop/top_p/top_k vary - unused here
+  // supported_sampling_parameters: varies, empty on some rows - unused here
   supported_features: z.array(z.string()).nullish(), // 'tools' | 'reasoning' | 'json_mode' | 'structured_outputs' | 'reasoning_effort'
   input_modalities: z.array(z.string()).nullish(),   // 'text' | 'image'
   output_modalities: z.array(z.string()).nullish(),  // 'text' on every row today
