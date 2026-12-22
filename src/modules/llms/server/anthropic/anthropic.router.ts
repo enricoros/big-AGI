@@ -1,21 +1,24 @@
 import * as z from 'zod/v4';
 
 import { createTRPCRouter, edgeProcedure } from '~/server/trpc/trpc.server';
+import { env } from '~/server/env.server';
 import { fetchJsonOrTRPCThrow, fetchResponseOrTRPCThrow, fetchTextOrTRPCThrow } from '~/server/trpc/trpc.router.fetchers';
 
 import { convert_UInt8Array_To_Base64 } from '~/common/util/blobUtils';
 
 import { FileMetadataResponse_schema, ListModelsResponse_schema, UpstreamResourceId_schema } from '../llm.server.types';
 import { listModelsRunDispatch } from '../listModels.dispatch';
+import { llmsAssertFilesHost } from '../llm.server.files';
+import { llmsIsNativeAnthropicHost, llmsIsServerHost } from '../../shared/llm.isomorphic';
 
-import { ANTHROPIC_API_PATHS, anthropicAccess, AnthropicAccessSchema, anthropicAccessSchema, AnthropicHostedFeatures } from './anthropic.access';
+import { ANTHROPIC_API_PATHS, anthropicAccess, AnthropicAccessSchema, anthropicAccessSchema } from './anthropic.access';
 
 
 // Mappers
 
-async function anthropicGETOrThrow<TOut extends object>(access: AnthropicAccessSchema, apiPath: string, options?: AnthropicHostedFeatures, signal?: AbortSignal): Promise<TOut> {
-  const { headers, url } = anthropicAccess(access, apiPath, options);
-  return await fetchJsonOrTRPCThrow<TOut>({ url, headers, name: 'Anthropic', signal });
+function anthropicFileAccess(access: AnthropicAccessSchema, filePath: string) {
+  llmsAssertFilesHost('Anthropic', llmsIsNativeAnthropicHost(access.anthropicHost) || llmsIsServerHost(access.anthropicHost, env.ANTHROPIC_API_HOST || ''));
+  return anthropicAccess(access, `${ANTHROPIC_API_PATHS.files}/${filePath}`, { enableSkills: true, enableCodeExecution: true });
 }
 
 
@@ -46,7 +49,7 @@ export const llmAnthropicRouter = createTRPCRouter({
       fileId: UpstreamResourceId_schema,
     }))
     .mutation(async ({ input: { access, fileId } }) => {
-      const { headers, url } = anthropicAccess(access, `${ANTHROPIC_API_PATHS.files}/${fileId}`, { enableSkills: true, enableCodeExecution: true });
+      const { headers, url } = anthropicFileAccess(access, fileId);
       await fetchTextOrTRPCThrow({ url, headers, method: 'DELETE', name: 'Anthropic' });
       return { success: true };
     }),
@@ -58,7 +61,7 @@ export const llmAnthropicRouter = createTRPCRouter({
       fileId: UpstreamResourceId_schema,
     }))
     .query(async ({ input: { access, fileId } }) => {
-      const { headers, url } = anthropicAccess(access, `${ANTHROPIC_API_PATHS.files}/${fileId}/content`, { enableSkills: true, enableCodeExecution: true });
+      const { headers, url } = anthropicFileAccess(access, `${fileId}/content`);
       const response = await fetchResponseOrTRPCThrow({ url, headers, name: 'Anthropic' });
 
       // Guard against excessively large files (10 MB limit)
@@ -85,7 +88,8 @@ export const llmAnthropicRouter = createTRPCRouter({
     }))
     .output(FileMetadataResponse_schema)
     .query(async ({ input: { access, fileId } }) => {
-      return await anthropicGETOrThrow(access, `${ANTHROPIC_API_PATHS.files}/${fileId}`, { enableSkills: true, enableCodeExecution: true });
+      const { headers, url } = anthropicFileAccess(access, fileId);
+      return await fetchJsonOrTRPCThrow({ url, headers, name: 'Anthropic' });
     }),
 
 });

@@ -57,10 +57,14 @@ export function llmsHostnameMatches(hostUrl: string | undefined, expectedHostnam
  * steer the deployment's key to any path on the vendor API; a client-set host elsewhere must bring its own key.
  */
 export function llmsServerKeyForHost(clientHost: string | null | undefined, serverKey: string | undefined, ...serverHosts: string[]): string {
-  if (!serverKey) return '';
-  if (!clientHost) return serverKey;
+  return serverKey && llmsIsServerHost(clientHost, ...serverHosts) ? serverKey : '';
+}
+
+/** No client host, or one equal to one of `serverHosts`, compared as described for llmsServerKeyForHost. */
+export function llmsIsServerHost(clientHost: string | null | undefined, ...serverHosts: string[]): boolean {
+  if (!clientHost) return true;
   const clientBase = _hostNormalizedBase(clientHost);
-  return clientBase && serverHosts.some(host => _hostNormalizedBase(host) === clientBase) ? serverKey : '';
+  return !!clientBase && serverHosts.some(host => _hostNormalizedBase(host) === clientBase);
 }
 
 /**
@@ -89,6 +93,14 @@ function _hostNormalizedBase(host: string): string | null {
  */
 export function llmsIsNativeOpenAIHost(oaiHost: string | undefined): boolean {
   return !oaiHost || llmsHostnameMatches(oaiHost, 'api.openai.com');
+}
+
+/**
+ * True when the configured host points at the real Anthropic API (empty = use default = native).
+ * False for gateways and Anthropic-compatible services configured via `anthropicHost`.
+ */
+export function llmsIsNativeAnthropicHost(anthropicHost: string | null | undefined): boolean {
+  return !anthropicHost || llmsHostnameMatches(anthropicHost, 'api.anthropic.com');
 }
 
 /**

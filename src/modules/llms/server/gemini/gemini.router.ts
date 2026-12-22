@@ -7,11 +7,18 @@ import { convert_UInt8Array_To_Base64 } from '~/common/util/blobUtils';
 
 import { ListModelsResponse_schema } from '../llm.server.types';
 import { listModelsRunDispatch } from '../listModels.dispatch';
+import { llmsAssertFilesHost } from '../llm.server.files';
+import { llmsIsNativeGeminiHost } from '../../shared/llm.isomorphic';
 
-import { geminiAccess, geminiAccessSchema } from './gemini.access';
+import { geminiAccess, GeminiAccessSchema, geminiAccessSchema } from './gemini.access';
 
 
 // Mappers
+
+function geminiFileAccess(access: GeminiAccessSchema, apiPath: string) {
+  llmsAssertFilesHost('Gemini', llmsIsNativeGeminiHost(access.geminiHost?.trim()));
+  return geminiAccess(access, null, apiPath, false);
+}
 
 // async function geminiGET<TOut extends object>(access: GeminiAccessSchema, modelRefId: string | null, apiPath: string /*, signal?: AbortSignal*/, useV1Alpha: boolean): Promise<TOut> {
 //   const { headers, url } = geminiAccess(access, modelRefId, apiPath, useV1Alpha);
@@ -81,7 +88,7 @@ export const llmGeminiRouter = createTRPCRouter({
   fileApiDownload: edgeProcedure
     .input(z.object({ access: geminiAccessSchema, fileName: geminiFileNameSchema }))
     .query(async ({ input: { access, fileName } }) => {
-      const { headers, url } = geminiAccess(access, null, `/v1beta/${fileName}:download?alt=media`, false);
+      const { headers, url } = geminiFileAccess(access, `/v1beta/${fileName}:download?alt=media`);
       const response = await fetchResponseOrTRPCThrow({ url, headers, name: 'Gemini' });
 
       // Guard against excessively large files (32 MB limit - generated clips are small; protects the edge fn)
@@ -108,7 +115,7 @@ export const llmGeminiRouter = createTRPCRouter({
     .input(z.object({ access: geminiAccessSchema, fileName: geminiFileNameSchema }))
     .output(GeminiFileMetadata_schema)
     .query(async ({ input: { access, fileName } }) => {
-      const { headers, url } = geminiAccess(access, null, `/v1beta/${fileName}`, false);
+      const { headers, url } = geminiFileAccess(access, `/v1beta/${fileName}`);
       const raw = await fetchJsonOrTRPCThrow<object>({ url, headers, name: 'Gemini' });
       const meta = GeminiFileGetResponse_schema.parse(raw);
       return {
@@ -136,7 +143,7 @@ export const llmGeminiRouter = createTRPCRouter({
       origin: z.string().max(256).optional(), // uploader's browser origin - scopes the session's CORS grant
     }))
     .mutation(async ({ input: { access, sizeBytes, mimeType, displayName, origin } }) => {
-      const { headers, url } = geminiAccess(access, null, '/upload/v1beta/files', false);
+      const { headers, url } = geminiFileAccess(access, '/upload/v1beta/files');
       const response = await fetchResponseOrTRPCThrow({
         url,
         method: 'POST',
@@ -164,7 +171,7 @@ export const llmGeminiRouter = createTRPCRouter({
   fileApiDelete: edgeProcedure
     .input(z.object({ access: geminiAccessSchema, fileName: geminiFileNameSchema }))
     .mutation(async ({ input: { access, fileName } }) => {
-      const { headers, url } = geminiAccess(access, null, `/v1beta/${fileName}`, false);
+      const { headers, url } = geminiFileAccess(access, `/v1beta/${fileName}`);
       await fetchResponseOrTRPCThrow({ url, method: 'DELETE', headers, name: 'Gemini' });
       return { deleted: true };
     }),

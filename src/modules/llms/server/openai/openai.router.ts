@@ -3,6 +3,7 @@ import { TRPCError } from '@trpc/server';
 
 import { OUTBOUND_REFUSED_CODE } from '~/server/outbound';
 import { createTRPCRouter, edgeProcedure } from '~/server/trpc/trpc.server';
+import { env } from '~/server/env.server';
 import { fetchJsonOrTRPCThrow, fetchResponseOrTRPCThrow, fetchTextOrTRPCThrow, TRPCFetcherError } from '~/server/trpc/trpc.router.fetchers';
 import { serverCapitalizeFirstLetter } from '~/server/wire';
 
@@ -12,6 +13,8 @@ import { wireLocalAIModelsApplyOutputSchema, wireLocalAIModelsAvailableOutputSch
 
 import { type ListModelsResponse, ListModelsResponse_schema, UpstreamResourceId_schema } from '../llm.server.types';
 import { listModelsRunDispatch } from '../listModels.dispatch';
+import { llmsAssertFilesHost } from '../llm.server.files';
+import { llmsIsNativeOpenAIHost, llmsIsServerHost } from '../../shared/llm.isomorphic';
 
 import { openAIAccess, openAIAccessSchema, OpenAIAccessSchema } from './openai.access';
 
@@ -72,7 +75,7 @@ export const llmOpenAIRouter = createTRPCRouter({
       fileId: UpstreamResourceId_schema,
     }))
     .query(async ({ input: { access, containerId, fileId } }) => {
-      const { headers, url } = openAIAccess(access, null, `/v1/containers/${containerId}/files/${fileId}/content`);
+      const { headers, url } = openaiContainerFileAccess(access, containerId, `${fileId}/content`);
       const response = await fetchResponseOrTRPCThrow({ url, headers, name: 'OpenAI' });
 
       // Guard against excessively large files (10 MB limit) - mirrors the Anthropic file download endpoint
@@ -99,7 +102,7 @@ export const llmOpenAIRouter = createTRPCRouter({
       fileId: UpstreamResourceId_schema,
     }))
     .mutation(async ({ input: { access, containerId, fileId } }) => {
-      const { headers, url } = openAIAccess(access, null, `/v1/containers/${containerId}/files/${fileId}`);
+      const { headers, url } = openaiContainerFileAccess(access, containerId, fileId);
       try {
         await fetchTextOrTRPCThrow({ url, headers, method: 'DELETE', name: 'OpenAI' });
         return { success: true, alreadyGone: false };
@@ -157,6 +160,11 @@ export const llmOpenAIRouter = createTRPCRouter({
 
 
 // Mappers - all access logic is now in openai.access.ts
+
+function openaiContainerFileAccess(access: OpenAIAccessSchema, containerId: string, filePath: string) {
+  llmsAssertFilesHost('OpenAI', access.dialect === 'openai' && (llmsIsNativeOpenAIHost(access.oaiHost) || llmsIsServerHost(access.oaiHost, env.OPENAI_API_HOST || '')));
+  return openAIAccess(access, null, `/v1/containers/${containerId}/files/${filePath}`);
+}
 
 async function openaiGETOrThrow<TOut extends object>(access: OpenAIAccessSchema, apiPath: string, signal: undefined | AbortSignal = undefined): Promise<TOut> {
   const { headers, url } = openAIAccess(access, null, apiPath);
