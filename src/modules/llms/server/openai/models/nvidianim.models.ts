@@ -11,13 +11,16 @@ import { llmDevCheckModels_DEV, llmsLabelUncurated } from '../../models.mappings
  * Nemotron fast     3.5 Lightning 30B
  * Nemotron compact  3.5 Bolt E4B
  * Nemotron omni     3 Nano Omni 30B
- * Hosted            Gemma 4 31B, Muse Glimmer 30B, Mistral Large 4, Step 5 Preview, MiniMax M3.1 Flash; hidden: GLM 5.3 Flash
+ * Hosted            Qwen4 35B, Inkling 2 Small, Inkling 2 Mini, Step 5 Preview, MiniMax M3.1 Flash; hidden: GLM 5.3 Flash,
+ *                   Kimi K3.1 Pro
  * Hidden            Safety Guard 8B v3, Laguna XS 2.1, Ising Calibration 1.5 31B, Riva Translate 4B v2: niche or not chat
- * Gone              gpt-oss 20B (EOL 2026-11-18), Gemma 3, Cosmos Reason 2 8B, Nemotron 3.5 Content Safety: still listed, denied
+ * Gone              Gemma 4 31B, Muse Glimmer 30B, Mistral Large 4, gpt-oss 20B, Nemotron 3.5 Content Safety: 410. Elsewhere:
+ *                   Gemma 4 on Gemini, Mistral Large 4 on Mistral, Muse Glimmer on OpenRouter, gpt-oss 20B on Groq.
+ *                   Gemma 3, Cosmos Reason 2 8B: still listed, denied
  *
- * Switch            thinking on or off by chat_template_kwargs { thinking } (_PS_Thinking): Nemotron, Gemma 4 31B, Laguna.
- *                   Measured on Nemotron 3 and 3.5; Bolt starts with it off
- * Always reason     Muse Glimmer, GLM 5.3 Flash, Step 5, Mistral Large 4, MiniMax M3.1 Flash: no switch holds, see each row
+ * Switch            thinking on or off by chat_template_kwargs { thinking } (_PS_Thinking): Nemotron, Qwen4, Laguna.
+ *                   Measured on Nemotron 3 and 3.5 and on Qwen4; Bolt starts with it off
+ * Always reason     Inkling 2, GLM 5.3 Flash, Step 5, MiniMax M3.1 Flash: no switch holds, see each row
  * </lineup> */
 
 /* <upkeep>
@@ -29,9 +32,12 @@ import { llmDevCheckModels_DEV, llmsLabelUncurated } from '../../models.mappings
  * list       ids only: `created` is a constant, `owned_by` the id prefix. A stale superset, about half retired
  * alive      the harvest's probe classes. 410 states the end-of-life date. 404 'Function not found for account' and probe
  *            errors are per account: before denying, look in PostHog for successful aix_chat_generate_completed on host
- *            integrate.api.nvidia.com in the last 14 days, and deny only with none. A free-tier timeout is no retirement: hide
+ *            integrate.api.nvidia.com in the last 14 days, and deny only with none. A free-tier timeout or a 400 'DEGRADED
+ *            function' is no retirement: hide
  * context    measured: an oversized prompt's 400 states the limit, and a 200 means silent truncation. The cards are wrong on
  *            about a quarter of the models, both ways, up to 8x
+ * probe      unknown top-level fields are refused: 400 'Unsupported parameter', or 422 'content safety screening' on the
+ *            stack that serves Qwen4 and Inkling 2. Unknown chat_template_kwargs pass, so their acceptance means little
  * remove     a row goes when its id is dead on every account, 410s, has no chat route, or its NGC DEPRECATION date is past or
  *            days away. Retirements come about every 2 weeks, mostly undated; NGC dates move and get withdrawn
  * deny       regenerated on every run, grouped by class: each listed id that is neither a row nor a live chat model. Rows plus
@@ -114,24 +120,49 @@ const _knownNvidiaNIMModels = [
     id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     label: 'Nemotron 3 Nano Omni 30B',
     description: 'Omni-modal Nemotron Nano (image, video and audio inputs), 1M context, reasoning.',
-    contextWindow: 1000000,
+    contextWindow: 1000000, // the card says 262144
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
     parameterSpecs: _PS_Thinking,
     chatPrice: _freePrice,
     pubDate: '20260428',
   },
 
-  // --- Third-party frontier open models ---
+  // --- Third-party open models ---
   {
-    id: 'meta/muse-glimmer-30b',
-    label: 'Muse Glimmer 30B',
-    description: 'Meta open multimodal reasoning model (30B dense) distilled from Muse Spark, with tool calling. Always reasons.',
-    contextWindow: 131072,
+    id: 'qwen/qwen4-35b-a3b',
+    label: 'Qwen4 35B',
+    description: 'Alibaba open-weight Qwen4 multimodal MoE (35B, 3B active) with image inputs, tool calling and the full 1M context.',
+    contextWindow: 1048576,
+    // images per the card, not confirmed live: image probes returned 503
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
-    // no switch: chat_template_kwargs thinking:false and enable_thinking:false return reasoning_content all the same
-    benchmark: { cbaElo: 1425 - 2 }, // lmarena: muse-glimmer
+    // reasoning_effort 'none' also turns thinking off, 'low' shortens the trace, 'medium' and 'max' 400; the adapter sends none
+    parameterSpecs: _PS_Thinking,
     chatPrice: _freePrice,
-    pubDate: '20260810', // = metaai.models.ts 'muse-glimmer-30b'
+    pubDate: '20261204', // = alibaba.models.ts 'qwen4-35b-a3b'
+  },
+  {
+    id: 'thinkingmachines/inkling-2-small',
+    label: 'Inkling 2 Small',
+    description: 'Thinking Machines Lab open-weight multimodal MoE (594B, 17B active) for agentic and tool-use work, with image inputs and the full 1M context. Always reasons.',
+    contextWindow: 1048576,
+    // images per the card, not confirmed live: image probes returned 503
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
+    // no switch: chat_template_kwargs change nothing, and reasoning_effort 'none' moves the trace into the content (Fireworks
+    // turns it off cleanly); low, high and max reason alike
+    benchmark: { cbaElo: 1412 - 2 }, // lmarena: inkling-2-small
+    chatPrice: _freePrice,
+    pubDate: '20261109', // = together.models.ts 'thinkingmachines/Inkling-2-Small'
+  },
+  {
+    id: 'thinkingmachines/inkling-2-mini',
+    label: 'Inkling 2 Mini',
+    description: 'Smaller and faster Inkling 2 from Thinking Machines Lab, with image inputs, tool calling and the full 1M context. Always reasons.',
+    contextWindow: 1048576,
+    // images per the card, not confirmed live: image probes returned 503
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
+    // no switch: chat_template_kwargs and every reasoning_effort, 'none' included, still reason
+    chatPrice: _freePrice,
+    pubDate: '20261209', // the catalog createdDate: no other host of ours lists it
   },
   {
     id: 'z-ai/glm-5.3-flash',
@@ -159,18 +190,6 @@ const _knownNvidiaNIMModels = [
     pubDate: '20261015', // the catalog createdDate
   },
   {
-    id: 'mistralai/mistral-large-4-1t-a52b',
-    label: 'Mistral Large 4',
-    description: 'Mistral AI open-weight flagship MoE (1T total, 52B active) with image inputs, tool calling and 1M context. Always reasons.',
-    contextWindow: 1048576, // the card says 262144
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
-    // no switch: chat_template_kwargs thinking:false and enable_thinking:false still return reasoning_content;
-    // reasoning_effort low|high still reason, none|max 400
-    benchmark: { cbaElo: 1425 - 2 }, // lmarena: mistral-large-4
-    chatPrice: _freePrice,
-    pubDate: '20261006', // = mistral.models.ts 'mistral-large-4-0'
-  },
-  {
     id: 'minimaxai/minimax-m3.1-flash',
     label: 'MiniMax M3.1 Flash',
     description: 'MiniMax open-weight multimodal MoE for coding and agentic work, with image inputs, tool calling and the full 1M context. Always reasons.',
@@ -182,15 +201,16 @@ const _knownNvidiaNIMModels = [
     pubDate: '20261019', // = minimax.models.ts 'MiniMax-M3.1-Flash'
   },
   {
-    id: 'google/gemma-4-31b-it',
-    label: 'Gemma 4 31B',
-    description: 'Google open multimodal model. CAUTION: NVIDIA serves 131K context and silently truncates longer inputs.',
-    contextWindow: 131072, // the card says 262144, and longer input is cut without an error
+    id: 'moonshotai/kimi-k3.1-pro',
+    label: 'Kimi K3.1 Pro',
+    description: 'Moonshot open-weight flagship for coding and long-horizon agentic work, with image inputs, tool calling and 1M context.',
+    contextWindow: 1048576, // the card's, not measured: it has not answered our key yet
+    // images per the card, not confirmed live
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
-    parameterSpecs: _PS_Thinking,
-    benchmark: { cbaElo: 1452 - 2 }, // lmarena: gemma-4-31b
+    benchmark: { cbaElo: 1484 - 2 }, // lmarena: kimi-k3.1-pro-max
     chatPrice: _freePrice,
-    pubDate: '20260402', // = gemini.models.ts 'models/gemma-4-31b-it'
+    pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro'
+    hidden: true, // no answer in 120s: show it once it answers
   },
 
   // --- Hidden: niche, unreliable or not chat ---
@@ -219,7 +239,7 @@ const _knownNvidiaNIMModels = [
     id: 'nvidia/ising-calibration-1.5-31b',
     label: 'Ising Calibration 1.5 31B',
     description: 'NVIDIA quantum-calibration VLM, preview (domain-specific, not for general chat).',
-    contextWindow: 131072,
+    contextWindow: 131072, // the card says 262144
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision],
     chatPrice: _freePrice,
     pubDate: '20260720',
@@ -230,7 +250,7 @@ const _knownNvidiaNIMModels = [
     id: 'nvidia/llama-3.1-nemotron-safety-guard-8b-v3',
     label: 'Nemotron Safety Guard 8B v3',
     description: 'NVIDIA content-safety classifier (not a chat model).',
-    contextWindow: 131072,
+    contextWindow: 131072, // the card says 8192
     interfaces: [LLM_IF_OAI_Chat],
     chatPrice: _freePrice,
     pubDate: '20251028',
@@ -248,17 +268,16 @@ const _delistedNvidiaNIMIds = new Set<string>([]);
 const _retiredNvidiaNIMIds = [
   // dead-entitlement: 404 "Function not found for account" - deployment removed
   'google/gemma-3-12b-it', 'google/gemma-3-4b-it', 'nvidia/cosmos-reason2-8b',
-  'nvidia/nemotron-3.5-content-safety', // 404 on every account in production analytics, not only ours
+  'nvidia/llama-3.1-nemoguard-8b-topic-control', // TensorRT CUDA 500s on every account before the 404
   // no-chat-route: embeddings / CLIP - not servable on /chat/completions
   'bigcode/starcoder2-15b', 'snowflake/arctic-embed-l',
   'nvidia/embed-qa-4', 'nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1', 'nvidia/llama-3.2-nv-embedqa-1b-v1',
-  'nvidia/nemotron-3-embed-1b', 'nvidia/nemotron-3.5-embed-1b', 'nvidia/nemotron-3.5-embed-8b',
+  'nvidia/nemotron-3.5-embed-1b', 'nvidia/nemotron-3.5-embed-8b',
   'nvidia/nv-embedqa-mistral-7b-v2', 'nvidia/nvclip',
-  // probe-error: persistent 5xx
-  'nvidia/ai-synthetic-video-detector',
-  'nvidia/llama-3.1-nemoguard-8b-topic-control', // TensorRT CUDA 500s on every account
-  // EOL: NGC DEPRECATION date reached or within days
-  'openai/gpt-oss-20b', // EOL 2026-11-18
+  'nvidia/nemotron-3.5-decision-8b', 'perplexity-ai/pplx-decider-v1.3', // decision classifiers
+  // not chat models
+  'fastino/gliner2-pii', // PII span extractor; timed out at 45s and at 120s
+  'nvidia/ai-synthetic-video-detector', // 404 'Function ... not found' for our key
 ] as const;
 
 

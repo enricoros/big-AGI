@@ -591,8 +591,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
               return models;
 
             case 'nvidianim':
-              // [NVIDIA NIM] API lists ids only (constant 'created', no metadata) - curated table with
-              // measured context windows; unknown ids dropped (the list is a stale superset, ~half retired)
+              // [NVIDIA NIM] curated table over a stale listing: denied ids dropped, unknown ids shown as new arrivals
               return nvidiaNIMModelsToModelDescriptions(maybeModels);
 
             case 'sakanaai':

@@ -36,6 +36,10 @@ const CTX_LIMIT_REGEXES = [
   /context length is (\d+)/,
   /max_model_len=max_total_tokens=(\d+)/,
   /maximum context length of (\d+)/,
+  // "The decoder prompt (length 1200023) is longer than the maximum model length of 1048576." (qwen4-35b-a3b)
+  /maximum model length of (\d{3,8})/,
+  // {"details":{"type":"context_length","limit":1048576,"actual":1200016}} (inkling-2, glm-5.3-flash)
+  /"type":"context_length","limit":(\d{3,8})/,
   /only (\d{3,8}) is supported/,
   /less than or equal to (\d{3,8})/,
   // vLLM-style wording, found empirically on dracarys/palmyra:

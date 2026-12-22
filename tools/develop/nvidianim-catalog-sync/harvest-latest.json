@@ -1,18 +1,18 @@
 {
-  "harvestedAt": "2026-11-17T23:49:11.702Z",
+  "harvestedAt": "2026-12-21T17:19:22.808Z",
   "counts": {
-    "total": 39,
-    "no-chat-route": 10,
+    "total": 38,
+    "no-chat-route": 11,
+    "slow-or-dead": 6,
     "dead-entitlement": 3,
-    "alive": 13,
-    "probe-error": 3,
-    "slow-or-dead": 3,
-    "retired": 7,
-    "withCatalogCard": 35,
-    "withPubDate": 35,
-    "withDeprecation": 2,
-    "withCtxMeasured": 8,
-    "ngcUnmatched": 80
+    "probe-error": 5,
+    "alive": 8,
+    "retired": 5,
+    "withCatalogCard": 34,
+    "withPubDate": 34,
+    "withDeprecation": 0,
+    "withCtxMeasured": 5,
+    "ngcUnmatched": 72
   },
   "models": [
     {
@@ -40,62 +40,26 @@
       ]
     },
     {
-      "id": "deepseek-ai/deepseek-v4.1-flash",
-      "alive": "retired",
-      "label": "deepseek-v4.1-flash",
-      "description": "552B MoE, 8B active params with native multimodal support and lower API cost using smaller KV cache",
-      "publisher": "deepseek-ai",
+      "id": "fastino/gliner2-pii",
+      "alive": "slow-or-dead",
+      "label": "gliner2-pii",
+      "description": "Extract PII character spans and confidence scores with the Fastino GLiNER2 privacy filter.",
+      "publisher": "fastino",
       "ctxMeasured": null,
-      "ctxAdvertised": 1048576,
+      "ctxAdvertised": null,
       "capabilities": {
-        "tools": true,
-        "structuredOutput": null,
-        "reasoning": true
-      },
-      "modalitiesIn": [
-        "text",
-        "image"
-      ],
-      "modalitiesOut": [
-        "text"
-      ],
-      "pubDate": "20260918",
-      "catalogUpdated": "2026-09-18T18:55:17.986Z",
-      "deprecationDate": null,
-      "lastMonthInvocations": 20230374,
-      "notes": [
-        "NOT in /v1/models this run (unlisted carryover/extra probe)",
-        "410 Gone, retired 2026-11-16"
-      ]
-    },
-    {
-      "id": "google/diffusiongemma-26b-a4b-it",
-      "alive": "retired",
-      "label": "diffusiongemma-26b-a4b-it",
-      "description": "Diffusion-based 26B parameter LLM enabling parallel token generation for real-time text apps",
-      "publisher": "google",
-      "ctxMeasured": null,
-      "ctxAdvertised": 262144,
-      "capabilities": {
-        "tools": true,
+        "tools": false,
         "structuredOutput": false,
-        "reasoning": true
+        "reasoning": false
       },
-      "modalitiesIn": [
-        "text",
-        "image",
-        "video"
-      ],
-      "modalitiesOut": [
-        "text"
-      ],
-      "pubDate": "20260610",
-      "catalogUpdated": "2026-06-10T18:07:50.386Z",
-      "deprecationDate": "11/11/2026",
-      "lastMonthInvocations": 4733670,
+      "modalitiesIn": null,
+      "modalitiesOut": null,
+      "pubDate": "20261120",
+      "catalogUpdated": "2026-11-20T00:00:30.763Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 2476993,
       "notes": [
-        "NOT in /v1/models this run (unlisted carryover/extra probe)",
-        "410 Gone, retired 2026-11-12"
+        "timed out at 45s and again at 120s"
       ]
     },
     {
@@ -150,7 +114,7 @@
     },
     {
       "id": "google/gemma-4-31b-it",
-      "alive": "alive",
+      "alive": "retired",
       "label": "gemma-4-31b-it",
       "description": "Dense 31B model delivering frontier reasoning for coding, agentic workflows, and fine-tuning.",
       "publisher": "google",
@@ -172,75 +136,16 @@
       "pubDate": "20260402",
       "catalogUpdated": "2026-04-02T16:23:29.660Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 4408291,
-      "notes": [
-        "ctx probe HTTP 400, no limit in body: {\"message\":\"Bad Request\",\"type\":\"Bad Request\",\"code\":400}",
-        "ctxProbe: no-match"
-      ]
-    },
-    {
-      "id": "meta/llama-3.2-90b-vision-instruct",
-      "alive": "retired",
-      "label": "llama-3.2-90b-vision-instruct",
-      "description": "Cutting-edge vision-Language model exceling in high-quality reasoning from images.",
-      "publisher": "meta",
-      "ctxMeasured": null,
-      "ctxAdvertised": 131072,
-      "capabilities": {
-        "tools": false,
-        "structuredOutput": false,
-        "reasoning": false
-      },
-      "modalitiesIn": [
-        "text",
-        "image"
-      ],
-      "modalitiesOut": [
-        "text"
-      ],
-      "pubDate": "20240925",
-      "catalogUpdated": "2025-05-30T20:09:09.139Z",
-      "deprecationDate": null,
       "lastMonthInvocations": null,
       "notes": [
         "NOT in /v1/models this run (unlisted carryover/extra probe)",
         "no NGC endpoint matched",
-        "410 Gone, retired 2026-11-16"
-      ]
-    },
-    {
-      "id": "meta/llama-guard-4-12b",
-      "alive": "retired",
-      "label": "llama-guard-4-12b",
-      "description": "Multi-modal model to classify safety for input prompts as well output responses.",
-      "publisher": "meta",
-      "ctxMeasured": null,
-      "ctxAdvertised": 163840,
-      "capabilities": {
-        "tools": false,
-        "structuredOutput": false,
-        "reasoning": false
-      },
-      "modalitiesIn": [
-        "text",
-        "image"
-      ],
-      "modalitiesOut": [
-        "text"
-      ],
-      "pubDate": "20250628",
-      "catalogUpdated": "2025-07-01T03:52:04.752Z",
-      "deprecationDate": null,
-      "lastMonthInvocations": null,
-      "notes": [
-        "NOT in /v1/models this run (unlisted carryover/extra probe)",
-        "no NGC endpoint matched",
-        "410 Gone, retired 2026-11-16"
+        "410 Gone, retired 2026-11-24"
       ]
     },
     {
       "id": "meta/muse-glimmer-30b",
-      "alive": "alive",
+      "alive": "retired",
       "label": "muse-glimmer-30b",
       "description": "Muse Glimmer 30B is a multimodal reasoning model accepting text and images, with native tool-calling and separate reasoning output.",
       "publisher": "meta",
@@ -261,15 +166,16 @@
       "pubDate": "20260810",
       "catalogUpdated": "2026-08-10T12:58:58.470Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 8355442,
+      "lastMonthInvocations": null,
       "notes": [
-        "ctx probe HTTP 400, no limit in body: {\"message\":\"Bad Request\",\"type\":\"Bad Request\",\"code\":400}",
-        "ctxProbe: no-match"
+        "NOT in /v1/models this run (unlisted carryover/extra probe)",
+        "no NGC endpoint matched",
+        "410 Gone, retired 2026-11-24"
       ]
     },
     {
       "id": "minimaxai/minimax-m3.1-flash",
-      "alive": "alive",
+      "alive": "slow-or-dead",
       "label": "minimax-m3.1-flash",
       "description": "MiniMax-M3.1-Flash is a native multimodal mixture-of-experts model for coding, agentic workflows, computer use, and cybersecurity.",
       "publisher": "minimaxai",
@@ -291,16 +197,14 @@
       "pubDate": "20261020",
       "catalogUpdated": "2026-10-20T21:53:35.696Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 34676480,
+      "lastMonthInvocations": 97087213,
       "notes": [
-        "alive on retry (first attempt failed)",
-        "ctx probe HTTP 503, no limit in body: {\"error\": {\"message\": \"content safety screening is temporarily unavailable\"}}",
-        "ctxProbe: no-match"
+        "timed out at 45s and again at 120s"
       ]
     },
     {
       "id": "mistralai/mistral-large-4-1t-a52b",
-      "alive": "alive",
+      "alive": "retired",
       "label": "Mistral Large 4",
       "description": "Mistral Large 4 from Mistral AI, a 1T-total / 52B-active granular MoE for text and image input with reasoning, function calling and structured outputs, served in NVFP4 with DSpark speculative decoding.",
       "publisher": "mistralai",
@@ -321,10 +225,39 @@
       "pubDate": "20261029",
       "catalogUpdated": "2026-10-29T14:10:58.920Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 11511358,
+      "lastMonthInvocations": null,
       "notes": [
-        "ctx probe HTTP 400, no limit in body: {\"message\":\"Invalid request\",\"type\":\"Bad Request\",\"code\":400,\"details\":{\"type\":\"context_length\",\"limit\":1048576,\"actual\":1200016}}",
-        "ctxProbe: no-match"
+        "NOT in /v1/models this run (unlisted carryover/extra probe)",
+        "no NGC endpoint matched",
+        "410 Gone, retired 2026-12-15"
+      ]
+    },
+    {
+      "id": "moonshotai/kimi-k3.1-pro",
+      "alive": "slow-or-dead",
+      "label": "kimi-k3.1-pro",
+      "description": "3T-class open model with 1M-token context specialized for agentic coding, 3D modeling, and finance",
+      "publisher": "moonshotai",
+      "ctxMeasured": null,
+      "ctxAdvertised": 1048576,
+      "capabilities": {
+        "tools": true,
+        "structuredOutput": true,
+        "reasoning": true
+      },
+      "modalitiesIn": [
+        "text",
+        "image"
+      ],
+      "modalitiesOut": [
+        "text"
+      ],
+      "pubDate": "20261104",
+      "catalogUpdated": "2026-11-04T17:01:19.566Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 84806243,
+      "notes": [
+        "timed out at 45s and again at 120s"
       ]
     },
     {
@@ -349,7 +282,7 @@
       "notes": [
         "no NGC endpoint matched",
         "no build.nvidia.com card (legacy or unlisted endpoint)",
-        "HTTP 500: {\"type\":\"urn:nvcf-worker-service:problem-details:internal-server-error\", \"title\":\"Internal Server Error\", \"status\":500, \"detail\":\"Internal error while"
+        "404: {\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id '847b6e53-0133-452d-ab85-d7acf3ace723' version 'null': Specified function in account 's0vzvOzh"
       ]
     },
     {
@@ -403,7 +336,7 @@
     },
     {
       "id": "nvidia/ising-calibration-1.5-31b",
-      "alive": "slow-or-dead",
+      "alive": "probe-error",
       "label": "ising-calibration-1.5-31b",
       "description": "NVIDIA-Ising-Calibration-1.5 is a dense multimodal vision-language model built on Gemma 4 31B. It analyzes quantum computing calibration experiment plots and generates structured technical text.",
       "publisher": "nvidia",
@@ -424,38 +357,9 @@
       "pubDate": "20260723",
       "catalogUpdated": "2026-07-23T15:28:05.216Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 1144769,
+      "lastMonthInvocations": 4394168,
       "notes": [
-        "timed out at 45s and again at 120s"
-      ]
-    },
-    {
-      "id": "nvidia/llama-3.1-nemoguard-8b-content-safety",
-      "alive": "retired",
-      "label": "llama-3.1-nemoguard-8b-content-safety",
-      "description": "Leading content safety model for enhancing the safety and moderation capabilities of LLMs",
-      "publisher": "nvidia",
-      "ctxMeasured": null,
-      "ctxAdvertised": 131072,
-      "capabilities": {
-        "tools": false,
-        "structuredOutput": false,
-        "reasoning": false
-      },
-      "modalitiesIn": [
-        "text"
-      ],
-      "modalitiesOut": [
-        "text"
-      ],
-      "pubDate": "20250116",
-      "catalogUpdated": "2025-03-25T01:22:42.822Z",
-      "deprecationDate": null,
-      "lastMonthInvocations": null,
-      "notes": [
-        "NOT in /v1/models this run (unlisted carryover/extra probe)",
-        "no NGC endpoint matched",
-        "410 Gone, retired 2026-11-16"
+        "HTTP 400: {\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '499210d3-3bf7-44bf-88b5-9460edfa8a38': DEGRADED function cannot be invoked\"}"
       ]
     },
     {
@@ -480,18 +384,18 @@
       "pubDate": "20250116",
       "catalogUpdated": "2025-03-25T01:16:40.059Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 376200,
+      "lastMonthInvocations": 984258,
       "notes": [
-        "HTTP 500: {\"error\":\"Error during inference of request chat-d649d454859f457f9444bcdf4f81f8b1 -- Encountered an error in forwardAsync function: [TensorRT-LLM][ERR"
+        "404: {\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id 'fb87651c-f7e4-430f-8f2e-dffcb6de1d4c' version 'null': Specified function in account 's0vzvOzh"
       ]
     },
     {
       "id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
-      "alive": "alive",
+      "alive": "probe-error",
       "label": "llama-3.1-nemotron-safety-guard-8b-v3",
       "description": "Leading multilingual content safety model for enhancing the safety and moderation capabilities of LLMs",
       "publisher": "nvidia",
-      "ctxMeasured": 131072,
+      "ctxMeasured": null,
       "ctxAdvertised": 8192,
       "capabilities": {
         "tools": false,
@@ -507,8 +411,10 @@
       "pubDate": "20251028",
       "catalogUpdated": "2025-10-28T17:54:39.054Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 1400810,
-      "notes": []
+      "lastMonthInvocations": 8762162,
+      "notes": [
+        "404: {\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id 'ec6a02a5-d259-44c8-8425-e72bfefcf2f9' version 'null': Specified function in account 's0vzvOzh"
+      ]
     },
     {
       "id": "nvidia/llama-3.2-nemoretriever-1b-vlm-embed-v1",
@@ -559,29 +465,6 @@
       ]
     },
     {
-      "id": "nvidia/nemotron-3-embed-1b",
-      "alive": "no-chat-route",
-      "label": "nemotron-3-embed-1b",
-      "description": "1B embedding model for semantic search, retrieval, and RAG applications.",
-      "publisher": "nvidia",
-      "ctxMeasured": null,
-      "ctxAdvertised": 32768,
-      "capabilities": {
-        "tools": false,
-        "structuredOutput": null,
-        "reasoning": null
-      },
-      "modalitiesIn": null,
-      "modalitiesOut": null,
-      "pubDate": "20260716",
-      "catalogUpdated": "2026-07-16T19:07:19.287Z",
-      "deprecationDate": null,
-      "lastMonthInvocations": 40841040,
-      "notes": [
-        "plain-text 404 page not found (no chat route: embedding/rerank class)"
-      ]
-    },
-    {
       "id": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
       "alive": "alive",
       "label": "nemotron-3-nano-omni-30b-a3b-reasoning",
@@ -606,16 +489,16 @@
       "pubDate": "20260428",
       "catalogUpdated": "2026-04-28T15:37:00.315Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 30781136,
+      "lastMonthInvocations": 81434843,
       "notes": []
     },
     {
       "id": "nvidia/nemotron-3-ultra-550b-a55b",
-      "alive": "alive",
+      "alive": "probe-error",
       "label": "nemotron-3-ultra-550b-a55b",
       "description": "Open, efficient hybrid Mamba-Transformer MoE with 1M context, excelling in agentic reasoning, coding, planning, tool calling, and more",
       "publisher": "nvidia",
-      "ctxMeasured": 1048576,
+      "ctxMeasured": null,
       "ctxAdvertised": 1048576,
       "capabilities": {
         "tools": true,
@@ -631,16 +514,18 @@
       "pubDate": "20260604",
       "catalogUpdated": "2026-06-04T11:22:41.002Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 209150614,
-      "notes": []
+      "lastMonthInvocations": 545365942,
+      "notes": [
+        "HTTP 400: {\"status\":400,\"title\":\"Bad Request\",\"detail\":\"Function id '948fe171-ce7a-4332-8bc0-5e14e90259f9': DEGRADED function cannot be invoked\"}"
+      ]
     },
     {
       "id": "nvidia/nemotron-3.5-bolt-e4b",
-      "alive": "alive",
+      "alive": "slow-or-dead",
       "label": "Nemotron 3.5 Bolt E4B",
       "description": "Compact text model for reasoning, tool calling, and agentic chat.",
       "publisher": "nvidia",
-      "ctxMeasured": 131072,
+      "ctxMeasured": null,
       "ctxAdvertised": 65536,
       "capabilities": {
         "tools": true,
@@ -656,12 +541,14 @@
       "pubDate": "20261022",
       "catalogUpdated": "2026-10-22T21:51:25.171Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 26579755,
-      "notes": []
+      "lastMonthInvocations": 54276735,
+      "notes": [
+        "timed out at 45s and again at 120s"
+      ]
     },
     {
       "id": "nvidia/nemotron-3.5-content-safety",
-      "alive": "probe-error",
+      "alive": "retired",
       "label": "nemotron-3.5-content-safety",
       "description": "Multilingual, multimodal model for detecting unsafe and toxic content.",
       "publisher": "nvidia",
@@ -682,9 +569,34 @@
       "pubDate": "20260602",
       "catalogUpdated": "2026-06-02T16:37:26.248Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 0,
+      "lastMonthInvocations": null,
       "notes": [
-        "404: {\"status\":404,\"title\":\"Not Found\",\"detail\":\"Function id '3e84ff75-527b-4491-8647-530406876074' version 'null': Specified function in account 's0vzvOzh"
+        "NOT in /v1/models this run (unlisted carryover/extra probe)",
+        "no NGC endpoint matched",
+        "410 Gone, retired 2026-12-15"
+      ]
+    },
+    {
+      "id": "nvidia/nemotron-3.5-decision-8b",
+      "alive": "no-chat-route",
+      "label": "NVIDIA Nemotron 3.5 Decision 8B",
+      "description": "Structured decisions and probabilities for text classification, routing, and scoring.",
+      "publisher": "nvidia",
+      "ctxMeasured": null,
+      "ctxAdvertised": 131072,
+      "capabilities": {
+        "tools": false,
+        "structuredOutput": null,
+        "reasoning": null
+      },
+      "modalitiesIn": null,
+      "modalitiesOut": null,
+      "pubDate": "20261215",
+      "catalogUpdated": "2026-12-15T18:56:55.343Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 1755776,
+      "notes": [
+        "plain-text 404 page not found (no chat route: embedding/rerank class)"
       ]
     },
     {
@@ -705,7 +617,7 @@
       "pubDate": "20261020",
       "catalogUpdated": "2026-10-20T23:06:34.068Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 8827017,
+      "lastMonthInvocations": 60182819,
       "notes": [
         "plain-text 404 page not found (no chat route: embedding/rerank class)"
       ]
@@ -728,7 +640,7 @@
       "pubDate": "20261020",
       "catalogUpdated": "2026-10-20T23:06:32.594Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 9456561,
+      "lastMonthInvocations": 21957461,
       "notes": [
         "plain-text 404 page not found (no chat route: embedding/rerank class)"
       ]
@@ -755,7 +667,7 @@
       "pubDate": "20260811",
       "catalogUpdated": "2026-08-11T12:16:36.092Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 80972617,
+      "lastMonthInvocations": 272108795,
       "notes": []
     },
     {
@@ -782,58 +694,8 @@
       "pubDate": "20261015",
       "catalogUpdated": "2026-10-15T14:13:52.977Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 184264259,
+      "lastMonthInvocations": 466278019,
       "notes": []
-    },
-    {
-      "id": "nvidia/nemotron-parse",
-      "alive": "retired",
-      "label": "nemotron-parse",
-      "description": "Cutting-edge vision-language model exceling in retrieving text and metadata from images.",
-      "publisher": "nvidia",
-      "ctxMeasured": null,
-      "ctxAdvertised": null,
-      "capabilities": {
-        "tools": true,
-        "structuredOutput": false,
-        "reasoning": true
-      },
-      "modalitiesIn": null,
-      "modalitiesOut": null,
-      "pubDate": "20251028",
-      "catalogUpdated": "2025-10-28T18:51:38.495Z",
-      "deprecationDate": null,
-      "lastMonthInvocations": null,
-      "notes": [
-        "NOT in /v1/models this run (unlisted carryover/extra probe)",
-        "no NGC endpoint matched",
-        "410 Gone, retired 2026-11-16"
-      ]
-    },
-    {
-      "id": "nvidia/nemotron-parse-2.0",
-      "alive": "retired",
-      "label": "nemotron-parse-2.0",
-      "description": "Cutting-edge vision-language model excelling in retrieving text and metadata from images.",
-      "publisher": "nvidia",
-      "ctxMeasured": null,
-      "ctxAdvertised": 9000,
-      "capabilities": {
-        "tools": true,
-        "structuredOutput": false,
-        "reasoning": true
-      },
-      "modalitiesIn": null,
-      "modalitiesOut": null,
-      "pubDate": "20260911",
-      "catalogUpdated": "2026-09-11T21:29:41.274Z",
-      "deprecationDate": null,
-      "lastMonthInvocations": null,
-      "notes": [
-        "NOT in /v1/models this run (unlisted carryover/extra probe)",
-        "no NGC endpoint matched",
-        "410 Gone, retired 2026-11-16"
-      ]
     },
     {
       "id": "nvidia/nv-embedqa-mistral-7b-v2",
@@ -885,11 +747,11 @@
     },
     {
       "id": "nvidia/riva-translate-4b-instruct-v2",
-      "alive": "alive",
+      "alive": "slow-or-dead",
       "label": "riva-translate-4b-instruct-v2",
       "description": "Translation model in 37 languages with few-shots example prompts capability.",
       "publisher": "nvidia",
-      "ctxMeasured": 8192,
+      "ctxMeasured": null,
       "ctxAdvertised": null,
       "capabilities": {
         "tools": false,
@@ -901,12 +763,14 @@
       "pubDate": "20260727",
       "catalogUpdated": "2026-07-27T17:35:59.075Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 5730932,
-      "notes": []
+      "lastMonthInvocations": 16994837,
+      "notes": [
+        "timed out at 45s and again at 120s"
+      ]
     },
     {
       "id": "openai/gpt-oss-20b",
-      "alive": "alive",
+      "alive": "retired",
       "label": "gpt-oss-20b",
       "description": "Smaller Mixture of Experts (MoE) text-only LLM for efficient AI reasoning and math",
       "publisher": "openai",
@@ -925,12 +789,35 @@
       ],
       "pubDate": "20250805",
       "catalogUpdated": "2025-08-05T16:46:10.339Z",
-      "deprecationDate": "11/18/2026",
-      "lastMonthInvocations": 11577742,
+      "deprecationDate": null,
+      "lastMonthInvocations": null,
       "notes": [
-        "alive on retry (first attempt failed, needed the escalated 120s timeout)",
-        "ctx probe HTTP 400, no limit in body: {\"error\":{\"message\":\"Input length (1200066) exceeds model's maximum context length (131072).\",\"type\":\"BadRequestError\",\"param\":null,\"code\":400}}",
-        "ctxProbe: no-match"
+        "NOT in /v1/models this run (unlisted carryover/extra probe)",
+        "no NGC endpoint matched",
+        "410 Gone, retired 2026-11-18"
+      ]
+    },
+    {
+      "id": "perplexity-ai/pplx-decider-v1.3",
+      "alive": "no-chat-route",
+      "label": "Perplexity Decider v1.3",
+      "description": "Structured decisions and probabilities for text classification, routing, and scoring.",
+      "publisher": "perplexity-ai",
+      "ctxMeasured": null,
+      "ctxAdvertised": null,
+      "capabilities": {
+        "tools": false,
+        "structuredOutput": null,
+        "reasoning": null
+      },
+      "modalitiesIn": null,
+      "modalitiesOut": null,
+      "pubDate": "20261209",
+      "catalogUpdated": "2026-12-09T07:34:12.083Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 2713237,
+      "notes": [
+        "plain-text 404 page not found (no chat route: embedding/rerank class)"
       ]
     },
     {
@@ -955,8 +842,39 @@
       "pubDate": "20260715",
       "catalogUpdated": "2026-07-15T23:10:20.283Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 17099115,
-      "notes": []
+      "lastMonthInvocations": 78116117,
+      "notes": [
+        "alive on retry (first attempt failed, needed the escalated 120s timeout)"
+      ]
+    },
+    {
+      "id": "qwen/qwen4-35b-a3b",
+      "alive": "alive",
+      "label": "Qwen4-35B-A3B",
+      "description": "Alibaba Qwen 4-35B-A3B is a vision-language model developed by the Qwen Team at Alibaba for reasoning, coding, visual understanding, and long-horizon agentic tasks.",
+      "publisher": "qwen",
+      "ctxMeasured": null,
+      "ctxAdvertised": 1048576,
+      "capabilities": {
+        "tools": true,
+        "structuredOutput": true,
+        "reasoning": true
+      },
+      "modalitiesIn": [
+        "text",
+        "image"
+      ],
+      "modalitiesOut": [
+        "text"
+      ],
+      "pubDate": "20261215",
+      "catalogUpdated": "2026-12-15T00:41:48.810Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 20829248,
+      "notes": [
+        "ctx probe HTTP 400, no limit in body: {\"message\":\"The decoder prompt (length 1200023) is longer than the maximum model length of 1048576. Make sure that `max_model_len` is no smaller than",
+        "ctxProbe: no-match"
+      ]
     },
     {
       "id": "snowflake/arctic-embed-l",
@@ -1005,14 +923,69 @@
       "pubDate": "20261015",
       "catalogUpdated": "2026-10-15T01:44:30.728Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 17297439,
+      "lastMonthInvocations": 61120549,
       "notes": [
         "timed out at 45s and again at 120s"
       ]
     },
     {
+      "id": "thinkingmachines/inkling-2-mini",
+      "alive": "alive",
+      "label": "Inkling 2 Mini",
+      "description": "Inkling 2 Mini is a general-purpose multimodal model that accepts text and image inputs and generates text outputs.",
+      "publisher": "thinkingmachines",
+      "ctxMeasured": null,
+      "ctxAdvertised": 1048576,
+      "capabilities": {
+        "tools": true,
+        "structuredOutput": true,
+        "reasoning": true
+      },
+      "modalitiesIn": [
+        "text",
+        "image"
+      ],
+      "modalitiesOut": [
+        "text"
+      ],
+      "pubDate": "20261209",
+      "catalogUpdated": "2026-12-09T19:25:44.788Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 8144020,
+      "notes": [
+        "ctx probe HTTP 400, no limit in body: {\"message\":\"Invalid request\",\"type\":\"Bad Request\",\"code\":400,\"details\":{\"type\":\"context_length\",\"limit\":1048576,\"actual\":1200016}}",
+        "ctxProbe: no-match"
+      ]
+    },
+    {
+      "id": "thinkingmachines/inkling-2-small",
+      "alive": "alive",
+      "label": "Inkling 2 Small",
+      "description": "Inkling 2 Small is a general-purpose multimodal model that accepts text and image inputs and generates text outputs.",
+      "publisher": "thinkingmachines",
+      "ctxMeasured": 1048576,
+      "ctxAdvertised": 1048576,
+      "capabilities": {
+        "tools": true,
+        "structuredOutput": true,
+        "reasoning": true
+      },
+      "modalitiesIn": [
+        "text",
+        "image"
+      ],
+      "modalitiesOut": [
+        "text"
+      ],
+      "pubDate": "20261202",
+      "catalogUpdated": "2026-12-02T21:51:33.294Z",
+      "deprecationDate": null,
+      "lastMonthInvocations": 11623210,
+      "notes": []
+    },
+    {
       "id": "z-ai/glm-5.3-flash",
-      "alive": "slow-or-dead",
+      "alive": "alive",
       "label": "glm-5-3-flash",
       "description": "Multimodal 320B-total / 18B-active MoE with hybrid KDA and sparse MLA attention, native FP8 weights, reasoning and tool calling.",
       "publisher": "z-ai",
@@ -1033,9 +1006,11 @@
       "pubDate": "20260915",
       "catalogUpdated": "2026-09-15T19:46:42.256Z",
       "deprecationDate": null,
-      "lastMonthInvocations": 32949192,
+      "lastMonthInvocations": 76044095,
       "notes": [
-        "timed out at 45s and again at 120s"
+        "alive on retry (first attempt failed, needed the escalated 120s timeout)",
+        "ctx probe HTTP 400, no limit in body: {\"message\":\"Invalid request\",\"type\":\"Bad Request\",\"code\":400,\"details\":{\"type\":\"context_length\",\"limit\":1048576,\"actual\":1200013}}",
+        "ctxProbe: no-match"
       ]
     }
   ]
