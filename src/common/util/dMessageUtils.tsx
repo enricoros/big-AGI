@@ -453,6 +453,11 @@ export function prettyShortChatModelName(model: string | undefined): string {
     // + (' ' + variant.split('-').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' '));
   }
 
+  // [OpenRouter] ':free' and ':tee' (confidential computing) twins of 'creator/model' - the families below do not match with a suffix
+  const openRouterTwin = model.match(/^(.+\/.+):(free|tee)$/);
+  if (openRouterTwin)
+    return `${prettyShortChatModelName(openRouterTwin[1])} ${openRouterTwin[2] === 'tee' ? '(TEE)' : '(free)'}`;
+
   // [Gemini / Google] short-circuit canonical 'models/' prefix before OpenAI regex, to avoid substring collisions (e.g. '-computer-use-' in 'models/gemini-2.5-computer-use-...')
   if (model.startsWith('models/'))
     return _prettyGeminiModelName(model.slice(7));
