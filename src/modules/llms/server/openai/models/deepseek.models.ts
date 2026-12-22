@@ -37,10 +37,10 @@ import { llmsDefineManualMappings, fromManualMapping, llmsLabelUncurated } from 
  *            in thinking is ignored. Thinking 'adaptive', undocumented, acts as 'enabled', and is not exposed
  * price      the peak card: peak is 01:00-04:00 and 06:00-10:00 UTC, Mon-Fri except Chinese public holidays, off-peak is half.
  *            Prices have no time dimension, so the upper bound shows, 2x the off-peak cost. Revisit if they gain one
- * followers  Auto picks; copies of these rows in alibaba and together (`// = deepseek.models.ts`); hosts with DeepSeek rows:
- *            alibaba, fireworksai, together, baseten, modular, mistral, bedrock, ollama. OpenRouter's deepseek/ ids take pubDate
- *            from `created` and efforts from supported_efforts, no lookup here. The deepseek dialect in openai.chatCompletions.ts
- *            and deepseek.messageCreate.ts; names (dMessageUtils.tsx)
+ * followers  Auto picks; copies of these rows in alibaba, together and minimax (`// = deepseek.models.ts`); hosts with DeepSeek
+ *            rows: alibaba, fireworksai, together, baseten, modular, mistral, bedrock, ollama, minimax. OpenRouter's deepseek/
+ *            ids take pubDate from `created` and efforts from supported_efforts, no lookup here. The deepseek dialect in
+ *            openai.chatCompletions.ts and deepseek.messageCreate.ts; names (dMessageUtils.tsx)
  * traps      test vision with a color, not a 200: pro answers about an image it did not see
  * protocol   kb/modules/LLM-deepseek-messages.md: wire choice, the Messages contract, web tools, errors
  * </upkeep> */

@@ -84,7 +84,7 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     isPreview: true,
     idPrefix: 'minimaxai/minimax-m2.7',
     label: 'MiniMax M2.7 (Preview)',
-    pubDate: '20260318', // = minimax.models.ts 'MiniMax-M2.7'
+    pubDate: '20260318', // MiniMax's release; MiniMax has since retired it
     description: 'MiniMax M2.7 MoE (229B total, ~10B active). Interleaved thinking for agentic workflows, tool use, coding. 196K context, 131K max output. ~260 t/s on Groq. Enterprise-only: pricing on request.',
     contextWindow: 196608,
     maxCompletionTokens: 131072,
