@@ -2,21 +2,43 @@ import * as z from 'zod/v4';
 
 import { LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
+import { Release } from '~/common/app.release';
 import { serverCapitalizeFirstLetter } from '~/server/wire';
 
 import type { ModelDescriptionSchema } from '../../llm.server.types';
 
-import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from '../../models.mappings';
+import { fromManualMapping, llmDevCheckModels_DEV, llmsDefineManualMappings, llmsLabelUncurated } from '../../models.mappings';
+
+
+/* <lineup>
+ * MiniMax      M3 -> M3.1 Flash
+ * DeepSeek     V4.1 Flash 1017
+ * GLM          5.3
+ * Qwen         3.8 27B
+ * Gemma        4 31B
+ *
+ * MiniMax M3.1 Flash   always reasons; M3 can turn it off
+ * GLM 5.3      no level turns thinking off
+ * </lineup> */
+
+/* <upkeep>
+ * sources    docs.modular.com/models.md (ids, context, which have a shared endpoint) and changelog.md; modular.com/models/<slug>
+ *            for prices, as the modular.com/pricing table lacks the newer models. The pages disagree with one another
+ * keys       MODULAR_API_KEY
+ * list       ids, `created` and `owned_by` only: no capabilities, context or prices. Ids are case-sensitive, mostly the
+ *            HuggingFace repo names, and get renamed without notice. Image models are listed too
+ * alive      a retired or renamed id 404s. 401 is also an account out of credits or over its monthly spend limit
+ * probe      an oversized prompt 400s and states the context limit: measured on MiniMax M3.1 Flash, DeepSeek 1017, GLM 5.3 and
+ *            Qwen. An oversized max_tokens is clamped in silence, so the output caps here are unverified. An effort level that
+ *            the model lacks should 400, per the docs, but some are accepted and change nothing: compare reasoning tokens
+ * rows       pubDate is the creator's. A model without a shared endpoint (dedicated deployments only) gets no row
+ * followers  none: no other vendor reads these rows, and no Auto pick names them
+ * </upkeep> */
 
 // --- Modular Model ID inference (auto-derived from _modularKnownModels) ---
 export type LlmsModularModelId = typeof _modularKnownModels[number]['idPrefix'];
 
 
-// [Modular] Models List API schema - observed at https://api.modular.com/v1/models (2026-08-13).
-// The list carries only id/object/created/owned_by - no capabilities, no pricing - so all caps and
-// prices come from the manual mappings below. Ids mostly mirror HuggingFace repo names, are
-// CASE-SENSITIVE, and churn without notice (MiniMaxAI/MiniMax-M3 -> minimax/minimax-m3 mid-day
-// 2026-08-13, the old id now 404s) - keep the table in sync with the live list.
 const _wireModularModelItemSchema = z.object({
   id: z.string(), // only strictly required field
   object: z.string().nullish(),
@@ -37,20 +59,15 @@ const _PS_MiniMaxThinking: ModelDescriptionSchema['parameterSpecs'] = [
 ] as const;
 
 
-// [Modular Cloud] Editorial table for the shared endpoints (array order = display order), measured
-// live. Output caps are unverified where
-// noted: the server silently clamps oversized max_tokens instead of erroring, so an over-large value is
-// never observable as a failure. Context windows ARE observable (oversized prompt -> 400 with the limit).
-// pubDate is the upstream creator's release date, not the day Modular listed the model (host rule).
-// Not added: GLM 5.3 Flash and Inkling (marketing pages only, 404 on the shared endpoint).
+// Shared endpoints of Modular Cloud, in display order
 const _modularKnownModels = llmsDefineManualMappings([
   {
     idPrefix: 'MiniMaxAI/MiniMax-M3.1-Flash',
     label: 'MiniMax M3.1 Flash',
     pubDate: '20260927', // first vendor release, as the retired 'MiniMax-M3.1-Flash-Preview' (GA 20261019)
     description: '1M-context multimodal MoE for agentic coding and tool use, successor to M3. Reasoning always on.',
-    contextWindow: 1048576, // enforced by the shared endpoint (400 'exceeds the configured maximum context length of 1048576 tokens')
-    maxCompletionTokens: 131072, // unverified
+    contextWindow: 1048576,
+    maxCompletionTokens: 131072,
     // no Json: json_object returns '{}' or drops keys, json_schema strict once ran away into garbage
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     // no effort control: 'none' 400s ('this model requires adaptive thinking'); low..max accepted, measured no consistent effect
@@ -63,7 +80,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     pubDate: '20260601',
     description: '1M-context multimodal MoE, reasoning on by default (switchable off).',
     contextWindow: 1048576,
-    maxCompletionTokens: 131072, // unverified
+    maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     parameterSpecs: _PS_MiniMaxThinking,
     benchmark: { cbaElo: 1432 }, // lmarena: minimax-m3
@@ -74,8 +91,8 @@ const _modularKnownModels = llmsDefineManualMappings([
     label: 'DeepSeek V4.1 Flash 1017',
     pubDate: '20261017', // 1017 checkpoint release (DeepSeek-direct 'deepseek-flash' serves 1214 since 2026-12-14)
     description: 'DeepSeek V4.1 Flash 1017 checkpoint: 1M-context multimodal MoE (552B) with stronger agentic coding and shorter outputs. Reasoning on by default (effort control, switchable off).',
-    contextWindow: 1048576, // enforced by the shared endpoint (400 'exceeds the configured maximum context length of 1048576 tokens')
-    maxCompletionTokens: 131072, // unverified
+    contextWindow: 1048576,
+    maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     // family ladder: 'none' = off (0 reasoning tokens), 'max' the deep tier; 'minimal'/'medium' 400, 'xhigh' measures as 'high'
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
@@ -88,7 +105,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     pubDate: '20260402',
     description: 'Google Gemma 4 31B instruction-tuned, text+image input. Served as NVIDIA NVFP4 (4-bit) quantization.',
     contextWindow: 262144,
-    maxCompletionTokens: 32768, // unverified
+    maxCompletionTokens: 32768,
     // no Reasoning (the catalog claims it, but this deployment exposes no reasoning surface) and no Json
     // (json_object emits type-corrupted output here)
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_PromptCaching],
@@ -100,8 +117,8 @@ const _modularKnownModels = llmsDefineManualMappings([
     label: 'Qwen3.8 27B',
     pubDate: '20260814', // = alibaba.models.ts 'qwen3.8-27b'
     description: 'Qwen3.8 27B open-weights dense vision-language model, reasoning on by default (effort control). Served as NVFP4 (4-bit) quantization, 256K context on the shared endpoint (native: 1M).',
-    contextWindow: 262144, // enforced by the shared endpoint (400 'max_seq_len 262144')
-    maxCompletionTokens: 131072, // unverified
+    contextWindow: 262144,
+    maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Json, LLM_IF_OAI_PromptCaching],
     // model-card ladder (xhigh = default) + 'none' = off; the template groups high/xhigh/max/unset into one tier
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'xhigh'] }],
@@ -113,8 +130,8 @@ const _modularKnownModels = llmsDefineManualMappings([
     label: 'GLM 5.3',
     pubDate: '20260814', // = zai.models.ts 'glm-5.3'
     description: 'Zhipu GLM-5.3, post-trained on the GLM-5.2 base for frontier coding and long-horizon agentic work, reasoning on by default (effort control), text-only. Full 1M context.',
-    contextWindow: 1048576, // enforced by the shared endpoint (400 'exceeds the configured maximum context length of 1048576 tokens')
-    maxCompletionTokens: 131072, // unverified
+    contextWindow: 1048576,
+    maxCompletionTokens: 131072,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     parameterSpecs: _PS_GlmEffort,
     benchmark: { cbaElo: 1481 }, // lmarena: glm-5.3-max
@@ -170,6 +187,15 @@ export function modularModelsToModelDescriptions(wireModels: unknown): ModelDesc
       interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn],
       hidden: false,
     }));
+  }
+
+  // DEV: rows that Modular no longer lists. New ids are not checked here: they show with the '[?]' label
+  // (a custom host is a self-hosted MAX server, with any models: only a list with some of our ids is Modular Cloud's)
+  if (Release.IsNodeDevBuild) {
+    const knownIds: string[] = _modularKnownModels.map(({ idPrefix }) => idPrefix);
+    const listedIds = descriptions.map(({ id }) => id);
+    if (listedIds.some(id => knownIds.includes(id)))
+      llmDevCheckModels_DEV('Modular', listedIds, knownIds, { checkUnknown: false });
   }
 
   // sort into editorial display order (= _modularKnownModels array order; unknown models sort at their
