@@ -186,6 +186,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     benchmark: { cbaElo: 1488 },
   },
   {
+    hidden: true,
     idPrefix: 'kimi-k2.7-code',
     label: 'Kimi K2.7 Code',
     pubDate: '20260612',
@@ -197,6 +198,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     benchmark: { cbaElo: 1461 + 2 } // no row on the board: above K2.6
   },
   {
+    hidden: true,
     idPrefix: 'kimi-k2.7-code-highspeed',
     label: 'Kimi K2.7 Code Highspeed',
     pubDate: '20260612',
@@ -208,6 +210,7 @@ const _knownMoonshotModels = llmsDefineModels<_MoonshotModelDef>()([
     benchmark: { cbaElo: 1461 + 1 } // no row on the board: above K2.6
   },
   {
+    hidden: true,
     idPrefix: 'kimi-k2.6',
     label: 'Kimi K2.6',
     pubDate: '20260420',
