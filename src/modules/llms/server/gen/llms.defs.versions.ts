@@ -15,7 +15,7 @@ export const LLMS_DEFS_VERSIONS = {
   azure: 'ec2955628487',
   bedrock: '6a7ea4d87afd',
   cerebras: 'ecf6875f013c',
-  cohere: '3cb32f04010b',
+  cohere: 'ee9c5b9c7276',
   deepseek: '3cb86e091e5b',
   googleai: '9e46167feeff',
   groq: 'b1618bbdf0e2',
