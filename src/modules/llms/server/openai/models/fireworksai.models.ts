@@ -177,7 +177,6 @@ const _fireworksModels = llmsDefineManualMappings([
     parameterSpecs: _PS_Thinking,
     benchmark: { cbaElo: 1348 }, // lmarena: nvidia-nemotron-3.5-lightning-30b-a3b-nvfp4
     chatPrice: { input: 0.05, output: 0.20, cache: { read: 0.01 } },
-    hidden: true, // for a serverless shutdown since cancelled (docs changelog)
   },
   {
     idPrefix: 'accounts/fireworks/models/deepseek-v4p1-flash-1214',
@@ -304,7 +303,6 @@ const _fireworksModels = llmsDefineManualMappings([
     parameterSpecs: _PS_Thinking,
     benchmark: { cbaElo: 1427 }, // lmarena: nvidia-nemotron-3-ultra-550b-a55b-nvfp4
     chatPrice: { input: 0.60, output: 2.40, cache: { read: 0.12 } },
-    hidden: true, // for a serverless shutdown since cancelled (docs changelog)
   },
   {
     // Nexus Auto (listed kind 'ROUTER'): each user turn goes to the open model predicted to handle it at the
@@ -331,7 +329,7 @@ const _routerModes = {
 
 type _RouterDef = { idPrefix: string, model: typeof _fireworksModels[number]['idPrefix'], mode: keyof typeof _routerModes, chatPrice: NonNullable<ModelDescriptionSchema['chatPrice']> };
 
-// Serving modes with an id and a price of their own. The rest is the model's, `hidden` included; the effort ladder was equal wherever probed
+// Serving modes with an id and a price of their own. The rest is the model's; hidden models hide their modes; the effort ladder was equal wherever probed
 const _fireworksRouters = llmsDefineModels<_RouterDef>()([
   { idPrefix: 'accounts/fireworks/routers/glm-5p3-fast', model: 'accounts/fireworks/models/glm-5p3', mode: 'Fast', chatPrice: { input: 2.10, output: 6.60, cache: { read: 0.39 } } },
   { idPrefix: 'accounts/fireworks/routers/glm-5p3-flex', model: 'accounts/fireworks/models/glm-5p3', mode: 'Flex', chatPrice: { input: 0.70, output: 2.20, cache: { read: 0.13 } } },
@@ -383,7 +381,7 @@ function _routerToKnownModel({ idPrefix, model, mode, chatPrice }: _RouterDef): 
     interfaces: base.interfaces,
     parameterSpecs: base.parameterSpecs,
     chatPrice,
-    hidden: base.hidden,
+    hidden: base.hidden || mode.includes('Spot') || mode === 'US', // Spot 403s for most accounts, US is a compliance choice
   };
 }
 
