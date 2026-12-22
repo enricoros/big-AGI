@@ -162,7 +162,7 @@ const _knownNvidiaNIMModels = [
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision],
     // no switch: chat_template_kwargs and every reasoning_effort, 'none' included, still reason
     chatPrice: _freePrice,
-    pubDate: '20261209', // the catalog createdDate: no other host of ours lists it
+    pubDate: '20261121', // = fireworksai.models.ts 'accounts/fireworks/models/inkling-2-mini'
   },
   {
     id: 'z-ai/glm-5.3-flash',
