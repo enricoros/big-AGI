@@ -12,10 +12,11 @@ import { fromManualMapping, llmDevCheckModels_DEV, llmsDefineManualMappings, llm
 
 /* <lineup>
  * MiniMax      M3 -> M3.1 Flash
- * DeepSeek     V4.1 Flash 1017
- * GLM          5.3
+ * DeepSeek     V4.1 Flash 1017 -> V4.1 Flash 1214
+ * GLM          5.3; 5.3 Flash
  * Qwen         3.8 27B
  * Gemma        4 31B
+ * Gone         MiniMax M3: off the list, its row stays until a call to it fails
  *
  * MiniMax M3.1 Flash   always reasons; M3 can turn it off
  * GLM 5.3      no level turns thinking off
@@ -23,7 +24,8 @@ import { fromManualMapping, llmDevCheckModels_DEV, llmsDefineManualMappings, llm
 
 /* <upkeep>
  * sources    docs.modular.com/models.md (ids, context, which have a shared endpoint) and changelog.md; modular.com/models/<slug>
- *            for prices, as the modular.com/pricing table lacks the newer models. The pages disagree with one another
+ *            for prices, as the modular.com/pricing table lacks the newer models. The pages disagree with one another:
+ *            GLM 5.3 Flash is listed and its page says Shared, models.md says it is not
  * keys       MODULAR_API_KEY
  * list       ids, `created` and `owned_by` only: no capabilities, context or prices. Ids are case-sensitive, mostly the
  *            HuggingFace repo names, and get renamed without notice. Image models are listed too
@@ -71,7 +73,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     // no Json: json_object returns '{}' or drops keys, json_schema strict once ran away into garbage
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     // no effort control: 'none' 400s ('this model requires adaptive thinking'); low..max accepted, measured no consistent effect
-    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.02 } }, // modular.com/models/minimax-m3-1-flash-public (not in the /pricing table)
+    chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.015 } },
     // no benchmark: no arena row
   },
   {
@@ -87,6 +89,18 @@ const _modularKnownModels = llmsDefineManualMappings([
     chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.06 } },
   },
   {
+    idPrefix: 'deepseek/deepseek-v4.1-flash-1214',
+    label: 'DeepSeek V4.1 Flash 1214',
+    pubDate: '20261214', // = deepseek.models.ts 'deepseek-flash'
+    description: 'DeepSeek V4.1 Flash 1214 checkpoint: 1M-context multimodal MoE (552B) with parallel tool calls for faster agentic tasks and stronger computer use. Reasoning on by default (effort control, switchable off).',
+    contextWindow: 1048576,
+    maxCompletionTokens: 131072,
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
+    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }], // the ladder of 1017, not measured on this id
+    benchmark: { cbaElo: 1474 }, // = deepseek.models.ts 'deepseek-flash'
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } },
+  },
+  {
     idPrefix: 'deepseek/deepseek-v4.1-flash-1017',
     label: 'DeepSeek V4.1 Flash 1017',
     pubDate: '20261017', // 1017 checkpoint release (DeepSeek-direct 'deepseek-flash' serves 1214 since 2026-12-14)
@@ -97,7 +111,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     // family ladder: 'none' = off (0 reasoning tokens), 'max' the deep tier; 'minimal'/'medium' 400, 'xhigh' measures as 'high'
     parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] }],
     benchmark: { cbaElo: 1474 }, // lmarena: deepseek-v4.1-flash-20260910-max, 2026-11-22 board (off the 2026-12-15 board); no 1017 row
-    chatPrice: { input: 0.17, output: 1.20, cache: { read: 0.02 } }, // modular.com/models/deepseek-v4-1-flash-1017-public (not in the /pricing table)
+    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.006 } },
   },
   {
     idPrefix: 'google/gemma-4-31b-it',
@@ -123,7 +137,7 @@ const _modularKnownModels = llmsDefineManualMappings([
     // model-card ladder (xhigh = default) + 'none' = off; the template groups high/xhigh/max/unset into one tier
     parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'xhigh'] }],
     benchmark: { cbaElo: 1436 }, // lmarena: qwen3.8-27b
-    // chatPrice: not on modular.com/pricing yet - add when published
+    chatPrice: { input: 0.50, output: 3.00, cache: { read: 0.10 } },
   },
   {
     idPrefix: 'zai-org/glm-5.3',
@@ -135,7 +149,19 @@ const _modularKnownModels = llmsDefineManualMappings([
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
     parameterSpecs: _PS_GlmEffort,
     benchmark: { cbaElo: 1481 }, // lmarena: glm-5.3-max
-    chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.26 } }, // modular.com/pricing 2026-08-31, same card as GLM 5.2
+    chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.26 } },
+  },
+  {
+    idPrefix: 'zai-org/glm-5.3-flash',
+    label: 'GLM 5.3 Flash',
+    pubDate: '20260825', // = zai.models.ts 'glm-5.3-flash'
+    description: 'Zhipu GLM-5.3 Flash, natively multimodal MoE (320B, 18B active) with text and image input. Reasoning always on. 1M context.',
+    contextWindow: 1048576,
+    maxCompletionTokens: 131072,
+    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
+    // no effort control until measured here: the creator documents low, high and max, but on GLM 5.3 this host makes 'low' the same as 'high'
+    benchmark: { cbaElo: 1474 }, // = zai.models.ts 'glm-5.3-flash'
+    chatPrice: { input: 0.15, output: 0.50, cache: { read: 0.03 } },
   },
 ]);
 

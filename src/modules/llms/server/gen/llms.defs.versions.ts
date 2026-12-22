@@ -23,7 +23,7 @@ export const LLMS_DEFS_VERSIONS = {
   localai: '155dfaf6718c',
   metaai: '80986a9b77dd',
   mistral: '40420289a7ec',
-  modular: 'f38cf24a950e',
+  modular: '94a56465cda7',
   moonshot: '8ad76dea8cec',
   nvidianim: 'fa2c3c971665',
   ollama: '255ae382c18e',
