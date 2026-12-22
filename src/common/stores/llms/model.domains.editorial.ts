@@ -116,7 +116,7 @@ export const EditorialDefaults = {
     { vendor: 'openrouter', modelId: 'anthropic/claude-haiku-5-5' },
     { vendor: 'openai',     modelId: 'gpt-6-luna' }, // $0.10/$0.50, measured ~117 tok/s
     { vendor: 'googleai',   modelId: 'models/gemini-3.5-flash-lite' }, // 1456, $0.30/$2.50 - "low-latency subagent for high-volume automation"
-    { vendor: 'zai',        modelId: 'glm-5.3-flash' }, // 1477, $0.15/$0.5
+    { vendor: 'zai',        modelId: 'glm-5.3-flash' }, // 1474, $0.15/$0.5
     { vendor: 'deepseek',   modelId: 'deepseek-flash' }, // $0.3/$1.2
     { vendor: 'moonshot',   modelId: 'kimi-k3.1-pro-highspeed' }, // $4/$20, measured titles in 1.3-1.6s; K2.6 is closed to new accounts
     { vendor: 'xai',        modelId: 'grok-4.20-0309-non-reasoning' }, // non-reasoning: no thinking delay

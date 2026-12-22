@@ -1,4 +1,4 @@
-import { LLM_IF_HOTFIX_NoWebP, LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
+import { LLM_IF_HOTFIX_StripImages, LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 import type { DModelParameterId } from '~/common/stores/llms/llms.parameters';
 
@@ -9,20 +9,25 @@ import { KnownModel, llmsDefineModels, fromManualMapping } from '../../models.ma
 /* <lineup>
  * Flagship    4.5 -> 4.6 -> 4.7 -> 5 -> 5.1 -> 5.2 -> 5.3 -> 5.4
  * Small       4.5 Air -> 4.7 FlashX -> 5.3 FlashX      the Flash weights on faster serving, paid
- * Flash       4.5 Flash -> 4.7 Flash, free -> 5.3 Flash, paid
- * Vision      4.5V -> 4.6V, 4.6V FlashX, 4.6V Flash (free) -> 5V Turbo
- * Other       4.5 X and AirX, 5 Turbo, 5.3 FlashX Legal, GLM-4 32B, GLM-OCR, AutoGLM Phone
+ * Flash       4.5 Flash -> 4.7 Flash, free and one request at a time -> 5.3 Flash, paid
+ * Vision      4.5V -> 4.6V, 4.6V FlashX, 4.6V Flash (free) -> 5V Turbo; GLM-5.4 and the 5.3 Flash family read images too
+ * Other       4.5 X and AirX, 5 Turbo, 5.3 FlashX Legal, GLM-4 32B, AutoGLM Phone
+ * Gone        GLM-OCR, which answers on /layout_parsing only: every chat request is a 400, code 1214
  *
- * GLM-5.4     the first Loop Transformer: 28 layers of the GLM-5 base, run twice. Reads images. On the Coding Plan: a
- *             pay-as-you-go key gets 403 code 1220, and the rate card has no price
+ * GLM-5.4     the first Loop Transformer: 28 layers of the GLM-5 base, run twice. Reads images; the docs add video and
+ *             files. Thinks always, by level low|high|max. Unset reasons less than 'max', which the docs call the default
  * GLM-5.3     thinks always, by level low|high|max, unset is 'max': 'disabled' is a 400, code 1210. 753B, own license
  * 5.3 Flash   a new 320B MoE base, 18B active, MIT; reads images. FlashX is its ~200 tokens/s serving, off the Coding
  *             Plan; Legal is FlashX after legal training. Levels as GLM-5.3
- * GLM-5.2     the first with 1M context and levels: none|minimal turn thinking off, low|medium|high are one tier,
- *             xhigh|max|unset the deep one, ~1.6x
- * 5.1, below  thinking on or off, no levels: reasoning_effort is accepted and ignored
- * 4.6, 4.6V   with thinking on, they decide whether to think
- * Free Flash  one request at a time, throttled
+ * GLM-5.2     the first with 1M context and levels, the last that can stop thinking: 'none' is off, 'high' the reduced
+ *             tier, 'max' and unset the deep one
+ * As 5.2      api.z.ai answers glm-5.1, glm-5, glm-5-turbo, glm-4.6, glm-4.5 and glm-4.5-x with the model behind glm-5.2:
+ *             the same replies and output range on all six, its levels on 5.1, 5 and 4.5, a prompt past the listed
+ *             context on 5.1 and 4.5, its prompt cache on 5.1. Their list prices differ. Other hosts serve the originals
+ * GLM-4.7     its own weights, with the levels of 5.2; a bogus level passes as unset
+ * No levels   4.7 FlashX, 5V Turbo, 4.6V, 4.5V and 4.5 Air ignore reasoning_effort: thinking is on or off
+ * 4.5 Air     AirX, 4.5 Flash and the undocumented glm-4-plus reply as it
+ * JSON        json_schema is honored by 5.4, 5.3 and 5.3 Flash; 5.2, 5.1 and 4.7 ignore it and take json_object
  * Text models an image part is a 400, code 1210
  * </lineup> */
 
@@ -35,11 +40,18 @@ import { KnownModel, llmsDefineModels, fromManualMapping } from '../../models.ma
  *            ids. This table is the catalog, and the list only adds arrivals. An id can be listed before its API opens
  * alive      1 token on /chat/completions. 400 code 1211 is an unknown id; 403 code 1220 (no permission), 429 codes 1113
  *            (no balance), 1302 and 1305 (rate and load, on the free models) mean that the model exists
- * probe      unknown fields and an out-of-range temperature pass, so acceptance means little. An over-large max_tokens
- *            400s with the range of the id. Test vision with a color, not a 200
+ * weights    `model` in a reply echoes the request. With thinking 'disabled' and temperature 0, ids on the same weights
+ *            reply with the same text, and the second one reports cached_tokens on a long shared prompt. With thinking
+ *            on, no id repeats itself at temperature 0
+ * probe      unknown fields and an out-of-range temperature pass, so acceptance means little. Levels: a bogus one as the
+ *            control, then reasoning tokens on a hard prompt, under a max_tokens that 'max' reaches. An over-large
+ *            max_tokens 400s with the range of the id; an over-long prompt 400s, code 1261, without it. Test vision with a
+ *            color. tool_choice 'required' and a named function hold on 5.3 only: 5.4, 5.3 Flash, 5.2, 5.1 and 4.7 take
+ *            them and may answer in text
  * remove     off the docs and off the list is not dead: 5 Turbo, 5V Turbo and the 4.5 tiers answer
- * followers  OpenRouter (llmOrtZaiLookup); Auto picks; the zai dialect in openai.chatCompletions.ts (thinking, effort,
- *            clear_thinking, reasoning_content sent back) and 'network_error' in openai.parser.ts; names (dMessageUtils.tsx)
+ * followers  OpenRouter (llmOrtZaiLookup); Auto picks, where codeApply forces a tool call; the zai dialect in
+ *            openai.chatCompletions.ts (thinking, effort, clear_thinking, reasoning_content sent back) and 'network_error'
+ *            in openai.parser.ts; names (dMessageUtils.tsx)
  * </upkeep> */
 
 export type LlmsZAIModelId = typeof _knownZAIModels[number]['idPrefix'];
@@ -53,6 +65,9 @@ const _IF_Vision_Reasoning = [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision,
 // 'none' goes out as thinking 'disabled', a level as thinking 'enabled' with reasoning_effort (openai.chatCompletions.ts)
 const _PS_Reasoning: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'high'] },
+] as const;
+const _PS_Reasoning_Levels: ModelDescriptionSchema['parameterSpecs'] = [
+  { paramId: 'llmVndMiscEffort', enumValues: ['none', 'high', 'max'] },
 ] as const;
 const _PS_Reasoning_Compulsory: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['low', 'high', 'max'] },
@@ -77,7 +92,8 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     interfaces: _IF_Vision_Reasoning,
     maxCompletionTokens: 131072,
     parameterSpecs: _PS_Reasoning_Compulsory,
-    // TODO: chatPrice when the rate card has one; then the zai primaryChat and codeApply picks (model.domains.editorial.ts) move here from glm-5.3
+    chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
+    benchmark: { cbaElo: 1481 + 2 },
   },
   {
     idPrefix: 'glm-5.3',
@@ -134,11 +150,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-5.2',
     label: 'GLM-5.2 (1M)',
     pubDate: '20260616',
-    description: 'Z.ai 1M-context flagship (744B MoE, 40B activated). Agentic coding with reasoning_effort control (high/max). 1M context, 128K output.',
+    description: 'Z.ai 1M-context flagship (744B MoE, 40B activated). Agentic coding, thinking off or at high/max effort. 1M context, 128K output.',
     contextWindow: 1048576,
     interfaces: _IF_Reasoning,
     maxCompletionTokens: 131072,
-    parameterSpecs: [{ paramId: 'llmVndMiscEffort', enumValues: ['none', 'high', 'max'] }],
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
     benchmark: { cbaElo: 1475 }, // glm-5.2-max
   },
@@ -150,11 +166,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-5.1',
     label: 'GLM-5.1',
     pubDate: '20260407',
-    description: 'Z.ai flagship (744B MoE, 40B activated). Post-training upgrade over GLM-5 with stronger coding and long-horizon task autonomy. 200K context, thinking mode.',
+    description: 'Z.ai now serves this id with the GLM-5.2 model and its thinking levels. Listed as the GLM-5 post-training upgrade, with 200K context.',
     contextWindow: 204800,
     interfaces: _IF_Reasoning,
     maxCompletionTokens: 131072,
-    parameterSpecs: _PS_Reasoning,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1.4, output: 4.4, cache: { read: 0.26 } },
     benchmark: { cbaElo: 1465 },
   },
@@ -162,11 +178,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-5',
     label: 'GLM-5',
     pubDate: '20260211',
-    description: 'Z.ai flagship foundation model (744B MoE, 40B activated). Designed for Agentic Engineering with SOTA coding and agent capabilities. 200K context, thinking mode.',
+    description: 'Z.ai now serves this id with the GLM-5.2 model and its thinking levels. Listed as the GLM-5 foundation model (744B MoE, 40B activated), with 200K context.',
     contextWindow: 204800,
     interfaces: _IF_Reasoning,
     maxCompletionTokens: 131072,
-    parameterSpecs: _PS_Reasoning,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1, output: 3.2, cache: { read: 0.2 } },
     benchmark: { cbaElo: 1458 },
   },
@@ -174,11 +190,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-5-turbo',
     label: 'GLM-5 Turbo',
     pubDate: '20260315',
-    description: 'Speed-optimized GLM-5 variant for agent workflows. Enhanced tool invocation and long-chain execution. 200K context, thinking mode.',
+    description: 'Z.ai now serves this id with the GLM-5.2 model and its thinking levels. Was the speed-optimized GLM-5 for agent workflows; off the docs.',
     contextWindow: 204800,
     interfaces: _IF_Reasoning,
     maxCompletionTokens: 131072,
-    parameterSpecs: _PS_Reasoning,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 1.2, output: 4, cache: { read: 0.24 } }, // off the rate card: the OpenRouter price
   },
   {
@@ -201,11 +217,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-4.7',
     label: 'GLM-4.7',
     pubDate: '20251222',
-    description: 'Latest-gen GLM model with 200K context. Thinking mode activated by default.',
+    description: 'GLM-4.7 with 200K context, 128K output. Thinking on by default, off or at high/max effort.',
     contextWindow: 204800,
     interfaces: _IF_Reasoning,
     maxCompletionTokens: 131072,
-    parameterSpecs: _PS_Reasoning,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 0.6, output: 2.2, cache: { read: 0.11 } },
     benchmark: { cbaElo: 1442 },
   },
@@ -275,28 +291,18 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-4.6',
     label: 'GLM-4.6',
     pubDate: '20250930',
-    description: 'GLM-4.6 model with 200K context, 128K output. Hybrid thinking: auto-determines whether to engage deep reasoning.',
+    description: 'Z.ai now serves this id with the GLM-5.2 model and its thinking levels. Listed with 200K context, 128K output.',
     contextWindow: 204800,
     interfaces: _IF_Reasoning,
     maxCompletionTokens: 131072,
-    parameterSpecs: _PS_Reasoning,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 0.6, output: 2.2, cache: { read: 0.11 } },
     benchmark: { cbaElo: 1424 },
   },
 
 
-  /// Specialists, no thinking
+  /// Specialist, no thinking
 
-  {
-    idPrefix: 'glm-ocr',
-    label: 'GLM-OCR (Vision, OCR)',
-    pubDate: '20260203',
-    description: 'Specialized OCR model for text extraction from images and documents.',
-    contextWindow: 131072,
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_HOTFIX_NoWebP],
-    maxCompletionTokens: 4096,
-    chatPrice: { input: 0.03, output: 0.03 },
-  },
   {
     idPrefix: 'autoglm-phone-multilingual',
     label: 'AutoGLM Phone',
@@ -366,11 +372,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-4.5-x',
     label: 'GLM-4.5 X',
     pubDate: '20250728',
-    description: 'Extended GLM-4.5 model. Interleaved thinking.',
+    description: 'Z.ai now serves this id with the GLM-5.2 model and its thinking levels. Listed with 128K context.',
     contextWindow: 131072,
     interfaces: _IF_Reasoning,
-    maxCompletionTokens: 98304,
-    parameterSpecs: _PS_Reasoning,
+    maxCompletionTokens: 131072,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 2.2, output: 8.9, cache: { read: 0.45 } },
     hidden: true,
   },
@@ -378,11 +384,11 @@ const _knownZAIModels = llmsDefineModels<_ZaiModelDef>()([
     idPrefix: 'glm-4.5',
     label: 'GLM-4.5',
     pubDate: '20250728',
-    description: 'Prior-gen GLM-4.5 model with 128K context, 96K output. Interleaved thinking.',
+    description: 'Z.ai now serves this id with the GLM-5.2 model and its thinking levels. Listed with 128K context.',
     contextWindow: 131072,
     interfaces: _IF_Reasoning,
-    maxCompletionTokens: 98304,
-    parameterSpecs: _PS_Reasoning,
+    maxCompletionTokens: 131072,
+    parameterSpecs: _PS_Reasoning_Levels,
     chatPrice: { input: 0.6, output: 2.2, cache: { read: 0.11 } },
     benchmark: { cbaElo: 1411 },
   },
@@ -445,26 +451,33 @@ const _ORT_ZAI_IF_ALLOWLIST: ReadonlySet<string> = new Set([
   LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning,
 ] as const);
 
-// only the thinking spec travels (StripImages/NoWebP are native-endpoint quirks)
+// only the thinking spec travels (StripImages is a native-endpoint quirk)
 const _ORT_ZAI_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
   'llmVndMiscEffort',
 ] as const satisfies DModelParameterId[]);
 
+// The levels on these rows are api.z.ai's (<lineup> As 5.2, GLM-4.7). OpenRouter routes the ids to other hosts, on the
+// original weights: thinking on or off there
+const _ORT_ZAI_ON_OFF_IDS: ReadonlySet<string> = new Set([
+  'glm-5.1', 'glm-5', 'glm-5-turbo', 'glm-4.7', 'glm-4.6', 'glm-4.5', 'glm-4.5-x',
+] satisfies LlmsZAIModelId[]);
+
 /**
  * Lookup for OpenRouter: match an OR Z.ai model ID to a known hardcoded GLM model.
  * OR's `reasoning.supported_efforts` is wrong for GLM (reports [xhigh, high] where the ladder is none/high/max), so
- * the native spec travels as-is; the OR parser subtracts 'none' on mandatory-reasoning models.
+ * the native spec travels; the OR parser subtracts 'none' on mandatory-reasoning models.
  * @param orModelName - The model name after stripping 'z-ai/' and the ':free' suffix (e.g. 'glm-5.2')
  */
 export function llmOrtZaiLookup(orModelName: string): OrtVendorLookupResult | undefined {
 
-  // no ref map: every z-ai/ slug on OR is an exact native idPrefix
+  // no ref map: a z-ai/ slug is a native idPrefix, or has no row here (glm-5.3-prime, Alibaba's serving of GLM-5.3,
+  // takes OpenRouter's own ladder)
   const entry = _knownZAIModels.find(m => m.idPrefix === orModelName);
   if (!entry?.interfaces) return undefined;
 
   const interfaces = entry.interfaces.filter(i => _ORT_ZAI_IF_ALLOWLIST.has(i));
 
-  const parameterSpecs = entry.parameterSpecs
+  const parameterSpecs = (_ORT_ZAI_ON_OFF_IDS.has(entry.idPrefix) ? _PS_Reasoning : entry.parameterSpecs)
     ?.filter(spec => _ORT_ZAI_PARAM_ALLOWLIST.has(spec.paramId))
     .map(spec => ({ ...spec }));
 
