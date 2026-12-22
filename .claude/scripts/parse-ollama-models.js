@@ -13,8 +13,9 @@
  * Filtering rules:
  *   - Everything on the library index is emitted (it IS the model list of record)
  *   - Models with 'embedding' or 'decision' (typed classifiers, not chat) capability are excluded
- *   - Cloud-only models are NOT excluded: they are emitted with the 5th field set to 'cloud'
- *     (they have no size chips - that is expected, not a parse failure)
+ *   - Speech models are excluded by name (SPEECH_MODELS): they carry no chip, like an old chat model
+ *   - Models with the cloud chip are NOT excluded: they are emitted with the 5th field set to 'cloud'
+ *     (most have no size chips - that is expected, not a parse failure)
  *
  * Pull counts are rounded to significant figures for stable diffs:
  *   - >=10M: round to 100K (e.g., 109,123,456 -> 109,100,000)
@@ -41,6 +42,9 @@ if (!fs.existsSync(htmlPath)) {
 }
 
 const html = fs.readFileSync(htmlPath, 'utf8');
+
+// Text-to-speech families answer on /v1/audio/speech only. The index gives them no chip, so they are named here
+const SPEECH_MODELS = ['phonon'];
 
 // Split into model sections - each starts with <a href="/library/
 const modelSections = html.split(/<a href="\/library\//);
@@ -88,8 +92,8 @@ for (let i = 1; i < modelSections.length; i++) {
     sizes.push(sizeMatch[1].trim());
   }
 
-  // Skip non-chat models: 'embedding', and 'decision' (typed classifiers)
-  if (capabilities.includes('embedding') || capabilities.includes('decision')) {
+  // Skip non-chat models: 'embedding', 'decision' (typed classifiers), and speech
+  if (capabilities.includes('embedding') || capabilities.includes('decision') || SPEECH_MODELS.includes(name)) {
     skippedNonChat++;
     continue;
   }
@@ -117,8 +121,9 @@ models.forEach(m => {
 });
 
 const cloudCount = models.filter(m => m.isCloud).length;
+const cloudOnlyCount = models.filter(m => m.isCloud && !m.sizes.length).length;
 const noPullsCount = models.filter(m => !m.pulls).length;
-console.error(`\nTotal models: ${models.length} (${cloudCount} cloud-only, ${skippedNonChat} embedding/decision models skipped)`);
+console.error(`\nTotal models: ${models.length} (${cloudCount} with the cloud chip, ${cloudOnlyCount} of them without sizes; ${skippedNonChat} embedding/decision/speech models skipped)`);
 if (noPullsCount === models.length)
   console.error('WARNING: 0 pulls on every model - the page markup changed, fix the regexes in this script');
 else if (noPullsCount)

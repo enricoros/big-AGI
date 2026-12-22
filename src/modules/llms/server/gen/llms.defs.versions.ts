@@ -26,7 +26,7 @@ export const LLMS_DEFS_VERSIONS = {
   modular: '62004030a253',
   moonshot: '8ad76dea8cec',
   nvidianim: 'c53cbb57d60b',
-  ollama: '8e33cb24d1e1',
+  ollama: '490fcda9ab12',
   openai: '75e3dbace2bd',
   openrouter: '9508998d9e62',
   perplexity: 'f019b5a0b010',
