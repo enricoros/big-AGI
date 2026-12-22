@@ -353,7 +353,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
     }
 
     case 'perplexity':
-      // [Perplexity]: there's no API for models listing (upstream: https://docs.perplexity.ai/getting-started/pricing#sonar-models-chat-completions)
+      // [Perplexity] no listing for the Sonar ids: the rows are the list (perplexity.models.ts, <upkeep>)
       return createListModelsDispatch({
         fetchModels: async () => null,
         convertToDescriptions: () => perplexityHardcodedModelDescriptions().reduce(perplexityInjectVariants, []),
