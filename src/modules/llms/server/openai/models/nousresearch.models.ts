@@ -5,20 +5,23 @@ import type { ModelDescriptionSchema } from '../../llm.server.types';
 import { openRouterModelFamilySortFn, openRouterModelToModelDescription } from './openrouter.models';
 
 
-// [Nous Research, 2026-08-10] Nous Portal - subscription inference gateway at inference-api.nousresearch.com.
-// Its /v1/models is OpenRouter's wire schema (most of the catalog is the OpenRouter catalog resold at a
-// subscriber discount, response ids are OpenRouter 'gen-...'), plus Nous' own Hermes models and a set of
-// models routed to partner backends. The Nous namespace is EMPTY: hermes-4-70b/405b were retired in Sep 2026 (gone
-// from /v1/models, POST 404s 'This model has been retired') and no Hermes/nomos successor is served here. We reuse
-// the OpenRouter mapper for names/pricing/context/interfaces, with three Nous-specific corrections (402 wire
-// entries -> 289 chat models):
-// - 34 embedding models are listed inline (OpenRouter's own list has none) - filtered out
-// - direct-routed entries (the 8 claude-*, meta/muse-spark-1.1) omit fields the OpenRouter
-//   zod schema requires (empty architecture/top_provider, no per_request_limits) - normalized, or the
-//   flagship chat models would be silently dropped
-// - requests go out on the plain 'openai' dialect, so OpenRouter-tunneled parameterSpecs are dead controls
-//   here - stripped. Plain `reasoning_effort` works ('high' produces reasoning, 'none' suppresses it), and
-//   reasoning comes back as OpenRouter-style `reasoning_details`, which the shared parser renders.
+/* <upkeep>
+ * sources    GET inference-api.nousresearch.com/v1/models, in OpenRouter's schema. portal.nousresearch.com/models shows the same
+ *            prices next to the list price. No OpenAPI and no parameter reference
+ * keys       NOUS_API_KEY, pay as you go: API keys never draw on the Portal subscription
+ * list       public, so it proves nothing about the key. We curate no rows: the OpenRouter mapper describes them, and this file
+ *            corrects what differs on Nous. Three kinds of entry: OpenRouter's catalog resold (response ids 'gen-...'), models
+ *            routed directly by Nous (no `links`, no `endpoints`, some fields of the OpenRouter schema missing, flat prices where
+ *            the '~...-latest' twin quotes long-context tiers), and embeddings, which OpenRouter's own list leaves out
+ * fields     not read: `pricing.original`, the price before a promotion (`prompt` is the one to pay); `frontier`, undocumented;
+ *            `endpoints`; `synthesizedFreeVariant`
+ * suffixes   ':batch' is dropped by the mapper, ':tee' is an enclave host, ':US' a US host at its own price
+ * alive      an unknown or retired id answers 404, each with its own text, before the key is checked: no credit needed. 401 is
+ *            one text for no key, a wrong key and an empty balance, on free models too
+ * wire       the plain 'openai' dialect, so what only the 'openrouter' dialect sends is a dead control here and is stripped
+ * Hermes     retired here in Sep 2026: the namespace is empty
+ * followers  none; openrouter.models.ts is upstream of this file, and a change there changes these rows
+ * </upkeep> */
 
 
 export function nousResearchHeuristic(hostname: string): boolean {
