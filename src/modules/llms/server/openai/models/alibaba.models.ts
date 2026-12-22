@@ -10,39 +10,48 @@ import { fromManualMapping, llmsDefineManualMappings, llmsLabelUncurated } from 
  * Plus         Qwen Plus -> 3.5 Plus -> 3.6 Plus -> 3.7 Plus
  * Flash        Qwen Flash, 3.5 Flash -> 3.6 Flash -> 3.7 Flash, 3.8 Flash
  * Open         3.5 397B-A17B, 122B-A10B, 35B-A3B, 27B; 3.6 35B-A3B, 27B; 3.8 2.4T-A95B, 27B; Qwen4 35B-A3B
- * Vision       Qwen3 VL Plus
+ * Vision       Qwen3 VL Plus -> 3.7 Plus: Plus, Max and Flash read images and video
  * Coder        Qwen3 Coder Flash -> 3.7 Plus
  * DeepSeek     V4 Pro -> V4 Pro 0813; V4 Flash 0731 -> V4.1 Flash, V4.1 Flash 1017 -> V4.1 Flash 1214      resold
  * GLM          5.1 -> 5.2, 5.3, 5.4                                                                        resold
  * GLM fast     5.2 Fast (preview), 5.3 Prime: the same model, 1.5-2x the output speed, 2x the price        resold
  * Kimi         K2.7 Code, K3, K3.1 Pro                                                                     resold
- * Not chat     image, video, Omni, speech, translation, OCR, captions, roleplay, embeddings: alibabaModelFilter
+ * Kimi fast    K3.1 Pro Prime: the same model, 2-3x the output speed, 2x the price                         resold
+ * Not chat     image, video, Omni, speech, translation, OCR, captions, roleplay, embeddings, decisions: alibabaModelFilter
+ * Going        2027-01-19: 3.5 Plus, 3.5 397B-A17B. 2027-03-01: Qwen Max, Plus and Flash, the rest of 3.5, Qwen3 VL Plus and
+ *              Coder Flash
  * Gone         QwQ
  *
  * Qwen4        thinking turns off on both; 'high' is the default and below 'max', so it is offered
  * Qwen3.8      the first Qwen with an effort ladder. 2.4T-A95B cannot turn thinking off
  * Qwen3.7      takes reasoning_effort below 'max' and honors only none and minimal, as off: a toggle, as on older Qwen
- * GLM          5.3 and 5.4 think always; 5.2 has a ladder of its own
+ * GLM          5.3 and 5.4 think always; 5.2 and its Fast tier have a ladder of their own
  * Tiers        a tiered price steps input and output up by the request's input tokens
  * </lineup> */
 
 /* <upkeep>
- * sources    alibabacloud.com/help/en/model-studio/: models, model-pricing (International = Singapore, USD), context-cache,
- *            billing-for-model-studio, and a page per model (qwen3-8-max for qwen3.8-max), the only one with the caps and the
- *            cache-hit price. They lag launches by weeks, and a model page can skip a region that the price table prices.
- *            curl -L -A "Mozilla/5.0" gets the tables in the HTML. Tiebreaker: openrouter.ai/api/v1/models/qwen/<id>/endpoints:
- *            its Alibaba endpoint has the International tiers, cache read, caps and modalities, and is often the only price of
- *            a new model; it may show a promotion, where this file keeps the list price
+ * sources    alibabacloud.com/help/en/model-studio/: models, model-pricing (International = Singapore, USD; 'Original' is
+ *            the list price), context-cache, newly-released-models (changelog by region), model-depreciation (shutdown dates),
+ *            text-generation-model (featured and legacy: who succeeds whom), and a page per model (qwen3-8-max for
+ *            qwen3.8-max), the only one with the caps and the cache-hit price. They lag launches by weeks, and a model page
+ *            can skip a region that the price table prices. curl -L -A "Mozilla/5.0" gets the tables in the HTML. Tiebreaker
+ *            for Qwen: openrouter.ai/api/v1/models/qwen/<id>/endpoints: its Alibaba endpoint has the International tiers,
+ *            cache read, caps and modalities, and is often the only price of a new model; it may show a promotion, where this
+ *            file keeps the list price. Its price of a resold model is not Alibaba's (1.15x on K3.1 Pro and GLM-5.4)
  * keys       ALIBABA_API_KEY
  * list       dashscope-intl.aliyuncs.com/compatible-mode/v1/models: id, created and owned_by only, so every price, cap and
  *            window here is editorial. It lists ids that 400 'The product is not activated' on our key (ZHIPU/GLM-5.3,
- *            kimi/kimi-k3, mindlab/macaron-v1.1-venti-pro): left uncurated
+ *            kimi/kimi-k3, mindlab/macaron-v1.1-venti-pro): left uncurated. It lacks ids that answer, which never show
+ *            (kimi-k3.1-pro, kimi-k3.1-pro-prime): probe each id of the price table that it lacks
  * alive      a per-model free quota, once spent, masks probes. 403 AllocationQuota.FreeTierOnly: the id answers only on the
- *            free quota of our key (deepseek-v4-pro)
+ *            free quota of our key (deepseek-v4-pro). 403 'Access denied': the id exists and is closed to our key
+ *            (qwen3.8-max-prime, qwen4-max-prime, retired previews)
  * probe      max_tokens 999999 prints 'Range of max_tokens should be [1, N]', N by enable_thinking; an oversized prompt prints
  *            'Range of input length'. N is what the API accepts, not the cap: the model page and OpenRouter win when they agree.
  *            reasoning_effort is validated per model, and accepted is not honored: tell tiers apart by the prompt tokens of
- *            the hidden preamble, or by reasoning_tokens where it has none (GLM-5.2)
+ *            the hidden preamble, and by reasoning_tokens where it has none (GLM) or splits fewer tiers than are served
+ *            (Kimi). The API reference's effort tables are not measurements: it gives qwen3.6-flash the ladder of Qwen3.8,
+ *            and the model serves a toggle
  * window     the model page's 1M, not the input that the API takes: 991,808 on Qwen3.8, 983,616 with thinking (27B, Flash);
  *            983,616 on 3.7 Flash and Qwen4 Max
  * cache      implicit hit 20% of input, explicit write 125% and hit 10% (context-cache), except where the model page or the
@@ -78,7 +87,7 @@ const _PS_DeepSeekEffort: ModelDescriptionSchema['parameterSpecs'] = [
 ] as const;
 
 // GLM-5.2, by reasoning_tokens (n=15 per value): off {none, minimal} | ~550-660 {low, medium, high} | ~1.0-1.1K {xhigh, max,
-// default}, Z.ai's own mapping
+// default}, Z.ai's own mapping. Its Fast tier has the same buckets (n=3)
 const _PS_GlmEffort: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'max'] },
 ] as const;
@@ -89,7 +98,8 @@ const _PS_Qwen38Effort: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'max'] },
 ] as const;
 
-// Low / Max without Off, for the ids that 400 on enable_thinking:false ('restricted to True')
+// Low / Max without Off, for the ids that 400 on enable_thinking:false ('restricted to True'). GLM-5.4, by reasoning_tokens
+// (n=6 per value): ~320 {low} | ~490 {high} | ~780 {max, default}; it takes no other value, and 'high' cannot be sent
 const _PS_Qwen38EffortAlwaysOn: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['low', 'max'] },
 ] as const;
@@ -98,8 +108,9 @@ const _PS_Qwen4Effort: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'high', 'max'] },
 ] as const;
 
-// Kimi K3, by the prompt tokens of the hidden preamble (n=2 per value): off {none, minimal} | reduced {low, medium, high} |
-// top {xhigh, max, default}
+// Kimi K3 and K3.1 Pro, Prime included, by reasoning_tokens (n=5-6 per value): off {none} | ~270 {low} | ~500-800 {medium,
+// high} | ~800-1000 {xhigh, max, default}. 'minimal' is low on K3.1 Pro and erratic on K3. The preamble's prompt tokens split
+// only the top tier from the rest, and the middle tier cannot be sent
 const _PS_KimiEffort: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['none', 'low', 'max'] },
 ] as const;
@@ -145,8 +156,8 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     benchmark: { cbaElo: 1484 },
   },
   {
-    // also listed as qwen3.8-max-2026-09-02. Shown, as qwen3.8-max has not moved onto it (they answer differently), though
-    // OpenRouter folded qwen3.8-max into its 0902 slug
+    // qwen3.8-max-2026-09-02 answers as this id, unlisted. Shown, as qwen3.8-max has not moved onto it (they answer
+    // differently), though OpenRouter folded qwen3.8-max into its 0902 slug
     idPrefix: 'qwen3.8-max-0902',
     label: 'Qwen3.8 Max 0902',
     parameterSpecs: _PS_Qwen38Effort,
@@ -253,7 +264,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     label: 'Qwen3 VL Plus',
     parameterSpecs: _PS_Thinking,
     pubDate: '20260430',
-    description: 'Current vision-language model with strong visual reasoning and thinking. Tiered pricing by input length (up to 256K).',
+    description: 'Vision-language model with strong visual reasoning and thinking, superseded by the multimodal Plus, Max and Flash models. Tiered pricing by input length (up to 256K).',
     contextWindow: 262144,
     interfaces: IF_VISION,
     maxCompletionTokens: 32768,
@@ -389,8 +400,8 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   // DeepSeek: a decimal 1M window, not DeepSeek's own 1,048,576. DeepSeek's own API has undated ids only, and swaps checkpoints
   // behind them; here the dated snapshots are listed beside the undated ids, each with its own free quota, and Alibaba does not
   // say which checkpoint an undated id serves, as it does for Qwen: the snapshots are the visible rows. Prices are peak and
-  // off-peak (half), peak 08:00-22:00 UTC+8, at DeepSeek's own card; chatPrice is the peak card, as in deepseek.models.ts, so
-  // off-peak costs show 2x. The undated deepseek-v4-pro has a flat rate, above its 0813 snapshot
+  // off-peak (half), at DeepSeek's own card and hours; chatPrice is the peak card, as in deepseek.models.ts, so off-peak costs
+  // show 2x. The undated deepseek-v4-pro has a flat rate, above its 0813 snapshot
   {
     idPrefix: 'deepseek-v4.1-flash-1214',
     label: 'DeepSeek V4.1 Flash 1214 (Alibaba)',
@@ -471,12 +482,12 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     idPrefix: 'glm-5.4',
     label: 'GLM-5.4 (Alibaba)',
     parameterSpecs: _PS_Qwen38EffortAlwaysOn,
-    pubDate: '20261123',
-    description: 'Z.ai GLM-5.4 served via Alibaba Model Studio. Loop Transformer flagship for coding and multi-step reasoning, with image input and always-on thinking. 1M context.',
-    contextWindow: 1048576, // Z.ai's, as in zai.models.ts
+    pubDate: '20261123', // = zai.models.ts 'glm-5.4'
+    description: 'Z.ai GLM-5.4 served via Alibaba Model Studio. Loop Transformer flagship for coding and multi-step reasoning, with image and video input and always-on thinking. 1M context.',
+    contextWindow: 1048576,
     interfaces: IF_VISION,
     maxCompletionTokens: 131072,
-    // no chatPrice: Alibaba has no model page or price row yet, and another vendor's price is not Alibaba's
+    chatPrice: { input: 1.40, output: 4.40, cache: { read: 0.28 } },
   },
   {
     idPrefix: 'glm-5.3',
@@ -499,7 +510,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     contextWindow: 1048576, // OpenRouter rounds it to 1,000,000
     interfaces: IF_TEXT,
     maxCompletionTokens: 131072,
-    chatPrice: { input: 2.80, output: 8.80, cache: { read: 0.56 } }, // no model page or price row: from Alibaba's OpenRouter endpoint
+    chatPrice: { input: 2.80, output: 8.80, cache: { read: 0.56 } }, // no model page: the cache hit is the context-cache 20%
   },
   {
     idPrefix: 'glm-5.2',
@@ -516,7 +527,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   {
     idPrefix: 'glm-5.2-fast',
     label: 'GLM-5.2 Fast (Alibaba)',
-    parameterSpecs: _PS_Thinking, // its effort tiers are unmeasured: free quota only on our key
+    parameterSpecs: _PS_GlmEffort,
     pubDate: '20260710',
     description: 'Zhipu GLM-5.2 fast-serving tier via Alibaba Model Studio (preview). Same model, lower latency, ~2x price.',
     contextWindow: 1048576,
@@ -536,7 +547,7 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
   {
     idPrefix: 'kimi-k3.1-pro', // its own row, or it would take kimi-k3's price by prefix
     label: 'Kimi K3.1 Pro (Alibaba)',
-    parameterSpecs: _PS_KimiEffort, // the same buckets as kimi-k3
+    parameterSpecs: _PS_KimiEffort,
     pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro'
     description: 'Moonshot Kimi K3.1 Pro served via Alibaba Model Studio. K3 with scaled-up post-training: stronger coding and long-horizon agentic work. Multimodal, thinking on by default, 1M context.',
     contextWindow: 1048576,
@@ -544,6 +555,18 @@ const _knownAlibabaChatModels = llmsDefineManualMappings([
     maxCompletionTokens: 131072,
     chatPrice: { input: 2.00, output: 10.00, cache: { read: 0.20 } },
     benchmark: { cbaElo: 1484 },
+  },
+  {
+    idPrefix: 'kimi-k3.1-pro-prime',
+    label: 'Kimi K3.1 Pro Prime (Alibaba)',
+    parameterSpecs: _PS_KimiEffort,
+    pubDate: '20261023', // = moonshot.models.ts 'kimi-k3.1-pro'
+    description: 'Moonshot Kimi K3.1 Pro on Alibaba\'s fast-serving tier (Prime): same model, 2-3x the output speed, 2x the price. Multimodal, thinking on by default, 1M context.',
+    contextWindow: 1048576,
+    interfaces: [...IF_VISION, LLM_IF_NoTemperature], // temperature: the same 400 as kimi-k3
+    maxCompletionTokens: 131072,
+    chatPrice: { input: 4.00, output: 20.00, cache: { read: 0.20 } }, // the cache hit is as listed, not doubled
+    benchmark: { cbaElo: 1484 - 1 }, // no row on the board: the weights of kimi-k3.1-pro
   },
   {
     idPrefix: 'kimi-k3',
@@ -609,6 +632,7 @@ export function alibabaModelFilter(modelId: string): boolean {
     'qwen2-7b',       // legacy small open model
     'mock',           // gateway test stubs: pre-mock_* (returns canned text)
     'skynet',         // tongyi-skynet-llm-fd: 500 'Service route not found'
+    'decision-model', // structured decisions over the System One protocol: 400 'url error' on chat/completions
   ];
   return !excludePatterns.some(pattern => modelId.includes(pattern));
 }
