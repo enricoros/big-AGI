@@ -14,8 +14,8 @@
  * | webFetch  | vndAntWebFetch               | (none)                    | (none)      | vndGeminiUrlContext        | (agent-implicit)    |
  * | codeExec  | PTC-unlock tool [1]          | vndOaiCodeInterpreter     | (none)      | vndGeminiCodeExecution     | (agent-implicit)    |
  *
- * metaai-responses (Muse Spark on api.meta.ai, dialect-routed to Responses): reasoning -> reasoningEffort,
- * webSearch -> vndOaiWebSearchContext; no hosted fetch or code execution on Meta (recorded as unsupported).
+ * metaai-responses (Muse on api.meta.ai, dialect-routed to Responses): as openai-responses. No Meta row in the app
+ * offers vndOaiCodeInterpreter; the lab sets it to observe the wire.
  *
  * [1] Anthropic has no direct code-execution switch: aixAnthropicHostedFeatures() enables the
  *     code_execution tool for Skills or Programmatic Tool Calling. The lab unlocks it the PTC way,
@@ -302,10 +302,10 @@ export function compileScenario(flavor: LabFlavor, scenario: LabScenario, modelI
       break;
 
     case 'metaai-responses':
-      // Muse Spark: reasoning ladder minimal..xhigh ('none' 400s), hosted web_search; no code interpreter or fetch tools
+      // Muse: effort ladder from 'minimal' ('none' 400s), hosted web_search and code_interpreter; no fetch tool
       if (caps.reasoning) model.reasoningEffort = 'medium';
       if (caps.webSearch) model.vndOaiWebSearchContext = 'medium';
-      if (caps.codeExec) unsupportedCaps.push('codeExec');
+      if (caps.codeExec) model.vndOaiCodeInterpreter = 'auto';
       if (caps.webFetch) unsupportedCaps.push('webFetch');
       break;
 

@@ -16,12 +16,13 @@ import { fromManualMapping, type KnownModel, llmsDefineManualMappings, llmsLabel
  * Spark        1.1 -> 1.2 -> 1.3
  * Ember        1.0 -> 1.1
  * Image        Muse Image 1.0                              over Responses; Muse Image 2 answers on /v1/images only, filtered
- * Open         Glimmer 30B, Spark Open                     open weights, not on the API: lookup rows for OpenRouter
+ * Open         Glimmer 30B -> Glimmer 1.5, Spark Open      open weights, not on the API: lookup rows for OpenRouter
  * Not chat     Voice Transcribe, Realtime Voice, Video, SAM: filtered by prefix
  * Gone         the Contributor tier (Spark 1.3 and 1.2), removed from the API on 2026-12-16
  *
  * 'max'        Wonder, Ember, Spark 1.3; Spark 1.1 and 1.2 400 on it. It does not select Muse Wonder Full, which is Muse Code only
  * Spark 1.3    audio understanding is degraded: 1.2 is the Spark for audio
+ * Glimmer 1.5  distilled from Wonder (30B: from Spark); adds video input, a 1M context and the Spark Open chat format
  * </lineup> */
 
 /* <upkeep>
@@ -32,7 +33,7 @@ import { fromManualMapping, type KnownModel, llmsDefineManualMappings, llmsLabel
  * dates      none in the API, and no changelog (muse-code/changelog.md is the CLI's): the research.meta.ai/blog index,
  *            ai.meta.com/blog, Wikipedia's 'Muse Spark' (prose only); llm-stats.com and openrouter.ai/meta are fallbacks for
  *            dates and scores only. Web search only to find a post
- * schema     dev.meta.ai/docs/api-reference/responses/schemas.md, 5,300 lines: grep it. The request contract and the wire
+ * schema     dev.meta.ai/docs/api-reference/responses/schemas.md, 240 KB: grep it. The request contract and the wire
  *            quirks: kb/modules/LLM-metaai-responses.md
  * keys       METAAI_API_KEY
  * list       /v1/models and /v1/models/{id}: id, object, owned_by, and `created` always 0 (no date and no order, whatever
@@ -40,11 +41,14 @@ import { fromManualMapping, type KnownModel, llmsDefineManualMappings, llmsLabel
  *            _METAAI_NON_CHAT_PREFIXES, or is curated with its output interfaces
  * alive      POST /v1/responses with max_output_tokens 16 or more; an unknown id is 404 model_not_found
  * probe      an unknown top-level field 400s 'unknown parameter X', a nested one passes silently. A bad effort 400s with the
- *            server's enum, one the model lacks with the model's own list. Logprobs are out of reach while it reasons
+ *            server's enum, one the model lacks with the model's own list. Logprobs are out of reach while it reasons.
+ *            Accepted and without effect: service_tier (its enum has an undocumented 'fast'), text.verbosity, an 'mcp' tool
+ * hosted     code_interpreter runs on every chat model, free until 2027-01-15 and priced after. No row offers it: the app
+ *            lacks what kb/modules/LLM-metaai-responses.md lists, and a row that offers it needs that price
  * remove     the oldest curated version of a line answers for OpenRouter's unversioned meta/muse-wonder and meta/muse-ember
  * followers  OpenRouter (llmOrtMetaLookup); hosts of the open weights: fireworksai, together, groq, baseten, nvidianim, ollama;
  *            names (dMessageUtils.tsx); the metaai row of _RSP_DIALECT_QUIRKS (openai.responsesCreate.ts) for the dialect
- * tools      aix-protocol-lab: capture metaai-responses <hello|reason|fc|search|interleave> [--model <id>] [--no-stream];
+ * tools      aix-protocol-lab: capture metaai-responses <hello|reason|fc|search|code|interleave> [--model <id>] [--no-stream];
  *            llm-parameter-sweep: sweep.sh --dialect metaai --model-filter muse-spark, then /llms:verify-parameters metaai
  * traps      a '-contributor' id is the same model at lower rates, and Meta trains on its data: never a pick
  * </upkeep> */
@@ -217,38 +221,32 @@ const _ORT_META_PARAM_ALLOWLIST: ReadonlySet<string> = new Set([
   'llmVndOaiEffort',
 ] as const satisfies DModelParameterId[]);
 
-// Open weights, kept out of _knownMetaAIModels so that the API mapper and the uncurated-id guesser never take them for siblings
+// Open weights, kept out of _knownMetaAIModels so that the API mapper and the uncurated-id guesser never take them for siblings.
+// All three always reason, from 'low' to 'xhigh': the template rejects 'none', 'minimal' and 'max' (the prompting page of Spark
+// Open, the settings page of Glimmer). On OpenRouter both Glimmers 400 on 'none' ("Reasoning is mandatory") and take 'minimal'
+// and 'max', outside the template's domain
+const _openWeightInterfaces: ModelDescriptionSchema['interfaces'] = [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning];
+const _openWeightParamSpecs: ModelDescriptionSchema['parameterSpecs'] = [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }];
+
+// pubDate: Meta's announcement, also the date in OpenRouter's canonical slug (meta/muse-glimmer-1.5-20261218)
 const _ortOpenWeightMetaModels: ReadonlyArray<Pick<KnownModel, 'idPrefix' | 'pubDate' | 'interfaces' | 'parameterSpecs'>> = [
-  {
-    // always reasons; 'none', 'minimal' and 'max' are rejected (dev.meta.ai/docs/muse-spark-open/prompting)
-    idPrefix: 'muse-spark-open',
-    pubDate: '20261015', // OpenRouter canonical slug meta/muse-spark-open-20261015
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }],
-  },
-  {
-    // always reasons (dev.meta.ai/docs/muse-glimmer/prompting). On OpenRouter 'none' 400s ("reasoning is mandatory");
-    // 'minimal' and 'max' pass, outside the template's domain
-    idPrefix: 'muse-glimmer-30b',
-    pubDate: '20260810', // OpenRouter canonical slug meta/muse-glimmer-30b-20260810
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Vision, LLM_IF_OAI_Fn, LLM_IF_OAI_Reasoning],
-    parameterSpecs: [{ paramId: 'llmVndOaiEffort', enumValues: ['low', 'medium', 'high', 'xhigh'] }],
-  },
+  { idPrefix: 'muse-spark-open', pubDate: '20261015', interfaces: _openWeightInterfaces, parameterSpecs: _openWeightParamSpecs },
+  { idPrefix: 'muse-glimmer-1.5', pubDate: '20261218', interfaces: _openWeightInterfaces, parameterSpecs: _openWeightParamSpecs },
+  { idPrefix: 'muse-glimmer-30b', pubDate: '20260810', interfaces: _openWeightInterfaces, parameterSpecs: _openWeightParamSpecs },
 ];
 
 /**
  * Lookup for OpenRouter: match an OR Meta model ID to a known hardcoded model (OR's `created` is the onboarding date and
- * api.meta.ai reports created: 0, so pubDate must come from here). OR lists 'meta/muse-spark-*' (its '-contributor' ids no
- * longer match), the unversioned 'meta/muse-wonder' and 'meta/muse-ember', and the open-weight 'meta/muse-spark-open' and
- * 'meta/muse-glimmer-30b' (_ortOpenWeightMetaModels). An unversioned id is OR's launch listing of the line (canonical slugs
- * muse-wonder-20261012, muse-ember-20261109) and later versions get their own ids ('meta/muse-ember-1.1:free'), so it
- * resolves to the oldest curated Standard version of the line.
+ * api.meta.ai reports created: 0, so pubDate must come from here). OR lists 'meta/muse-spark-*', the unversioned
+ * 'meta/muse-wonder' and 'meta/muse-ember', and the open weights (_ortOpenWeightMetaModels). An unversioned id is OR's launch
+ * listing of the line (canonical slugs muse-wonder-20261012, muse-ember-20261109) and later versions get their own ids
+ * ('meta/muse-ember-1.1'), so it resolves to the oldest curated version of the line.
  * @param orModelName - The model name after stripping 'meta/' (e.g. 'muse-spark-1.3')
  */
 export function llmOrtMetaLookup(orModelName: string): OrtVendorLookupResult | undefined {
   const entry = _knownMetaAIModels.find(m => m.idPrefix === orModelName)
     ?? _ortOpenWeightMetaModels.find(m => m.idPrefix === orModelName)
-    ?? (/^muse-[a-z]+$/.test(orModelName) ? _knownMetaAIModels.filter(m => m.idPrefix.startsWith(`${orModelName}-`) && !m.idPrefix.endsWith(_METAAI_CONTRIBUTOR_SUFFIX)).pop() : undefined); // newest-first array: last = oldest
+    ?? (/^muse-[a-z]+$/.test(orModelName) ? _knownMetaAIModels.filter(m => m.idPrefix.startsWith(`${orModelName}-`)).pop() : undefined); // newest-first array: last = oldest
   if (!entry?.interfaces) return undefined;
 
   const interfaces = entry.interfaces.filter(i => _ORT_META_IF_ALLOWLIST.has(i));

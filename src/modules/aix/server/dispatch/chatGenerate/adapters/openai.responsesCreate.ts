@@ -62,7 +62,7 @@ const _RSP_DIALECT_QUIRKS: Partial<Record<OpenAIDialects, Partial<RspDialectQuir
   // [xAI] own adapter (xai.responsesCreate.ts) and own namespace; listed for the parser tag only
   xai: { vndNamespace: 'xai' },
   // [Meta AI, 2026-09-02] api.meta.ai: strict validator (unknown top-level params 400), tool_choice 'auto' only, max_output_tokens >= 16,
-  // truncation 'disabled' only, effort 'none' rejected; reasoning items are Meta-private (own namespace)
+  // effort 'none' rejected; reasoning items are Meta-private (own namespace)
   metaai: { vndNamespace: 'metaai', toolChoiceOnlyAuto: true, minOutputTokens: 16 },
 };
 
