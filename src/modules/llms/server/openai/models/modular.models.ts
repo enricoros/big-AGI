@@ -11,14 +11,14 @@ import { fromManualMapping, llmDevCheckModels_DEV, llmsDefineManualMappings, llm
 
 
 /* <lineup>
- * MiniMax      M3 -> M3.1 Flash
+ * MiniMax      M3.1 Flash
  * DeepSeek     V4.1 Flash 1017 -> V4.1 Flash 1214
  * GLM          5.3; 5.3 Flash
  * Qwen         3.8 27B
  * Gemma        4 31B
- * Gone         MiniMax M3: off the list, its row stays until a call to it fails
+ * Gone         MiniMax M3: off the list, and a call to it 404s
  *
- * MiniMax M3.1 Flash   always reasons; M3 can turn it off
+ * MiniMax M3.1 Flash   always reasons
  * GLM 5.3      no level turns thinking off
  * </lineup> */
 
@@ -55,11 +55,6 @@ const _PS_GlmEffort: ModelDescriptionSchema['parameterSpecs'] = [
   { paramId: 'llmVndMiscEffort', enumValues: ['high', 'max'] },
 ] as const;
 
-// MiniMax on Modular: Off/On. 'none' = off (0 reasoning tokens); low..max accepted, measured indistinguishable from default.
-const _PS_MiniMaxThinking: ModelDescriptionSchema['parameterSpecs'] = [
-  { paramId: 'llmVndMiscEffort', enumValues: ['none', 'high'] },
-] as const;
-
 
 // Shared endpoints of Modular Cloud, in display order
 const _modularKnownModels = llmsDefineManualMappings([
@@ -75,18 +70,6 @@ const _modularKnownModels = llmsDefineManualMappings([
     // no effort control: 'none' 400s ('this model requires adaptive thinking'); low..max accepted, measured no consistent effect
     chatPrice: { input: 0.15, output: 0.60, cache: { read: 0.015 } },
     // no benchmark: no arena row
-  },
-  {
-    idPrefix: 'minimax/minimax-m3',
-    label: 'MiniMax M3',
-    pubDate: '20260601',
-    description: '1M-context multimodal MoE, reasoning on by default (switchable off).',
-    contextWindow: 1048576,
-    maxCompletionTokens: 131072,
-    interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning, LLM_IF_OAI_PromptCaching],
-    parameterSpecs: _PS_MiniMaxThinking,
-    benchmark: { cbaElo: 1432 }, // lmarena: minimax-m3
-    chatPrice: { input: 0.30, output: 1.20, cache: { read: 0.06 } },
   },
   {
     idPrefix: 'deepseek/deepseek-v4.1-flash-1214',
