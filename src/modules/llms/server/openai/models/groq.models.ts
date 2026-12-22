@@ -80,7 +80,8 @@ const _knownGroqModels = llmsDefineModels<_GroqModelDef>()([
     maxCompletionTokens: 16384,
     interfaces: [LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision, LLM_IF_OAI_Reasoning],
     parameterSpecs: [
-      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'] }, // per docs/reasoning. 'low' thinks less than 'medium'; 'high' untested past 950 tokens, the free key's cap
+      // starts at 'medium', the model's plain thinking mode ('low' and 'high' add a prompt): Groq's own default is not to think
+      { paramId: 'llmVndOaiEffort', enumValues: ['none', 'low', 'medium', 'high'], initialValue: 'medium' }, // per docs/reasoning. 'low' thinks less than 'medium'; 'high' untested past 950 tokens, the free key's cap
     ],
     chatPrice: { input: 0.80, output: 4.00 }, // no cache: the list's input_cache_read rate for it does not apply
     benchmark: { cbaElo: 1436 },
