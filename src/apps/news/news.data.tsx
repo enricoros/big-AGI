@@ -73,6 +73,17 @@ export const DevNewsItem: NewsItem = {
 // news and feature surfaces
 export const NewsItems: NewsItem[] = [
   {
+    versionCode: '2.2.0',
+    versionName: 'Porcupine',
+    versionDate: new Date('2026-12-23T12:00:00Z'),
+    items: [
+      { text: <><B>Security</B>: on Vercel, the server connects to public addresses only. Self-hosters: upgrade, and read the <B href='https://github.com/enricoros/big-AGI/security/advisories'>advisories</B></> },
+      { text: <><B>Opus 5.6</B>, <B>Sonnet 5.6</B>, <B>Gemini 4 Helium</B>, <B>Mistral 5</B> Flash and Nano, DeepSeek V4.1 Flash 1214, MiniMax M4 Highspeed</> },
+      { text: <><B>AI Content policies</B>: choose which reasoning, tool calls and images are shown, sent and saved</> },
+      { text: <>Gemini transcription with speaker labels; shared chats stay out of search results</> },
+    ],
+  },
+  {
     versionCode: '2.1.4',
     versionName: 'Resilient Rodent',
     versionDate: new Date('2026-12-15T00:00:00Z'),

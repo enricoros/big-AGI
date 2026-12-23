@@ -144,6 +144,7 @@ NOTE: this is a powerful tool - if you need a toy UI or clone, this ain't it.
 ## Release Notes
 
 👉 **[See the Live Release Notes](https://big-agi.com/changes)**
+- Open 2.2.0: **Porcupine** security fixes for Vercel installs, **Opus 5.6**, **Sonnet 5.6**, **Gemini 4 Helium**, Mistral 5, AI Content policies, Gemini speaker labels
 - Open 2.1.4: **Resilient Rodent** **GPT-6.3 Astra**, **Fable 5.2**, **Gemini 4**, Nano Banana 3, clearer errors, rebuilt streaming, Export and Import, security fixes
 - Open 2.1.3: **Doxy Foxy** **GPT-6.1 Terra**, in-app Docs and What's New, out-of-tokens marking, role switcher, Next.js minifier fix
 - Open 2.1.2: **Render Tree** **GPT-6**, **Opus 5.5**, **Fable 5.1**, **Gemini 4 Argon**, Meta AI, Edit session, Models changelog, Gemini key fix
