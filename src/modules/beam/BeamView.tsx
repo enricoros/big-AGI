@@ -20,8 +20,9 @@ import { RenderDecayZone } from '~/common/render-decay/RenderDecayZone';
 import { BeamScatterInput } from './scatter/BeamScatterInput';
 import { BeamScatterPane } from './scatter/BeamScatterPane';
 import { BeamStoreApi, useBeamStore } from './store-beam.hooks';
+import { gatherInputsFromRays } from './gather/beam.gather.inputs';
 import { useGatherInputs } from './gather/useGatherInputs';
-import { useModuleBeamStore } from './store-module-beam';
+import { getBeamGatherSkip, useModuleBeamStore } from './store-module-beam';
 
 
 export function BeamView(props: {
@@ -41,7 +42,10 @@ export function BeamView(props: {
     cardAdd: state.cardAdd,
     gatherAutoStartAfterScatter: state.gatherAutoStartAfterScatter,
   })));
-  const canMerge = useGatherInputs(props.beamStore, inputs => inputs.nextCount >= 2);
+  const { canMerge, usableCount } = useGatherInputs(props.beamStore, ({ ready, pendingCount, nextCount }) => ({
+    canMerge: nextCount >= 2,
+    usableCount: pendingCount ? 0 : ready.length, // what Use and Copy take, once every Beam ended
+  }));
   const {
     /* root */ inputHistoryReplaceMessageFragments,
     /* scatter */ setRayCount, startScatteringAll, stopScatteringAll,
@@ -77,7 +81,8 @@ export function BeamView(props: {
   const handleRayIncreaseCount = React.useCallback(() => setRayCount(raysCount + 1), [setRayCount, raysCount]);
 
   const handleRaysOperation = React.useCallback((operation: 'copy' | 'use') => {
-    const { rays, onSuccessCallback } = props.beamStore.getState();
+    const { rays: boardRays, onSuccessCallback } = props.beamStore.getState();
+    const { ready: rays } = gatherInputsFromRays(boardRays, getBeamGatherSkip()); // the same replies a merge would take
 
     // Use Ray[]: cross-stitching multiple rays' (potentially different-model) reasoning contexts is incoherent - #1112
     const isMultiRay = rays.length > 1;
@@ -207,20 +212,20 @@ export function BeamView(props: {
       /></RenderDecayZone>
 
       {/* Rays Action Bar (2+ ready beams) - sibling of the grid (NOT a grid child); an in-grid spanning element with gridColumn:'1/-1' pins all auto-fit tracks open and leaves dead whitespace when raysCount < tracksCount. Fixes #1073. */}
-      {(!isScattering && raysReady >= 2) && (
+      {(!isScattering && usableCount >= 2) && (
         <Box sx={{ display: 'flex', justifyContent: 'center', gap: 2, mx: 'var(--Pad)' }}>
           <Button size='sm' variant='outlined' color='neutral' onClick={() => handleRaysOperation('copy')} endDecorator={<ContentCopyIcon sx={{ fontSize: 'md' }} />} sx={{
             backgroundColor: 'background.surface',
             '&:hover': { backgroundColor: 'background.popup' },
           }}>
-            Copy {raysReady}
+            Copy {usableCount}
           </Button>
           <Button size='sm' variant='outlined' color='success' onClick={() => handleRaysOperation('use')} endDecorator={<TelegramIcon sx={{ fontSize: 'xl' }} />} sx={{
             justifyContent: 'space-between',
             backgroundColor: 'background.surface',
             '&:hover': { backgroundColor: 'background.popup' },
           }}>
-            Use {raysReady === 2 ? 'both' : 'all ' + raysReady} messages
+            Use {usableCount === 2 ? 'both' : 'all ' + usableCount} messages
           </Button>
         </Box>
       )}

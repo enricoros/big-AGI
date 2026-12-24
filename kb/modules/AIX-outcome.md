@@ -36,7 +36,7 @@ Production builds minify with SWC, which can miscompile some switch shapes (`too
 | `failed` | yes | new | no |
 | `aborted` | yes | new | no |
 
-`rerun` drives Beam's "Start all" on dev (a truncated merge is skipped like a finished one, Retry per card stays). `usable` means the output stands as a complete answer. Merge inputs are settled rays with non-error content, minus those the merge settings skip: errored and out of tokens, both on by default (#1335); stopped ones stay. The settings are the merge's own, apart from the Remove dialog's on dev.
+`rerun` drives Beam's "Start all" on dev (a truncated merge is skipped like a finished one, Retry per card stays). `usable` means the output stands as a complete answer. Merge inputs are settled rays with non-error content, minus those the merge settings skip: errored and out of tokens, both on by default (#1335); stopped ones stay. Use and Copy of all Beams take the same set. The settings are the merge's own, apart from the Remove dialog's on dev.
 
 ## Access
 
