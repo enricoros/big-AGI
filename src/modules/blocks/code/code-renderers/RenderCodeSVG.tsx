@@ -4,7 +4,7 @@ import type { SxProps } from '@mui/joy/styles/types';
 import { Box } from '@mui/joy';
 
 import { renderSVGToPNGBlob } from '~/common/util/imageUtils';
-import { sanitizeSvgMarkup } from '~/common/util/svgSanitizeUtils';
+import { fitSanitizedSvgMarkup, sanitizeSvgMarkup } from '~/common/util/svgSanitizeUtils';
 
 import type { IRenderHandle } from './IRenderHandle';
 
@@ -36,15 +36,11 @@ export function heuristicIsSVGCode(trimmedCode: string): boolean {
   return false;
 }
 
-/**
- * Display only: when the root already has a style attribute this adds a second one, which HTML tolerates but XML does not,
- * so PNG exports render the unfitted SVG.
- */
+/** For display, of sanitized markup only. */
 export function useFittedSvgString(svgCode: string | null, fitContainer: boolean): string | null {
   return React.useMemo(() => {
     if (!svgCode) return null;
-    return !fitContainer ? svgCode
-      : svgCode.replace('<svg ', `<svg style="width: 100%; height: 100%; object-fit: contain" `) || null;
+    return fitContainer ? fitSanitizedSvgMarkup(svgCode) : svgCode;
   }, [fitContainer, svgCode]);
 }
 

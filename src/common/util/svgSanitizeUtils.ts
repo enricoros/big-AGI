@@ -18,6 +18,17 @@ export function sanitizeSvgMarkup(svg: string, options?: { allowExternalLinks?: 
 }
 
 
+/**
+ * Makes the root of a sanitized SVG fill its container.
+ *
+ * Display only: when the root already has a style attribute this adds a second one, which HTML tolerates but XML does not,
+ * so PNG exports render the unfitted SVG.
+ */
+export function fitSanitizedSvgMarkup(svg: string): string {
+  return svg.replace(/^[\t\n\f\r ]*<svg(?=[\t\n\f\r ])/, '<svg style="width: 100%; height: 100%; object-fit: contain"');
+}
+
+
 /// --- DOMPurify --- ///
 
 type SvgSanitizer = (svg: string, externalLinks: boolean) => string;
