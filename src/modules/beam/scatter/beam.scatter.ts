@@ -416,10 +416,13 @@ export const createScatterSlice: StateCreator<RootStoreSlice & ScatterStoreSlice
     _storeLastScatterConfig();
   },
 
-  rayReplaceFragments: (rayId: BRayId, fragments: DMessageFragment[]) =>
-    _get()._rayUpdate(rayId, (ray) => ({
+  rayReplaceFragments: (rayId: BRayId, fragments: DMessageFragment[]) => {
+    const { _rayUpdate, _syncRaysStateToScatter } = _get();
+    _rayUpdate(rayId, (ray) => ({
       message: { ...ray.message, fragments, updated: Date.now() },
-    })),
+    }));
+    _syncRaysStateToScatter();
+  },
 
   _rayUpdate: (rayId: BRayId, update: Partial<BRay> | ((ray: BRay) => Partial<BRay>)) =>
     _set(state => ({
