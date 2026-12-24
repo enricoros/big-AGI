@@ -15,7 +15,7 @@ import { ScatterStoreSlice } from '../scatter/beam.scatter';
 import { beamMergeStreamedGuts, beamReattachStream } from '../beam.reattach';
 import { gatherStartFusion, gatherStopFusion, Instruction } from './instructions/beam.gather.execution';
 import { GatherInputsWait, gatherInputsFromRays, gatherInputsWait } from './beam.gather.inputs';
-import { updateBeamLastConfig } from '../store-module-beam';
+import { getBeamGatherSkip, updateBeamLastConfig } from '../store-module-beam';
 
 
 /// Gather Store > BFusion ///
@@ -276,7 +276,7 @@ export const createGatherSlice: StateCreator<RootStoreSlice & ScatterStoreSlice 
     // _fusionUpdate(fusion.fusionId, { llmId: currentGatherLlmId });
 
     // start now, if no reply is still generating
-    if (!gatherInputsFromRays(rays).pendingCount)
+    if (!gatherInputsFromRays(rays, getBeamGatherSkip()).pendingCount)
       return _fusionStartNow(fusionId);
 
     // or wait for the replies - see beam.gather.inputs.ts for what settles the wait
@@ -298,7 +298,7 @@ export const createGatherSlice: StateCreator<RootStoreSlice & ScatterStoreSlice 
     // start the fusion
     const chatMessages = inputHistory ? [...inputHistory] : [];
     const onUpdate = (update: FusionUpdateOrFn) => _fusionUpdate(fusion.fusionId, update);
-    gatherStartFusion(fusion, chatMessages, gatherInputsFromRays(rays).messages, fusions.length, onUpdate);
+    gatherStartFusion(fusion, chatMessages, gatherInputsFromRays(rays, getBeamGatherSkip()).ready.map(ray => ray.message), fusions.length, onUpdate);
   },
 
   stopGatheringAllWaiting: () =>

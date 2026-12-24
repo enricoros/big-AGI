@@ -441,7 +441,7 @@ export const createScatterSlice: StateCreator<RootStoreSlice & ScatterStoreSlice
     // Check if all rays have finished generating
     const hasRays = rays.length > 0;
     const allDone = !rays.some(rayIsScattering);
-    const raysReady = rays.filter(ray => rayIsScattering(ray) || rayHasMergeableContent(ray)).length; // what the next merge would have: settled replies with content, plus the ones still generating
+    const raysReady = rays.filter(ray => rayIsScattering(ray) || rayHasMergeableContent(ray)).length; // replies on the board: settled with content, plus the ones still generating - a merge may take fewer, see useGatherInputs
 
     // [debug]
     if (SCATTER_DEBUG_STATE)

@@ -1,12 +1,12 @@
 import * as React from 'react';
-import { useShallow } from 'zustand/react/shallow';
 
 import { Alert, Box, Button, CircularProgress, Typography } from '@mui/joy';
 import PlayArrowRoundedIcon from '@mui/icons-material/PlayArrowRounded';
 
-import { BeamStoreApi, useBeamStore } from '../store-beam.hooks';
+import type { BeamStoreApi } from '../store-beam.hooks';
 import { GATHER_COLOR } from '../beam.config';
-import { GatherInputsWait, gatherInputsFromRays } from './beam.gather.inputs';
+import type { GatherInputsWait } from './beam.gather.inputs';
+import { useGatherInputs } from './useGatherInputs';
 
 
 /**
@@ -19,10 +19,7 @@ export function FusionInputsWait(props: {
 }) {
 
   // external state
-  const { pendingCount, readyCount } = useBeamStore(props.beamStore, useShallow(state => {
-    const { messages, pendingCount } = gatherInputsFromRays(state.rays);
-    return { pendingCount, readyCount: messages.length };
-  }));
+  const { pendingCount, readyCount } = useGatherInputs(props.beamStore, ({ pendingCount, ready }) => ({ pendingCount, readyCount: ready.length }));
 
   const canMergeNow = readyCount >= 2;
 

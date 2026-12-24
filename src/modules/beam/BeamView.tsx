@@ -20,6 +20,7 @@ import { RenderDecayZone } from '~/common/render-decay/RenderDecayZone';
 import { BeamScatterInput } from './scatter/BeamScatterInput';
 import { BeamScatterPane } from './scatter/BeamScatterPane';
 import { BeamStoreApi, useBeamStore } from './store-beam.hooks';
+import { useGatherInputs } from './gather/useGatherInputs';
 import { useModuleBeamStore } from './store-module-beam';
 
 
@@ -40,6 +41,7 @@ export function BeamView(props: {
     cardAdd: state.cardAdd,
     gatherAutoStartAfterScatter: state.gatherAutoStartAfterScatter,
   })));
+  const canMerge = useGatherInputs(props.beamStore, inputs => inputs.nextCount >= 2);
   const {
     /* root */ inputHistoryReplaceMessageFragments,
     /* scatter */ setRayCount, startScatteringAll, stopScatteringAll,
@@ -58,7 +60,7 @@ export function BeamView(props: {
     isScattering: state.isScattering,
     raysReady: state.raysReady,
     // gather (composite)
-    canGather: state.raysReady >= 2 && state.currentFactoryId !== null && state.currentGatherLlmId !== null,
+    canGather: canMerge && state.currentFactoryId !== null && state.currentGatherLlmId !== null,
   })));
   // the following are independent because of useShallow, which would break in the above call
   const rayIds = useBeamStore(props.beamStore, useShallow(state => state.rays.map(ray => ray.rayId)));
@@ -234,7 +236,6 @@ export function BeamView(props: {
         canGather={canGather}
         isMobile={props.isMobile}
         // onAddFusion={handleCreateFusion}
-        raysReady={raysReady}
       />
 
       {/* Fusion Grid - Fusion[] > <ChatMessage /> - one render decay zone for the merges */}

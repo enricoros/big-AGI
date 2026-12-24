@@ -15,6 +15,7 @@ import { FFactoryId, FUSION_FACTORIES } from './instructions/beam.gather.factori
 import { BEAM_SHOW_REASONING_ICON, GATHER_COLOR } from '../beam.config';
 import { beamPaneSx } from '../BeamCard';
 import { BeamModelUnavailable } from '../components/BeamCardNotice';
+import { useGatherInputs } from './useGatherInputs';
 import { useModuleBeamStore } from '../store-module-beam';
 
 
@@ -61,7 +62,6 @@ export function BeamGatherPane(props: {
   canGather: boolean,
   isMobile: boolean,
   // onAddFusion: () => void,
-  raysReady: number,
 }) {
 
 
@@ -82,6 +82,7 @@ export function BeamGatherPane(props: {
     setCurrentFactoryId: state.setCurrentFactoryId,
     setCurrentGatherLlmId: state.setCurrentGatherLlmId,
   })));
+  const { nextCount, skippedCount } = useGatherInputs(props.beamStore, ({ nextCount, skippedCount }) => ({ nextCount, skippedCount }));
   const gatherAutoStartAfterScatter = useModuleBeamStore(state => state.gatherAutoStartAfterScatter);
   const disableUnlessAutoStart = !props.canGather && !gatherAutoStartAfterScatter;
   const [llmOrNull, gatherLlmComponent] = useLLMSelect(currentGatherLlmId, setCurrentGatherLlmId, {
@@ -124,7 +125,7 @@ export function BeamGatherPane(props: {
         </Typography>
         <Typography level='body-sm' sx={{ whiteSpace: 'nowrap' }}>
           {/* may merge or not (hasInputs) N replies.. put this in pretty messages */}
-          {props.canGather ? `Combine the ${props.raysReady} responses` : ''}
+          {props.canGather ? `Combine ${skippedCount ? `${nextCount} of ${nextCount + skippedCount}` : `the ${nextCount}`} responses` : skippedCount ? `${skippedCount} of ${nextCount + skippedCount} responses skipped` : ''}
         </Typography>
       </Box>
 

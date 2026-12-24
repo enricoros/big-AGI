@@ -30,9 +30,9 @@ import { FusionInstructionsEditor } from './FusionInstructionsEditor';
 import { GATHER_COLOR } from '../beam.config';
 import { findFusionFactory, fusionCardTitle } from './instructions/beam.gather.factories';
 import { fusionIsEditable, fusionIsError, fusionIsFusing, fusionIsIdle, fusionIsStopped, fusionIsUsableOutput, fusionIsWaiting } from './beam.gather';
-import { beamStoreGatherInputsNextCount } from './beam.gather.inputs';
 import { fragmentsHaveMergeableContent } from '../scatter/beam.scatter';
 import { useBeamCardScrolling } from '../store-module-beam';
+import { useGatherInputs } from './useGatherInputs';
 import { useMessageAvatarLabel } from '~/common/util/dMessageUtils';
 
 
@@ -47,7 +47,7 @@ export function Fusion(props: {
 
   // external state
   const fusion = useBeamStore(props.beamStore, ({ fusions }) => fusions.find(fusion => fusion.fusionId === props.fusionId) ?? null);
-  const nextCount = useBeamStore(props.beamStore, beamStoreGatherInputsNextCount);
+  const nextCount = useGatherInputs(props.beamStore, inputs => inputs.nextCount);
   const cardScrolling = useBeamCardScrolling();
 
   // derived state

@@ -36,7 +36,7 @@ Production builds minify with SWC, which can miscompile some switch shapes (`too
 | `failed` | yes | new | no |
 | `aborted` | yes | new | no |
 
-`rerun` drives Beam's "Start all" on dev (a truncated merge is skipped like a finished one, Retry per card stays). `usable` means the output stands as a complete answer. Merge inputs still follow the content rule (settled rays with non-error content), as stated in #1216.
+`rerun` drives Beam's "Start all" on dev (a truncated merge is skipped like a finished one, Retry per card stays). `usable` means the output stands as a complete answer. Merge inputs are settled rays with non-error content, minus those the merge settings skip: errored and out of tokens, both on by default (#1335); stopped ones stay. The settings are the merge's own, apart from the Remove dialog's on dev.
 
 ## Access
 
@@ -95,5 +95,4 @@ Parsers set the stop reason after the content. An issue that would fail, arrivin
 
 - `aixChatGenerateText_Simple` returns truncated text as if complete (options noted at the end of the function).
 - A multi-step merge continues past a truncated intermediate step.
-- Merge inputs are every settled ray with non-error content, truncated included.
 - Issues with effect `failed` or `lost` are replayed to the model as `[ERROR]` text when the turn has other content (`aixIssueReplayText`); a turn of errors alone is not sent.

@@ -1,7 +1,6 @@
 import type { StoreApi } from 'zustand';
 
-import type { DMessage } from '~/common/stores/chat/chat.message';
-
+import { BeamFilterOutcomes, beamFilterReason } from '../beam.filter';
 import { BRay, rayHasMergeableContent, rayIsScattering } from '../scatter/beam.scatter';
 
 
@@ -10,7 +9,7 @@ import { BRay, rayHasMergeableContent, rayIsScattering } from '../scatter/beam.s
  *
  * Starting a merge records the intent to run. While rays are still generating, the fusion holds an
  * `inputsWait` instead of running: the card stays as it was (editable, previous output kept), and
- * everything - instructions, model, history, replies - is read when the merge really starts.
+ * everything - instructions, model, history, replies, skip settings - is read when the merge really starts.
  *
  * The wait settles once, and the first cause wins:
  *  - 'ready':     no ray is generating anymore - completed, failed, stopped on its card or removed
@@ -25,19 +24,29 @@ import { BRay, rayHasMergeableContent, rayIsScattering } from '../scatter/beam.s
 
 /// Inputs ///
 
-export function gatherInputsFromRays(rays: BRay[]): { messages: DMessage[], pendingCount: number } {
-  return {
-    // the replies to merge: settled, with content (not empty, not just an error)
-    messages: rays.filter(ray => !rayIsScattering(ray) && rayHasMergeableContent(ray)).map(ray => ray.message),
-    // the replies still generating
-    pendingCount: rays.filter(rayIsScattering).length,
-  };
+export interface GatherInputs {
+  ready: BRay[];          // the replies to merge: settled, with content (not empty, not just an error), not skipped
+  pendingCount: number;   // still generating: how they end decides
+  skippedCount: number;   // with content, left out by the settings: errored or out of tokens
+  nextCount: number;      // ready and pending: what a merge requested now would have
 }
 
-/** Store selector: how many replies the next run would merge - the ready ones, plus the generating ones it waits for. */
-export function beamStoreGatherInputsNextCount({ rays }: { rays: BRay[] }): number {
-  const { messages, pendingCount } = gatherInputsFromRays(rays);
-  return messages.length + pendingCount;
+/**
+ * The one classification of the rays, by the merge settings (getBeamGatherSkip): what a merge takes at its start,
+ * what Use and Copy of all Beams take, and what the counts show while it changes (useGatherInputs).
+ */
+export function gatherInputsFromRays(rays: BRay[], skip: BeamFilterOutcomes): GatherInputs {
+  const ready: BRay[] = [];
+  let pendingCount = 0, skippedCount = 0;
+  for (const ray of rays) {
+    // not settings: a running reply is waited for, one without content has nothing to merge
+    if (rayIsScattering(ray)) pendingCount++;
+    else if (!rayHasMergeableContent(ray)) continue;
+    // settings: by how it ended
+    else if (beamFilterReason(ray.status, skip)) skippedCount++;
+    else ready.push(ray);
+  }
+  return { ready, pendingCount, skippedCount, nextCount: ready.length + pendingCount };
 }
 
 

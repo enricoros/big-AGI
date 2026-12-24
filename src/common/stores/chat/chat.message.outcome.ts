@@ -27,7 +27,7 @@ type MessageOutcomeSource = Pick<DMessage, 'generator' | 'pendingIncomplete'> & 
  * Policy per outcome, read by automation instead of re-decided per site (through messageOutcomePolicy):
  * - rerun:  an automatic re-run makes sense (Beam 'Start all', auto-retry, future chaining); a manual Retry is always available
  * - cost:   what a re-run buys: 'none' (nothing to run), 'repeat' (same cap, same cut, same bill), 'new' (a fresh attempt can end differently)
- * - usable: the output stands as a complete answer (Use, continue to chat); merge inputs still follow the content rule, see #1216
+ * - usable: the output stands as a complete answer (Use, continue to chat); which endings a Beam merge leaves out is a setting (modules/beam: beam.filter.ts)
  */
 const _outcomePolicy = {
   completed: { rerun: false, cost: 'none', usable: true },
