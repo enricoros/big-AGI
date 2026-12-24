@@ -225,7 +225,7 @@ export function BeamView(props: {
             backgroundColor: 'background.surface',
             '&:hover': { backgroundColor: 'background.popup' },
           }}>
-            Use {usableCount === 2 ? 'both' : 'all ' + usableCount} messages
+            Use {usableCount < raysCount ? `${usableCount} of ${raysCount}` : usableCount === 2 ? 'both' : 'all ' + usableCount} beams
           </Button>
         </Box>
       )}
@@ -241,6 +241,7 @@ export function BeamView(props: {
         canGather={canGather}
         isMobile={props.isMobile}
         // onAddFusion={handleCreateFusion}
+        raysCount={raysCount}
       />
 
       {/* Fusion Grid - Fusion[] > <ChatMessage /> - one render decay zone for the merges */}

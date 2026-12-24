@@ -62,6 +62,7 @@ export function BeamGatherPane(props: {
   canGather: boolean,
   isMobile: boolean,
   // onAddFusion: () => void,
+  raysCount: number,
 }) {
 
 
@@ -125,7 +126,7 @@ export function BeamGatherPane(props: {
         </Typography>
         <Typography level='body-sm' sx={{ whiteSpace: 'nowrap' }}>
           {/* may merge or not (hasInputs) N replies.. put this in pretty messages */}
-          {props.canGather ? `Combine ${skippedCount ? `${nextCount} of ${nextCount + skippedCount}` : `the ${nextCount}`} responses` : skippedCount ? `${skippedCount} of ${nextCount + skippedCount} responses skipped` : ''}
+          {props.canGather ? `Combine ${nextCount < props.raysCount ? `${nextCount} of ${props.raysCount}` : `the ${nextCount}`} beams` : skippedCount ? `${skippedCount} of ${props.raysCount} beams skipped` : ''}
         </Typography>
       </Box>
 
