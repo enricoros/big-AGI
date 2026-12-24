@@ -8,6 +8,9 @@ import { posthogServerSendException } from '~/server/posthog/posthog.server';
 const handlerNodeRoutes = (req: Request) => fetchRequestHandler({
   endpoint: '/api/cloud',
   router: appRouterCloud,
+  // one call per HTTP request. Our streaming client marks its single call as a batch of one (trpc.client.ts, maxItems: 1):
+  // `allowBatching: false` would refuse every chat
+  maxBatchSize: 1,
   req,
   createContext: createTRPCFetchContext,
   onError: async function({ path, error, type, ctx }) {

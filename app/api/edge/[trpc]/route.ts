@@ -7,6 +7,9 @@ import { createTRPCFetchContext } from '~/server/trpc/trpc.server';
 const handlerEdgeRoutes = (req: Request) => fetchRequestHandler({
   endpoint: '/api/edge',
   router: appRouterEdge,
+  // one call per HTTP request. Our streaming client marks its single call as a batch of one (trpc.client.ts, maxItems: 1):
+  // `allowBatching: false` would refuse every chat
+  maxBatchSize: 1,
   req,
   createContext: createTRPCFetchContext,
   onError: function({ path, error, type }) {

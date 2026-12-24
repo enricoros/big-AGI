@@ -18,10 +18,6 @@ import { reactQueryClientSingleton } from '../app.queryclient';
 import { TRPCClientFetchError } from './fetchFailures';
 
 
-// configuration
-const VERCEL_WORKAROUND_EDGE_1MB_PAYLOAD_LIMIT = true;
-
-
 const enableLoggerLink = (opts: any) => {
   return process.env.NODE_ENV === 'development' ||
     (opts.direction === 'down' && opts.result instanceof Error);
@@ -125,13 +121,7 @@ export const apiStream = createTRPCClient<AppRouterEdge>({
       url: `${getBaseUrl()}/api/edge`,
       transformer: transformer,
       fetch: streamingTransportFetch,
-      /**
-       * WORKAROUND:
-       * Due to the fact that we are sending large payloads with images, and having a 1MB max payload size
-       * limit on Vercel, we need to limit the number of items in the stream to 1, to err on the side of
-       * safety.
-       */
-      ...(VERCEL_WORKAROUND_EDGE_1MB_PAYLOAD_LIMIT && { maxItems: 1 }),
+      maxItems: 1, // the server takes one call per request (maxBatchSize in its route), and payloads with images are large
     }),
   ],
 });
@@ -158,7 +148,7 @@ export const apiStreamNode = createTRPCClient<AppRouterCloud>({
       url: `${getBaseUrl()}/api/cloud`,
       transformer: transformer,
       fetch: streamingTransportFetch,
-      maxItems: 1, // to not wait for the last connection to close
+      maxItems: 1, // the server takes one call per request; and to not wait for the last connection to close
     }),
   ],
 });
