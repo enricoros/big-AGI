@@ -30,6 +30,12 @@ export const AIX_MISSING_TOOL_RESULT_TEXT = '[result omitted]';
 export const AIX_FORCED_TOOLS_HINT_TEXT = 'IMPORTANT: You MUST respond by calling one of the provided tools. Do not respond with text.';
 
 
+/** Text of a tool result as sent upstream: a failed call keeps its error in front of the output. */
+export function aixToolResponseText(part: { error?: boolean | string, response: { result: string } }): string {
+  const toolErrorPrefix = part.error ? (typeof part.error === 'string' ? `[ERROR] ${part.error} - ` : '[ERROR] ') : '';
+  return toolErrorPrefix + part.response.result;
+}
+
 /** FNV-1a 32-bit hex digest - tiny, deterministic, edge-safe; for short stable wire ids derived from longer ones. */
 export function aixFnv1aHex(text: string): string {
   let hash = 0x811c9dc5;

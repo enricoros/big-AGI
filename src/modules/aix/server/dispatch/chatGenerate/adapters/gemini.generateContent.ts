@@ -3,7 +3,7 @@ import * as z from 'zod/v4';
 import type { AixAPI_Model, AixAPIChatGenerate_Request, AixMessages_ChatMessage, AixParts_DocPart, AixTools_ToolDefinition, AixTools_ToolsPolicy } from '../../../api/aix.wiretypes';
 import { GeminiWire_API_Generate_Content, GeminiWire_ContentParts, GeminiWire_Messages, GeminiWire_Safety, GeminiWire_ToolDeclarations } from '../../wiretypes/gemini.wiretypes';
 
-import { AIX_MISSING_TOOL_RESULT_TEXT, aixSpillSystemToUser, approxDocPart_To_String, approxInReferenceTo_To_XMLString } from './adapters.common';
+import { AIX_MISSING_TOOL_RESULT_TEXT, aixSpillSystemToUser, approxDocPart_To_String, approxInReferenceTo_To_XMLString, aixToolResponseText } from './adapters.common';
 
 
 // configuration
@@ -498,7 +498,6 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
           break;
 
         case 'tool_response':
-          const toolErrorPrefix = part.error ? (typeof part.error === 'string' ? `[ERROR] ${part.error} - ` : '[ERROR] ') : '';
           switch (part.response.type) {
             case 'function_call':
               let functionResponseResponse: Record<string, any> | undefined;
@@ -510,7 +509,7 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
                     functionResponseResponse = JSON.parse(part.response.result);
                   } catch (e) {
                     console.warn('Gemini: failed to parse (string -> JSON) function response result', e);
-                    functionResponseResponse = { output: toolErrorPrefix + part.response.result };
+                    functionResponseResponse = { output: aixToolResponseText(part) };
                   }
                   if (Array.isArray(functionResponseResponse)) {
                     console.warn('toGeminiContents: Gemini requires results of function calls to be objects', { result: functionResponseResponse });
@@ -523,7 +522,7 @@ function _toGeminiContents(chatSequence: AixMessages_ChatMessage[], apiRequiresS
               parts.push(GeminiWire_ContentParts.FunctionResponsePart({ id: part.id, name: part.response.name, response: functionResponseResponse }));
               break;
             case 'code_execution':
-              parts.push(GeminiWire_ContentParts.CodeExecutionResultPart(!part.error ? 'OUTCOME_OK' : 'OUTCOME_FAILED', toolErrorPrefix + part.response.result, part.id));
+              parts.push(GeminiWire_ContentParts.CodeExecutionResultPart(!part.error ? 'OUTCOME_OK' : 'OUTCOME_FAILED', aixToolResponseText(part), part.id));
               break;
             default:
               const _exhaustiveCheck: never = part.response;

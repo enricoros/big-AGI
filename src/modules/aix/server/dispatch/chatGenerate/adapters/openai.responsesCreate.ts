@@ -6,7 +6,7 @@ import { AixAPI_Model, AixAPIChatGenerate_Request, AixMessages_ChatMessage, AixM
 import { OpenAIWire_API_Responses, OpenAIWire_Responses_Items, OpenAIWire_Responses_Tools } from '../../wiretypes/openai.wiretypes';
 
 import { AIX_OPENAI_MAX_ID_LENGTH, aixDocPart_to_OpenAITextContent, aixMetaRef_to_OpenAIText, aixOpenAICallId, aixTexts_to_OpenAIInstructionText } from './openai.chatCompletions';
-import { AIX_FORCED_TOOLS_HINT_TEXT, AIX_MISSING_TOOL_RESULT_TEXT, aixSpillShallFlush, aixSpillSystemToUser, approxDocPart_To_String, approxMediaUrlPart_To_String } from './adapters.common';
+import { AIX_FORCED_TOOLS_HINT_TEXT, AIX_MISSING_TOOL_RESULT_TEXT, aixSpillShallFlush, aixSpillSystemToUser, approxDocPart_To_String, approxMediaUrlPart_To_String, aixToolResponseText } from './adapters.common';
 
 
 // configuration
@@ -699,16 +699,15 @@ function _toOpenAIResponsesRequestInput(systemMessage: AixMessages_SystemMessage
               const toolResponseType = modelPart.response.type;
               switch (toolResponseType) {
                 case 'function_call':
-                  const { result: functionCallOutput } = modelPart.response;
-                  newFunctionCallOutputMessage(modelPart.id, functionCallOutput);
+                  newFunctionCallOutputMessage(modelPart.id, aixToolResponseText(modelPart));
                   break;
                 case 'code_execution':
                   // Mirror the invocation's representation (same cell id, same decision): merge outputs into the
                   // code_interpreter_call when native, else emit a plain function_call_output for the 'execute_code' fallback.
                   if (nativeCodeCellContainer(modelPart.id))
-                    attachCodeInterpreterCallOutputs(modelPart.id, modelPart.response.result, !!modelPart.error);
+                    attachCodeInterpreterCallOutputs(modelPart.id, aixToolResponseText(modelPart), !!modelPart.error);
                   else
-                    newFunctionCallOutputMessage(modelPart.id, modelPart.response.result);
+                    newFunctionCallOutputMessage(modelPart.id, aixToolResponseText(modelPart));
                   break;
                 default:
                   const _exhaustiveCheck: never = toolResponseType;
