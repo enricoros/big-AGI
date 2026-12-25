@@ -2,7 +2,8 @@ import * as z from 'zod/v4';
 import { TRPCError } from '@trpc/server';
 
 import { createTRPCRouter, edgeProcedure } from '~/server/trpc/trpc.server';
-import { fetchTextOrTRPCThrow } from '~/server/trpc/trpc.router.fetchers';
+import { fetchTextOrTRPCThrow, TRPCFetcherError } from '~/server/trpc/trpc.router.fetchers';
+import { outboundIsPublicOnly } from '~/server/outbound';
 import { serverCapitalizeFirstLetter } from '~/server/wire';
 
 import { ListModelsResponse_schema } from '../llm.server.types';
@@ -33,6 +34,44 @@ const adminPullModelSchema = z.object({
   access: ollamaAccessSchema,
   name: z.string(),
 });
+
+// Admin calls: an address that is not Ollama's own (a proxy with a login page, a website) answers with pages of its own.
+// The admin screen gets Ollama's two fields, or the HTTP status
+
+const ADMIN_TEXT_MAX = 1000; // a failed download quotes its long signed URL first, and the cause after it
+const ADMIN_TIMEOUT_MS = 20_000; // under the 25 seconds an Edge function has to start its answer
+const ADMIN_PULL_TIMEOUT_LOCAL_MS = 60 * 60_000; // a large model, on a server of one's own (outboundIsPublicOnly doubles as 'a hosted server' here)
+
+const adminAnswerSchema = z.object({
+  status: z.string().transform(text => text.slice(0, ADMIN_TEXT_MAX)).optional(),
+  error: z.string().transform(text => text.slice(0, ADMIN_TEXT_MAX)).optional(),
+});
+
+function parseAdminAnswer(text: string): z.infer<typeof adminAnswerSchema> | null {
+  try {
+    return adminAnswerSchema.parse(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+async function ollamaAdminCall(operation: 'pull' | 'delete', input: z.infer<typeof adminPullModelSchema>): Promise<string> {
+  const { headers, url } = ollamaAccess(input.access, `/api/${operation}`);
+  const timeoutMs = operation === 'pull' && !outboundIsPublicOnly() ? ADMIN_PULL_TIMEOUT_LOCAL_MS : ADMIN_TIMEOUT_MS;
+  const signal = AbortSignal.timeout(timeoutMs);
+  const request = { url, headers, body: { 'name': input.name }, name: `Ollama::${operation}`, signal };
+  try {
+    return operation === 'pull' ? await fetchTextOrTRPCThrow({ ...request, method: 'POST' })
+      : await fetchTextOrTRPCThrow({ ...request, method: 'DELETE' });
+  } catch (error) {
+    // plain errors on purpose: the message of a TRPCFetcherError quotes the page that answered
+    if (signal.aborted)
+      throw new TRPCError({ code: 'BAD_REQUEST', message: `Ollama ${operation} issue: timed out.` });
+    if (error instanceof TRPCFetcherError && error.category === 'http')
+      throw new TRPCError({ code: 'BAD_REQUEST', message: `Ollama ${operation} issue: HTTP ${error.httpStatus}${error.httpStatus === 404 ? ': no such model, or this is not an Ollama address' : ''}.` });
+    throw error;
+  }
+}
 
 // this may not be needed
 const listPullableOutputSchema = z.object({
@@ -84,14 +123,15 @@ export const llmOllamaRouter = createTRPCRouter({
     .mutation(async ({ input }) => {
 
       // fetch as a large text buffer, made of JSONs separated by newlines
-      const { headers, url } = ollamaAccess(input.access, '/api/pull');
-      const pullRequest = await fetchTextOrTRPCThrow({ url, method: 'POST', headers, body: { 'name': input.name }, name: 'Ollama::pull' });
+      const pullRequest = await ollamaAdminCall('pull', input);
 
       // accumulate status and error messages
       let lastStatus: string = 'unknown';
       let lastError: string | undefined = undefined;
       for (let string of pullRequest.trim().split('\n')) {
-        const message = JSON.parse(string);
+        const message = parseAdminAnswer(string);
+        if (!message)
+          throw new TRPCError({ code: 'BAD_REQUEST', message: 'Ollama pull issue: this host did not answer as Ollama does.' });
         if (message.status)
           lastStatus = input.name + ': ' + message.status;
         if (message.error)
@@ -105,10 +145,9 @@ export const llmOllamaRouter = createTRPCRouter({
   adminDelete: edgeProcedure
     .input(adminPullModelSchema)
     .mutation(async ({ input }) => {
-      const { headers, url } = ollamaAccess(input.access, '/api/delete');
-      const deleteOutput = await fetchTextOrTRPCThrow({ url, method: 'DELETE', headers, body: { 'name': input.name }, name: 'Ollama::delete' });
+      const deleteOutput = await ollamaAdminCall('delete', input);
       if (deleteOutput?.length && deleteOutput !== 'null')
-        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Ollama delete issue: ' + deleteOutput });
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Ollama delete issue: ' + (parseAdminAnswer(deleteOutput)?.error || 'this host did not answer as Ollama does.') });
     }),
 
 });
