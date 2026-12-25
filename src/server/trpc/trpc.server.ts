@@ -9,7 +9,7 @@
 import type { FetchCreateContextFnOptions } from '@trpc/server/adapters/fetch';
 import * as z from 'zod/v4';
 import { initTRPC } from '@trpc/server';
-import { transformer } from './trpc.transformer';
+import { serverTransformer } from './trpc.transformer.server';
 import { TRPCFetcherError } from './trpc.router.fetchers';
 
 
@@ -47,7 +47,7 @@ export const createTRPCFetchContext = async ({ req }: FetchCreateContextFnOption
  */
 const t = initTRPC.context<typeof createTRPCFetchContext>().create({
   // server transformer - serialize: -> client, deserialize: <- client
-  transformer: transformer,
+  transformer: serverTransformer,
   errorFormatter({ shape, error }) {
 
     // Important: remove the 'stack' from the error data to avoid leaking internals and shorten the payload
