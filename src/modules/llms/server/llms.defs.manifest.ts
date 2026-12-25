@@ -55,6 +55,7 @@ export const LLMS_DEFS_MANIFEST = {
   mistral: { files: ['openai/models/mistral.models.ts'] },
   modular: { files: ['openai/models/modular.models.ts'] },
   moonshot: { files: ['openai/models/moonshot.models.ts'] },
+  neurorouters: { files: ['openai/models/neurorouters.models.ts'] },
   nvidianim: { files: ['openai/models/nvidianim.models.ts'] },
   // ollama.wiretypes parses the local server's list response (used by the dispatch)
   ollama: { files: ['ollama/ollama.models.ts', 'ollama/ollama.wiretypes.ts'] },

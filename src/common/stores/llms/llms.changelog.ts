@@ -76,7 +76,7 @@ const _PRIORITY_LETTER = /[cip]/;
  * moment (OpenRouter: 22 providers behind one DeepSeek model, prices 0.58 to 1.65 per M input, probed
  * 2026-09-16), so those three letters are not tracked for them: a routing swing is not a model change.
  */
-const _ROUTER_VENDORS: ReadonlyArray<ModelVendorId> = ['openrouter'];
+const _ROUTER_VENDORS: ReadonlyArray<ModelVendorId> = ['openrouter', 'neurorouters'];
 
 export function llmsChangelogIsRouter(vId: ModelVendorId): boolean {
   return _ROUTER_VENDORS.includes(vId);

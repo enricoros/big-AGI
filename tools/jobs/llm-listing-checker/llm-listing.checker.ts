@@ -143,6 +143,11 @@ const LISTINGS: Listing[] = [
     ]),
   },
   {
+    label: 'neurorouters', dialect: 'neurorouters', needs: ['NEUROROUTERS_API_KEY'], minModels: 1,
+    access: () => _openai('neurorouters', _key('NEUROROUTERS_API_KEY')),
+    facts: (models) => _holds([[models.some(m => m.id.includes('/')), 'ids use the provider/model form']]),
+  },
+  {
     label: 'openrouter', dialect: 'openrouter', needs: ['OPENROUTER_API_KEY'], minModels: 50, access: () => _openai('openrouter', _key('OPENROUTER_API_KEY')),
     facts: (models) => _holds([[models.some(m => m.id.includes('/')), 'ids use the vendor/model form']]),
   },

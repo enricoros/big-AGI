@@ -24,6 +24,7 @@ export interface LegacyServerConf {
   hasLlmLocalAIKey: boolean;
   hasLlmMistral: boolean;
   hasLlmMoonshot: boolean;
+  hasLlmNeuroRouters: boolean;
   hasLlmNvidiaNIM: boolean;
   hasLlmOllama: boolean;
   hasLlmOpenAI: boolean;
@@ -70,6 +71,7 @@ const useBackendCapabilitiesStore = create<BackendStore>()(
     hasLlmLocalAIKey: false,
     hasLlmMistral: false,
     hasLlmMoonshot: false,
+    hasLlmNeuroRouters: false,
     hasLlmNvidiaNIM: false,
     hasLlmOllama: false,
     hasLlmOpenAI: false,

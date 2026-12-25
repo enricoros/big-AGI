@@ -78,7 +78,7 @@ async function requestedUrl(consume: () => Promise<unknown>): Promise<string> {
 describe('every request to a settable host', () => {
 
   test('OpenAI-compatible dialects: chat on a host that ends in /v1 has one version', () => {
-    const dialects: OpenAIDialects[] = ['alibaba', 'cohere', 'deepseek', 'groq', 'lmstudio', 'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'nvidianim', 'openai', 'openrouter', 'sakanaai', 'togetherai', 'zai'];
+    const dialects: OpenAIDialects[] = ['alibaba', 'cohere', 'deepseek', 'groq', 'lmstudio', 'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'neurorouters', 'nvidianim', 'openai', 'openrouter', 'sakanaai', 'togetherai', 'zai'];
     for (const dialect of dialects)
       assert.equal(openAIAccess({ dialect, oaiKey: 'k', oaiOrg: '', oaiHost: 'https://host.example/v1' }, 'model', OPENAI_API_PATHS.chatCompletions).url, 'https://host.example/v1/chat/completions', dialect);
     // Perplexity's chat route has no version: it hangs off the server root

@@ -15,6 +15,7 @@ import { ModelVendorMetaAI } from './metaai/metaai.vendor';
 import { ModelVendorMistral } from './mistral/mistral.vendor';
 import { ModelVendorModular } from './modular/modular.vendor';
 import { ModelVendorMoonshot } from './moonshot/moonshot.vendor';
+import { ModelVendorNeuroRouters } from './neurorouters/neurorouters.vendor';
 import { ModelVendorNvidiaNIM } from './nvidianim/nvidianim.vendor';
 import { ModelVendorOllama } from './ollama/ollama.vendor';
 import { ModelVendorOpenAI } from './openai/openai.vendor';
@@ -44,6 +45,7 @@ export type ModelVendorId =
   | 'mistral'
   | 'modular'
   | 'moonshot'
+  | 'neurorouters'
   | 'nvidianim'
   | 'ollama'
   | 'openai'
@@ -72,6 +74,7 @@ const MODEL_VENDOR_REGISTRY = {
   mistral: ModelVendorMistral,
   modular: ModelVendorModular,
   moonshot: ModelVendorMoonshot,
+  neurorouters: ModelVendorNeuroRouters,
   nvidianim: ModelVendorNvidiaNIM,
   ollama: ModelVendorOllama,
   openai: ModelVendorOpenAI,

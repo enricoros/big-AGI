@@ -55,6 +55,7 @@ import { metaAIModelsToModelDescriptions } from './openai/models/metaai.models';
 import { mistralModels } from './openai/models/mistral.models';
 import { modularModelsToModelDescriptions } from './openai/models/modular.models';
 import { moonshotModelFilter, moonshotModelSortFn, moonshotModelToModelDescription } from './openai/models/moonshot.models';
+import { neuroRoutersModelsToModelDescriptions } from './openai/models/neurorouters.models';
 import { openRouterFetchListing, openRouterListingToModelDescriptions } from './openai/models/openrouter.models';
 import { openAIInjectVariants, openAIModelFilter, openAIModelToModelDescription, openAISortModels, openaiValidateModelDefs_DEV } from './openai/models/openai.models';
 import { sakanaAIModelsToModelDescriptions } from './openai/models/sakanaai.models';
@@ -419,6 +420,7 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
     case 'mistral':
     case 'modular':
     case 'moonshot':
+    case 'neurorouters':
     case 'nvidianim':
     case 'openai':
     case 'sakanaai':
@@ -526,6 +528,9 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
                 .filter(moonshotModelFilter)
                 .map(moonshotModelToModelDescription)
                 .sort(moonshotModelSortFn);
+
+            case 'neurorouters':
+              return neuroRoutersModelsToModelDescriptions(maybeModels);
 
             case 'openai':
 

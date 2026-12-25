@@ -4,9 +4,9 @@
  * This module only imports zod for schema definition and provides access logic
  * that works identically on server and client environments.
  *
- * Supports 20 OpenAI-compatible dialects: alibaba, azure, cerebras, cohere, deepseek, groq, lmstudio,
- * localai, metaai, mistral, modular, moonshot, nvidianim, openai, openrouter, perplexity, sakanaai,
- * togetherai, xai, zai
+ * Supports 21 OpenAI-compatible dialects: alibaba, azure, cerebras, cohere, deepseek, groq, lmstudio,
+ * localai, metaai, mistral, modular, moonshot, neurorouters, nvidianim, openai, openrouter, perplexity,
+ * sakanaai, togetherai, xai, zai
  */
 
 import * as z from 'zod/v4';
@@ -33,6 +33,7 @@ const DEFAULT_MISTRAL_HOST = 'https://api.mistral.ai';
 const DEFAULT_MODULAR_HOST = 'https://api.modular.com'; // Modular Cloud - host is user-overridable to point at a self-hosted MAX server
 const DEFAULT_MOONSHOT_HOST = 'https://api.moonshot.ai';
 const DEFAULT_MOONSHOT_CODING_HOST = 'https://api.kimi.com/coding'; // Kimi Code subscription ('sk-kimi-' keys)
+const DEFAULT_NEUROROUTERS_HOST = 'https://neurorouters.com/api'; // NeuroRouters OpenAI-compatible gateway (/v1/models, /v1/chat/completions)
 const DEFAULT_NVIDIANIM_HOST = 'https://integrate.api.nvidia.com'; // NVIDIA API Catalog (build.nvidia.com) - host is user-overridable to point at a local NIM/vLLM
 const DEFAULT_OPENAI_HOST = 'api.openai.com';
 const DEFAULT_OPENROUTER_HOST = 'https://openrouter.ai/api';
@@ -108,7 +109,7 @@ export type OpenAIAccessSchema = z.infer<typeof openAIAccessSchema>;
 export const openAIAccessSchema = z.object({
   dialect: z.enum([
     'alibaba', 'azure', 'cerebras', 'cohere', 'deepseek', 'groq', 'lmstudio',
-    'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'nvidianim', 'openai',
+    'localai', 'metaai', 'mistral', 'modular', 'moonshot', 'neurorouters', 'nvidianim', 'openai',
     'openrouter', 'perplexity', 'sakanaai', 'togetherai', 'xai', 'zai',
   ]),
   clientSideFetch: z.boolean().optional(), // optional: backward compatibility from newer server version - can remove once all clients are updated
@@ -333,6 +334,26 @@ export function openAIAccess(access: OpenAIAccessSchema, modelRefId: string | nu
           'Authorization': `Bearer ${moonshotKey}`,
         },
         url: llmsApiUrl(moonshotHost, apiPath),
+      };
+
+    case 'neurorouters':
+      // [NeuroRouters] OpenAI-compatible multi-provider gateway: https://neurorouters.com/api + /v1/...
+      let neuroroutersKey = access.oaiKey || llmsServerKeyForHost(access.oaiHost, env.NEUROROUTERS_API_KEY, DEFAULT_NEUROROUTERS_HOST);
+      const neuroroutersHost = llmsFixupHost(access.oaiHost || DEFAULT_NEUROROUTERS_HOST, apiPath);
+
+      // Use function to select a random key if multiple keys are provided
+      neuroroutersKey = llmsRandomKeyFromMultiKey(neuroroutersKey);
+
+      if (!neuroroutersKey || !neuroroutersHost)
+        throw new TRPCError({ code: 'BAD_REQUEST', message: 'Missing NeuroRouters API Key or Host. Add it on the UI (Models Setup) or server side (your deployment).' });
+
+      return {
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'Authorization': `Bearer ${neuroroutersKey}`,
+        },
+        url: llmsApiUrl(neuroroutersHost, apiPath),
       };
 
     case 'nvidianim':

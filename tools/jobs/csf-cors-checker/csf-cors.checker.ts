@@ -67,6 +67,7 @@ const LLM_VENDORS: readonly (readonly [vendorId: string, keyVar: string, keyFiel
   ['modular', 'MODULAR_API_KEY', 'modularKey'],
   ['moonshot', 'MOONSHOT_API_KEY', 'moonshotKey'],
   ['moonshot', 'KIMICODE_API_KEY', 'moonshotKey', 'moonshot (Kimi Code key)'], // another host: api.kimi.com
+  ['neurorouters', 'NEUROROUTERS_API_KEY', 'neuroroutersKey'],
   ['nvidianim', 'NVIDIANIM_API_KEY', 'nvidiaKey'],
   ['openai', 'OPENAI_API_KEY', 'oaiKey'],
   ['openrouter', 'OPENROUTER_API_KEY', 'oaiKey'],
