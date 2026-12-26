@@ -24,6 +24,7 @@ import { MetaAIIcon } from '~/common/components/icons/vendors/MetaAIIcon';
 import { MistralIcon } from '~/common/components/icons/vendors/MistralIcon';
 import { ModularIcon } from '~/common/components/icons/vendors/ModularIcon';
 import { MoonshotIcon } from '~/common/components/icons/vendors/MoonshotIcon';
+import { NeuroRoutersIcon } from '~/common/components/icons/vendors/NeuroRoutersIcon';
 import { NvidiaIcon } from '~/common/components/icons/vendors/NvidiaIcon';
 import { OllamaIcon } from '~/common/components/icons/vendors/OllamaIcon';
 import { OpenAIIcon } from '~/common/components/icons/vendors/OpenAIIcon';
@@ -56,6 +57,7 @@ const vendorIcons: Record<ModelVendorId, React.FunctionComponent<SvgIconProps>> 
   mistral: MistralIcon,
   modular: ModularIcon,
   moonshot: MoonshotIcon,
+  neurorouters: NeuroRoutersIcon,
   nvidianim: NvidiaIcon,
   ollama: OllamaIcon,
   openai: OpenAIIcon,

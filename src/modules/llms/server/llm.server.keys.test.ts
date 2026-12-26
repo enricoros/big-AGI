@@ -38,6 +38,7 @@ const SERVER_KEYS: Record<Exclude<ServerKey, NoCallerHost>, VendorAccess> = {
   MISTRAL_API_KEY: openAI('mistral'),
   MODULAR_API_KEY: openAI('modular'),
   MOONSHOT_API_KEY: openAI('moonshot'),
+  NEUROROUTERS_API_KEY: openAI('neurorouters'),
   NVIDIANIM_API_KEY: openAI('nvidianim'),
   OPENAI_API_KEY: openAI('openai'),
   OPENROUTER_API_KEY: openAI('openrouter'),

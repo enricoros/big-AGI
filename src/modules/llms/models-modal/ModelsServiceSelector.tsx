@@ -38,7 +38,7 @@ export const ALL_SERVICES_OPTION_ID = '*'; // pseudo-service in the selector: th
 // rows of the 2-column grid). The section always lists alphabetically, collapsed or expanded, so a vendor is easy to find.
 const CLOUD_PRIORITY: ReadonlyArray<ModelVendorId> = [
   'deepseek', 'nvidianim', 'groq', 'xai', 'mistral', 'zai', 'bedrock',
-  'azure', 'cohere', 'metaai', 'sakanaai', 'alibaba', 'moonshot', 'modular', 'togetherai', 'perplexity', 'cerebras',
+  'azure', 'cohere', 'metaai', 'sakanaai', 'alibaba', 'moonshot', 'modular', 'togetherai', 'perplexity', 'cerebras', 'neurorouters',
 ];
 const CLOUD_COLLAPSED_COUNT = 7;
 

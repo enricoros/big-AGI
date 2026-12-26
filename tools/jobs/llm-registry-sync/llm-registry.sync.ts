@@ -823,6 +823,7 @@ function createSingleConfig(
     case 'mistral':
     case 'modular':
     case 'moonshot':
+    case 'neurorouters':
     case 'nvidianim':
     case 'openai':
     case 'openrouter':

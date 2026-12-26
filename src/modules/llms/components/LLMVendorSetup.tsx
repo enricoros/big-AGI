@@ -24,6 +24,7 @@ import { MetaAIServiceSetup } from '../vendors/metaai/MetaAIServiceSetup';
 import { MistralServiceSetup } from '../vendors/mistral/MistralServiceSetup';
 import { ModularServiceSetup } from '../vendors/modular/ModularServiceSetup';
 import { MoonshotServiceSetup } from '../vendors/moonshot/MoonshotServiceSetup';
+import { NeuroRoutersServiceSetup } from '../vendors/neurorouters/NeuroRoutersServiceSetup';
 import { NvidiaNIMServiceSetup } from '../vendors/nvidianim/NvidiaNIMServiceSetup';
 import { OllamaServiceSetup } from '../vendors/ollama/OllamaServiceSetup';
 import { OpenAIServiceSetup } from '../vendors/openai/OpenAIServiceSetup';
@@ -56,6 +57,7 @@ const vendorSetupComponents: Record<ModelVendorId, React.ComponentType<{ service
   mistral: MistralServiceSetup,
   modular: ModularServiceSetup,
   moonshot: MoonshotServiceSetup,
+  neurorouters: NeuroRoutersServiceSetup,
   nvidianim: NvidiaNIMServiceSetup,
   ollama: OllamaServiceSetup,
   openai: OpenAIServiceSetup,
@@ -88,6 +90,7 @@ export const VENDOR_DOCS: Record<ModelVendorId, SiteDocSlug> = {
   mistral: 'connect-mistral',
   modular: 'connect-modular',
   moonshot: 'connect-moonshot-ai',
+  neurorouters: 'connect-models', // general connect guide until a dedicated connect-neurorouters doc page is published
   nvidianim: 'connect-nvidia-nim',
   ollama: 'connect-ollama',
   openai: 'connect-openai',

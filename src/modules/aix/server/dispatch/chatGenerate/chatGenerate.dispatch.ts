@@ -303,6 +303,7 @@ export async function createChatGenerateDispatch(access: AixAPI_Access, model: A
     case 'mistral':
     case 'modular':
     case 'moonshot':
+    case 'neurorouters':
     case 'nvidianim':
     case 'openai':
     case 'openrouter':
@@ -447,6 +448,7 @@ export async function createChatGenerateResumeDispatch(access: AixAPI_Access, re
     case 'mistral':
     case 'modular':
     case 'moonshot':
+    case 'neurorouters':
     case 'nvidianim':
     case 'ollama':
     case 'perplexity':
