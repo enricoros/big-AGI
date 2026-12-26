@@ -5,7 +5,7 @@ import type { AixAPI_Access } from '~/modules/aix/server/api/aix.wiretypes';
 import { LLM_IF_OAI_Chat, LLM_IF_OAI_Fn, LLM_IF_OAI_Vision } from '~/common/stores/llms/llms.types';
 
 import { createDebugWireLogger } from '~/server/wire';
-import { fetchJsonOrTRPCThrow } from '~/server/trpc/trpc.router.fetchers';
+import { fetchJsonOrTRPCThrow, TRPCFetcherError } from '~/server/trpc/trpc.router.fetchers';
 
 import type { ListModelsAccessStatus, ListModelsResponse, ModelDescriptionSchema } from './llm.server.types';
 import { llmDevValidateParameterSpecs_DEV, llmsAutoImplyInterfaces, llmsWireCompatCacheTag } from './models.mappings';
@@ -121,6 +121,20 @@ async function _fetchModelsListCuratedFirst(vendorName: string, fetchList: () =>
   }
 }
 
+/**
+ * Custom OpenAI-compatible hosts: some gateways serve chat but no /v1/models. A 404/405 there is a distinct outcome,
+ * 'list unavailable' (not an empty list): the client keeps the service's models and the user adds models by id.
+ * Any other failure (auth, network, 5xx) still throws.
+ */
+async function _fetchModelsListOptional(fetchList: () => Promise<OpenAIWire_API_Models_List.Response>): Promise<{ response: OpenAIWire_API_Models_List.Response, modelsListUnavailable?: ListModelsAccessStatus['modelsListUnavailable'] }> {
+  try {
+    return { response: await fetchList() };
+  } catch (error) {
+    if (error instanceof TRPCFetcherError && error.category === 'http' && (error.httpStatus === 404 || error.httpStatus === 405))
+      return { response: { object: 'list', data: [] }, modelsListUnavailable: error.httpStatus === 404 ? 'http-404' : 'http-405' };
+    throw error;
+  }
+}
 
 /**
  * Specializes to the correct vendor a request for listing models.
@@ -446,13 +460,20 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
 
           // [MiniMax] curated-first: the list only adds 0-day ids to the curated table (see minimaxModelsToModelDescriptions)
           if (dialect === 'openai' && minimaxHeuristic(oaiUrl))
-            return _fetchModelsListCuratedFirst('MiniMax', fetchList);
+            return { response: await _fetchModelsListCuratedFirst('MiniMax', fetchList) };
 
-          return fetchList();
+          // [OpenAI-compatible] custom hosts may not publish the models list
+          if (dialect === 'openai' && !llmsIsNativeOpenAIHost(access.oaiHost))
+            return _fetchModelsListOptional(fetchList);
+
+          return { response: await fetchList() };
         },
 
+        // the host serves no models list: the listing carries no models, and tells the client to keep the ones it has
+        accessStatus: ({ modelsListUnavailable }) => modelsListUnavailable ? { modelsListUnavailable } : undefined,
+
         // OpenAI models conversions: dependent on the dialect
-        convertToDescriptions: (openAIWireModelsResponse) => {
+        convertToDescriptions: ({ response: openAIWireModelsResponse }) => {
 
           // [Together] missing the .data property - so we have to do this early
           if (dialect === 'togetherai')

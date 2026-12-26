@@ -107,7 +107,15 @@ const _freeModelsOnlyWords: Record<NonNullable<DModelsServiceAccessStatus['freeM
 
 /** Words what the vendor told the last listing about the key: the service holds it, as it holds the models of that listing */
 function ServiceAccessStatus(props: { accessStatus: DModelsServiceAccessStatus | undefined, vendorName: string }) {
-  const { freeModelsOnly, freeRequestsPerDay } = props.accessStatus || {};
+  const { freeModelsOnly, freeRequestsPerDay, modelsListUnavailable } = props.accessStatus || {};
+
+  // the host serves no models list: the listing kept the service's models as they were
+  if (modelsListUnavailable === 'http-404' || modelsListUnavailable === 'http-405')
+    return <InlineError severity='info' error={
+      `This host does not list its models (HTTP ${modelsListUnavailable === 'http-404' ? 404 : 405} on /v1/models), so the models of this service were kept as they were.`
+      + ' Use Add Model to add a model by its ID, or check the API Endpoint if the host should list them.'
+    } />;
+
   const words = freeModelsOnly && _freeModelsOnlyWords[freeModelsOnly]; // none for a reason this build does not know
   if (!words) return null;
   return <InlineError severity='warning' error={

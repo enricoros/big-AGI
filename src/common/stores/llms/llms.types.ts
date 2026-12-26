@@ -57,9 +57,10 @@ export interface DLLM {
   userPricing?: DModelPricing;
   userParameters?: DModelParameterValues;
 
-  // clone metadata - user-created duplicates of models with independent settings
-  isUserClone?: boolean;        // true if this is a user-created clone
-  cloneSourceId?: DLLMId;       // original model ID (for reference)
+  // user-made models - kept across listings, independent settings; isUserClone marks every user-made model
+  isUserClone?: boolean;        // true on every user-made model: a duplicate, or a custom model
+  cloneSourceId?: DLLMId;       // duplicates: the model duplicated (for reference)
+  isUserCustom?: true;          // custom models: added by Model ID, no source (always with isUserClone, no cloneSourceId)
 }
 
 
