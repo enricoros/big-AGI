@@ -4,7 +4,7 @@ import type { AixAPI_Model, AixAPIChatGenerate_Request, AixMessages_ChatMessage,
 import { XAIWire_API_Responses, XAIWire_Responses_Tools } from '../../wiretypes/xai.wiretypes';
 
 import { aixDocPart_to_OpenAITextContent, aixMetaRef_to_OpenAIText, aixTexts_to_OpenAIInstructionText } from './openai.chatCompletions';
-import { aixSpillShallFlush, aixSpillSystemToUser, approxDocPart_To_String, approxMediaUrlPart_To_String } from './adapters.common';
+import { aixSpillShallFlush, aixSpillSystemToUser, approxDocPart_To_String, approxMediaUrlPart_To_String, aixToolResponseText } from './adapters.common';
 
 
 // configuration
@@ -360,7 +360,7 @@ function _toXAIResponsesInput(
               switch (responseType) {
                 case 'function_call':
                 case 'code_execution':
-                  newFunctionCallOutputItem(part.id, part.response.result);
+                  newFunctionCallOutputItem(part.id, aixToolResponseText(part));
                   break;
                 default:
                   const _check: never = responseType;

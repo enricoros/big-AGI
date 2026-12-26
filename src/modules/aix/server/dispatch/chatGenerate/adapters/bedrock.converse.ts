@@ -4,7 +4,7 @@ import type { AixAPI_Model, AixAPIChatGenerate_Request, AixMessages_ChatMessage,
 
 import { BedrockConverseWire_API } from '../../wiretypes/bedrock-converse.wiretypes';
 
-import { aixSpillShallFlush, aixSpillSystemToUser, approxCodeCell_To_String, approxDocPart_To_String, approxInReferenceTo_To_XMLString, approxMediaUrlPart_To_String } from './adapters.common';
+import { aixSpillShallFlush, aixSpillSystemToUser, approxCodeCell_To_String, approxDocPart_To_String, approxInReferenceTo_To_XMLString, approxMediaUrlPart_To_String, aixToolResponseText } from './adapters.common';
 
 
 type TRequest = BedrockConverseWire_API.Request;
@@ -200,14 +200,13 @@ function* _generateConverseContentBlocks({ parts, role }: AixMessages_ChatMessag
             break;
 
           case 'tool_response':
-            const toolErrorPrefix = part.error ? (typeof part.error === 'string' ? `[ERROR] ${part.error} - ` : '[ERROR] ') : '';
             switch (part.response.type) {
               case 'function_call':
                 yield {
                   role: 'user', content: {
                     toolResult: {
                       toolUseId: part.id,
-                      content: [{ text: toolErrorPrefix + part.response.result }],
+                      content: [{ text: aixToolResponseText(part) }],
                       ...(part.error ? { status: 'error' as const } : {}),
                     },
                   },
