@@ -5,6 +5,8 @@ import { Box, Button, ColorPaletteProp } from '@mui/joy';
 
 import type { AgiAttachmentPromptsData } from '~/modules/aifn/agiattachmentprompts/useAgiAttachmentPrompts';
 
+import { ComposerTextAreaCondenseAction } from './ComposerTextAreaCondenseAction';
+
 
 // configuration
 export const AGI_SUGGESTIONS_COLOR: ColorPaletteProp = 'success';
@@ -67,12 +69,14 @@ const promptButtonSx: SxProps = {
 export function ComposerTextAreaActions(props: {
   agiAttachmentPrompts: AgiAttachmentPromptsData,
   onAppendAndSend: (appendText: string) => Promise<void>,
+  /** when set (desktop), shows the Condense action for the draft */
+  condense?: { composerText: string, onReplaceText: (text: string) => void },
   children?: React.ReactNode,
 }) {
 
   // skip the component if there's nothing to show
   const { agiAttachmentPrompts } = props;
-  if (!props.children && !agiAttachmentPrompts.prompts?.length /*&& !props.agiAttachmentPrompts.isVisible*/)
+  if (!props.children && !props.condense && !agiAttachmentPrompts.prompts?.length /*&& !props.agiAttachmentPrompts.isVisible*/)
     return null;
 
   return (
@@ -95,6 +99,9 @@ export function ComposerTextAreaActions(props: {
           {candidate}
         </Button>,
       )}
+
+      {/* Condense the draft (desktop) */}
+      {props.condense && <ComposerTextAreaCondenseAction {...props.condense} />}
 
       {/* Guess Action Button */}
       {/*{(agiAttachmentPrompts.isVisible || agiAttachmentPrompts.hasData) && (*/}

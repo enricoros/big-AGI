@@ -876,6 +876,7 @@ function Composer(props: {
                       : <ComposerTextAreaActions
                         agiAttachmentPrompts={agiAttachmentPrompts}
                         onAppendAndSend={handleAppendTextAndSend}
+                        condense={isDesktop ? { composerText: composeText, onReplaceText: setComposeText } : undefined}
                       >
                         {(!!inReferenceTo?.length || !!pendingParts?.length || !!enhancerHintItem) && (
                           <>
