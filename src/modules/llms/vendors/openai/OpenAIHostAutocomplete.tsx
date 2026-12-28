@@ -14,6 +14,7 @@ import { CloudflareIcon } from '~/common/components/icons/vendors/CloudflareIcon
 import { MiniMaxIcon } from '~/common/components/icons/vendors/MiniMaxIcon';
 import { NousResearchIcon } from '~/common/components/icons/vendors/NousResearchIcon';
 import { NovitaAIIcon } from '~/common/components/icons/vendors/NovitaAIIcon';
+import { NexRouteIcon } from '~/common/components/icons/vendors/NexRouteIcon';
 
 
 // Verified OpenAI-compatible providers that work with the 'openai' dialect
@@ -38,6 +39,7 @@ const OPENAI_COMPATIBLE_PROVIDERS: VerifiedProvider[] = [
   { id: 'llmapi', label: 'LLM API', host: 'https://api.llmapi.ai', hostMatch: 'llmapi.ai', category: 'Example Providers', description: 'Multi-provider API gateway', docsUrl: 'https://llmapi.ai' },
   { id: 'minimax', label: 'MiniMax', host: 'https://api.minimax.io', hostMatch: 'minimax.io', category: 'Example Providers', description: 'Proprietary reasoning models', docsUrl: 'https://platform.minimax.io/docs', icon: MiniMaxIcon },
   { id: 'nous', label: 'Nous Research', host: 'https://inference-api.nousresearch.com', hostMatch: 'nousresearch.com', category: 'Example Providers', description: 'Multi-provider API gateway', docsUrl: 'https://portal.nousresearch.com/', icon: NousResearchIcon },
+  { id: 'nexroute', label: 'NexRoute', host: 'https://nexroute.run', hostMatch: 'nexroute.run', category: 'Example Providers', description: 'OpenAI-compatible gateway: chat, FLUX images, Whisper', docsUrl: 'https://nexroute.run/docs', icon: NexRouteIcon },
   { id: 'novita', label: 'Novita AI', host: 'https://api.novita.ai/openai', hostMatch: 'novita.ai', category: 'Example Providers', description: 'Budget open model inference', docsUrl: 'https://novita.ai/docs', icon: NovitaAIIcon },
   { id: 'sarvam', label: 'Sarvam AI', host: 'https://api.sarvam.ai/v2', hostMatch: 'sarvam.ai', category: 'Example Providers', description: 'Indic-language and open-weight models', docsUrl: 'https://docs.sarvam.ai/api/token-factory' },
   // Example Proxies
