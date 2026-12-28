@@ -49,6 +49,7 @@ import { minimaxHeuristic, minimaxIsMainland, minimaxModelsToModelDescriptions }
 import { nousResearchHeuristic, nousResearchModelsToModelDescriptions } from './openai/models/nousresearch.models';
 import { novitaHeuristic, novitaModelsToModelDescriptions } from './openai/models/novita.models';
 import { nvidiaNIMHeuristic, nvidiaNIMModelsToModelDescriptions } from './openai/models/nvidianim.models';
+import { nexrouteHeuristic, nexrouteModelsToModelDescriptions } from './openai/models/nexroute.models';
 import { lmStudioFetchModels, lmStudioModelsToModelDescriptions } from './openai/models/lmstudio.models';
 import { localAIModelSortFn, localAIModelToModelDescription } from './openai/models/localai.models';
 import { metaAIModelsToModelDescriptions } from './openai/models/metaai.models';
@@ -569,6 +570,10 @@ function _listModelsCreateDispatch(access: AixAPI_Access, signal?: AbortSignal):
               // [LLM API] OpenAI-compatible gateway with rich model metadata
               if (llmapiHeuristic(oaiUrl))
                 return llmapiModelsToModelDescriptions(openAIWireModelsResponse);
+
+              // [NexRoute] OpenAI-compatible gateway: the list carries each model's description and price
+              if (nexrouteHeuristic(oaiUrl))
+                return nexrouteModelsToModelDescriptions(openAIWireModelsResponse);
 
               // [FastChat] make the best of the little info
               if (fastAPIHeuristic(maybeModels))
